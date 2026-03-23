@@ -7,34 +7,54 @@ Known cities have hand-tuned base profiles; unknown locations fall back to the h
 import datetime
 import hashlib
 
-# Hand-tuned climate/density profiles for common venues
+# Hand-tuned climate/density profiles for common venues (includes lat/lon for map)
 _PROFILES = {
-    "miami":            {"weather": 0.65, "heat": True},
-    "miami beach":      {"weather": 0.68, "heat": True},
-    "las vegas":        {"weather": 0.48, "heat": True},
-    "las vegas strip":  {"weather": 0.52, "heat": True},
-    "phoenix":          {"weather": 0.58, "heat": True},
-    "houston":          {"weather": 0.62, "heat": True},
-    "dallas":           {"weather": 0.54, "heat": True},
-    "atlanta":          {"weather": 0.52, "heat": True},
-    "dubai":            {"weather": 0.75, "heat": True},
-    "singapore":        {"weather": 0.68, "heat": True},
-    "sydney":           {"weather": 0.42, "heat": True},
-    "new york":         {"weather": 0.40, "heat": False},
-    "new york city":    {"weather": 0.40, "heat": False},
-    "nyc":              {"weather": 0.40, "heat": False},
-    "chicago":          {"weather": 0.50, "heat": False},
-    "los angeles":      {"weather": 0.30, "heat": False},
-    "san francisco":    {"weather": 0.28, "heat": False},
-    "seattle":          {"weather": 0.60, "heat": False},
-    "denver":           {"weather": 0.44, "heat": False},
-    "london":           {"weather": 0.55, "heat": False},
-    "paris":            {"weather": 0.42, "heat": False},
-    "berlin":           {"weather": 0.44, "heat": False},
-    "tokyo":            {"weather": 0.45, "heat": False},
-    "toronto":          {"weather": 0.48, "heat": False},
-    "montreal":         {"weather": 0.50, "heat": False},
+    "miami":            {"weather": 0.65, "heat": True,  "lat": 25.7617,  "lon": -80.1918},
+    "miami beach":      {"weather": 0.68, "heat": True,  "lat": 25.7907,  "lon": -80.1300},
+    "las vegas":        {"weather": 0.48, "heat": True,  "lat": 36.1147,  "lon": -115.1728},
+    "las vegas strip":  {"weather": 0.52, "heat": True,  "lat": 36.1147,  "lon": -115.1728},
+    "f1 las vegas":     {"weather": 0.52, "heat": True,  "lat": 36.1147,  "lon": -115.1728},
+    "formula 1 vegas":  {"weather": 0.52, "heat": True,  "lat": 36.1147,  "lon": -115.1728},
+    "phoenix":          {"weather": 0.58, "heat": True,  "lat": 33.4484,  "lon": -112.0740},
+    "houston":          {"weather": 0.62, "heat": True,  "lat": 29.7604,  "lon": -95.3698},
+    "dallas":           {"weather": 0.54, "heat": True,  "lat": 32.7767,  "lon": -96.7970},
+    "atlanta":          {"weather": 0.52, "heat": True,  "lat": 33.7490,  "lon": -84.3880},
+    "dubai":            {"weather": 0.75, "heat": True,  "lat": 25.2048,  "lon":  55.2708},
+    "singapore":        {"weather": 0.68, "heat": True,  "lat":  1.3521,  "lon": 103.8198},
+    "sydney":           {"weather": 0.42, "heat": True,  "lat": -33.8688, "lon": 151.2093},
+    "new york":         {"weather": 0.40, "heat": False, "lat": 40.7128,  "lon": -74.0060},
+    "new york city":    {"weather": 0.40, "heat": False, "lat": 40.7128,  "lon": -74.0060},
+    "nyc":              {"weather": 0.40, "heat": False, "lat": 40.7128,  "lon": -74.0060},
+    "chicago":          {"weather": 0.50, "heat": False, "lat": 41.8781,  "lon": -87.6298},
+    "los angeles":      {"weather": 0.30, "heat": False, "lat": 34.0522,  "lon": -118.2437},
+    "san francisco":    {"weather": 0.28, "heat": False, "lat": 37.7749,  "lon": -122.4194},
+    "seattle":          {"weather": 0.60, "heat": False, "lat": 47.6062,  "lon": -122.3321},
+    "denver":           {"weather": 0.44, "heat": False, "lat": 39.7392,  "lon": -104.9903},
+    "london":           {"weather": 0.55, "heat": False, "lat": 51.5074,  "lon":  -0.1278},
+    "london o2":        {"weather": 0.55, "heat": False, "lat": 51.5030,  "lon":   0.0031},
+    "paris":            {"weather": 0.42, "heat": False, "lat": 48.8566,  "lon":   2.3522},
+    "berlin":           {"weather": 0.44, "heat": False, "lat": 52.5200,  "lon":  13.4050},
+    "tokyo":            {"weather": 0.45, "heat": False, "lat": 35.6762,  "lon": 139.6503},
+    "toronto":          {"weather": 0.48, "heat": False, "lat": 43.6532,  "lon": -79.3832},
+    "montreal":         {"weather": 0.50, "heat": False, "lat": 45.5017,  "lon": -73.5673},
+    "barcelona":        {"weather": 0.38, "heat": False, "lat": 41.3851,  "lon":   2.1734},
+    "rome":             {"weather": 0.40, "heat": False, "lat": 41.9028,  "lon":  12.4964},
+    "mexico city":      {"weather": 0.45, "heat": False, "lat": 19.4326,  "lon": -99.1332},
+    "sao paulo":        {"weather": 0.55, "heat": True,  "lat": -23.5505, "lon": -46.6333},
+    "abu dhabi":        {"weather": 0.72, "heat": True,  "lat": 24.4539,  "lon":  54.3773},
+    "monza":            {"weather": 0.38, "heat": False, "lat": 45.6156,  "lon":   9.2811},
+    "silverstone":      {"weather": 0.60, "heat": False, "lat": 52.0786,  "lon":  -1.0169},
+    "spa":              {"weather": 0.62, "heat": False, "lat": 50.4437,  "lon":   5.9710},
+    "suzuka":           {"weather": 0.48, "heat": False, "lat": 34.8431,  "lon": 136.5411},
 }
+
+
+def _hash_coords(key: str):
+    """Generate deterministic pseudo-lat/lon from location string hash."""
+    h = int(hashlib.md5(key.encode()).hexdigest(), 16)
+    lat = ((h % 1800) - 900) / 10.0   # -90 to 90
+    lon = ((h // 1800 % 3600) - 1800) / 10.0  # -180 to 180
+    return lat, lon
 
 
 def generate_environment(
@@ -44,25 +64,29 @@ def generate_environment(
 ) -> dict:
     """
     Returns a dict of synthesized environmental factors:
-      weather_risk   (0–1): probability of weather disruption
-      traffic_stress (0–1): 0 = clear roads, 1 = gridlock
-      transit        (0–1): engine input (inverse of traffic_stress)
-      parking        (0–1): parking availability fraction
+      weather_risk   (0-1): probability of weather disruption
+      traffic_stress (0-1): 0 = clear roads, 1 = gridlock
+      transit        (0-1): engine input (inverse of traffic_stress)
+      parking        (0-1): parking availability fraction
+      lat, lon       : best-guess coordinates for map
       weather_label  : human-readable weather description
       traffic_label  : human-readable traffic description
     """
     key = location.lower().strip()
 
-    # ── Base weather from profile or location hash ────────────────────────────
+    # ── Base weather from profile or location hash ─────────────────────────────
     if key in _PROFILES:
         base_weather = _PROFILES[key]["weather"]
         heat_city    = _PROFILES[key]["heat"]
+        lat          = _PROFILES[key]["lat"]
+        lon          = _PROFILES[key]["lon"]
     else:
         loc_hash     = int(hashlib.md5(key.encode()).hexdigest(), 16) % 100
         base_weather = 0.20 + (loc_hash / 100.0) * 0.50
         heat_city    = loc_hash > 55
+        lat, lon     = _hash_coords(key)
 
-    # ── Season modifier ───────────────────────────────────────────────────────
+    # ── Season modifier ────────────────────────────────────────────────────────
     month = event_date.month
     if heat_city and month in [6, 7, 8]:
         season_bump = 0.25   # summer in a hot city
@@ -75,7 +99,7 @@ def generate_environment(
 
     weather_risk = float(min(1.0, base_weather + season_bump))
 
-    # ── Traffic stress from time of day ───────────────────────────────────────
+    # ── Traffic stress from time of day ────────────────────────────────────────
     hour = start_time.hour
     if 7 <= hour <= 9:
         traffic_stress = 0.85   # morning rush
@@ -94,11 +118,11 @@ def generate_environment(
 
     traffic_stress = float(min(1.0, traffic_stress))
 
-    # ── Parking availability ──────────────────────────────────────────────────
+    # ── Parking availability ───────────────────────────────────────────────────
     density_proxy = base_weather * 0.4   # denser cities tend to have worse parking
     parking       = float(max(0.08, 1.0 - traffic_stress * 0.65 - density_proxy * 0.35))
 
-    # ── Human-readable labels ─────────────────────────────────────────────────
+    # ── Human-readable labels ──────────────────────────────────────────────────
     if weather_risk >= 0.65:
         weather_label = "High Disruption Risk"
     elif weather_risk >= 0.40:
@@ -116,11 +140,13 @@ def generate_environment(
         traffic_label = "Clear Roads"
 
     return {
-        "weather_risk":   weather_risk,
+        "weather_risk"  : weather_risk,
         "traffic_stress": traffic_stress,
-        "transit":        1.0 - traffic_stress,   # engine input: 1=good, 0=gridlock
-        "parking":        parking,
-        "weather_label":  weather_label,
-        "traffic_label":  traffic_label,
-        "heat_city":      heat_city,
+        "transit"       : 1.0 - traffic_stress,   # engine input: 1=good, 0=gridlock
+        "parking"       : parking,
+        "lat"           : lat,
+        "lon"           : lon,
+        "weather_label" : weather_label,
+        "traffic_label" : traffic_label,
+        "heat_city"     : heat_city,
     }

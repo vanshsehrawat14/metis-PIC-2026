@@ -35,8 +35,11 @@ def _load_weights():
 
 
 class MonteCarloEngine:
-    def __init__(self, n_simulations=1000):
+    def __init__(self, n_simulations=1000, peak_hour_fraction=0.30):
         self.n_sims = n_simulations
+        # peak_hour_fraction: fraction of total attendance that arrives in the
+        # single busiest hour (0.30 = realistic for major events with staggered entry)
+        self.phf = peak_hour_fraction
         w = _load_weights()
         self.w_cap   = w["w_cap"]
         self.w_dem   = w["w_dem"]
@@ -70,7 +73,9 @@ class MonteCarloEngine:
             1.0 - (prc / 1000),
             np.exp(-(prc - 200) / 100),
         )
-        demand = att * price_elasticity * demand_noise
+        # peak_hour_fraction converts total attendance to peak-hour arrival rate
+        # (30% of 65K = 19.5K people arriving in the busiest single hour)
+        demand = att * self.phf * price_elasticity * demand_noise
 
         # Transit degradation reduces effective service throughput
         transit_efficiency = 1.0 - ((1.0 - transit) * self.w_trans)
@@ -91,10 +96,12 @@ class MonteCarloEngine:
         revenue    = (prc * demand) - staff_cost
 
         # Human Experience Score — exponential wait penalty after 15-minute threshold
+        # Clip to non-negative before power to avoid complex-number RuntimeWarning
+        wt_clip = np.maximum(wait_time, 0.0)
         wait_penalty = np.where(
-            wait_time < 15,
-            wait_time * 0.5,
-            7.5 + (wait_time - 15) ** 1.5 * 0.2,
+            wt_clip < 15,
+            wt_clip * 0.5,
+            7.5 + (wt_clip - 15) ** 1.5 * 0.2,
         )
         hes = np.clip(
             100 - wait_penalty - (congestion_risk * 30) - (weather * self.w_hes),
