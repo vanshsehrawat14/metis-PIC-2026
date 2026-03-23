@@ -1,9 +1,56 @@
+import json
+import math
+import os
 import numpy as np
+
+_WEIGHTS_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "data", "calibration_weights.json"
+)
+
+
+def _load_weights():
+    """Load calibrated weights from data/calibration_weights.json if present."""
+    try:
+        with open(_WEIGHTS_PATH, encoding="utf-8") as f:
+            d = json.load(f)
+        coef = d["engine_coefficients"]
+        return {
+            "w_cap"  : float(coef["weather_capacity_penalty"]),
+            "w_dem"  : float(coef["weather_demand_boost"]),
+            "w_trans": float(coef["transit_throughput_penalty"]),
+            "w_brk"  : float(coef["breakdown_wait_exponent"]),
+            "w_hes"  : float(coef["hes_weather_weight"]),
+            "r2"     : float(d.get("r2_score", 0.0)),
+        }
+    except Exception:
+        # Fall back to conservative defaults if weights file is missing
+        return {
+            "w_cap"  : 0.15,
+            "w_dem"  : 0.10,
+            "w_trans": 0.25,
+            "w_brk"  : 90.0,
+            "w_hes"  : 15.0,
+            "r2"     : 0.0,
+        }
 
 
 class MonteCarloEngine:
     def __init__(self, n_simulations=1000):
         self.n_sims = n_simulations
+        w = _load_weights()
+        self.w_cap   = w["w_cap"]
+        self.w_dem   = w["w_dem"]
+        self.w_trans = w["w_trans"]
+        self.w_brk   = w["w_brk"]
+        self.w_hes   = w["w_hes"]
+        self._r2     = w["r2"]
+
+    def is_calibrated(self) -> bool:
+        """True if real calibration weights were loaded (R² > 0)."""
+        return self._r2 > 0.0
+
+    def calibration_r2(self) -> float:
+        return self._r2
 
     def run_vectorized(self, attendance, staffing, price, weather, transit):
         att   = np.atleast_1d(np.asarray(attendance, dtype=float))[:, np.newaxis]
@@ -13,9 +60,9 @@ class MonteCarloEngine:
         n_configs  = att.shape[0]
         base_noise = np.random.normal(0, 0.05, (n_configs, self.n_sims))
 
-        # Correlated noise: heat degrades capacity while inflating demand
-        capacity_noise = 1.0 + base_noise - (weather * 0.15)
-        demand_noise   = 1.0 + (base_noise * 0.5) + (weather * 0.1)
+        # Correlated noise: heat degrades capacity while inflating demand simultaneously
+        capacity_noise = 1.0 + base_noise - (weather * self.w_cap)
+        demand_noise   = 1.0 + (base_noise * 0.5) + (weather * self.w_dem)
 
         # Non-linear price elasticity — demand collapses sharply above $200
         price_elasticity = np.where(
@@ -26,7 +73,7 @@ class MonteCarloEngine:
         demand = att * price_elasticity * demand_noise
 
         # Transit degradation reduces effective service throughput
-        transit_efficiency = 1.0 - ((1.0 - transit) * 0.25)
+        transit_efficiency = 1.0 - ((1.0 - transit) * self.w_trans)
         capacity = (staff * 45 * transit_efficiency) * capacity_noise
 
         # Kingman G/G/1 approximation; utilization capped at 0.98 (balking model)
@@ -35,7 +82,9 @@ class MonteCarloEngine:
 
         # Risk metrics derived from utilization and wait
         congestion_risk = 1.0 / (1.0 + np.exp(-12.0 * (utilization - 0.85)))
-        breakdown_prob  = np.clip((wait_time / 90.0) ** 2 + (weather * 0.1), 0, 1)
+        breakdown_prob  = np.clip(
+            (wait_time / self.w_brk) ** 2 + (weather * 0.1), 0, 1
+        )
 
         # Financials
         staff_cost = staff * 350
@@ -47,7 +96,10 @@ class MonteCarloEngine:
             wait_time * 0.5,
             7.5 + (wait_time - 15) ** 1.5 * 0.2,
         )
-        hes = np.clip(100 - wait_penalty - (congestion_risk * 30) - (weather * 15), 0, 100)
+        hes = np.clip(
+            100 - wait_penalty - (congestion_risk * 30) - (weather * self.w_hes),
+            0, 100
+        )
 
         def pct(arr, q):
             return np.percentile(arr, q, axis=1)

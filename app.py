@@ -6,6 +6,7 @@ from simulation.engine      import MonteCarloEngine
 from simulation.environment import generate_environment
 from optimization.optimizer import VectorizedOptimizer
 from visualization.plots    import build_tradeoff_chart, build_radar_chart
+from visualization.map      import build_f1_map
 
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE CONFIG
@@ -464,6 +465,9 @@ env      = st.session_state["env"]
 stress   = st.session_state["stress"]
 loc_disp = st.session_state.get("location", location)
 
+_VEGAS_KEYWORDS = ["vegas", "las vegas", "strip", "formula 1", "f1"]
+is_vegas = any(kw in loc_disp.lower() for kw in _VEGAS_KEYWORDS)
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # HEADER
@@ -481,6 +485,14 @@ st.markdown("""
 wc = "#ff3b3b" if env["weather_risk"]>0.55 else ("#ffd600" if env["weather_risk"]>0.35 else "#c8f135")
 tc = "#ff3b3b" if env["traffic_stress"]>0.70 else ("#ffd600" if env["traffic_stress"]>0.45 else "#c8f135")
 
+_cal_badge = ""
+if engine.is_calibrated():
+    _cal_badge = (
+        f'<span><span class="scene-key">Data Source</span>'
+        f'<b style="color:#c8f135">ERA5 Weather · RF Calibrated'
+        f' (R²={engine.calibration_r2():.4f})</b></span>'
+    )
+
 st.markdown(f"""
 <div class="scene-strip">
   <span><span class="scene-key">Venue</span><b>{loc_disp}</b></span>
@@ -492,6 +504,7 @@ st.markdown(f"""
     <b style="color:{tc}">{env['traffic_label']}</b></span>
   <span><span class="scene-key">Goal</span>
     <b style="color:#c8f135">{goal.split(' (')[0]}</b></span>
+  {_cal_badge}
 </div>""", unsafe_allow_html=True)
 
 
@@ -543,10 +556,32 @@ with ir_left:
         st.markdown(_rec_item(tag, text, conf), unsafe_allow_html=True)
 
 with ir_right:
-    st.markdown('<div style="font-size:.72rem;font-weight:600;color:#555;margin-bottom:12px;text-transform:uppercase;letter-spacing:.1em">Environmental Factors</div>', unsafe_allow_html=True)
-    st.plotly_chart(build_radar_chart(env), width="stretch")
+    if is_vegas:
+        st.markdown(
+            '<div style="font-size:.72rem;font-weight:600;color:#555;margin-bottom:12px;'
+            'text-transform:uppercase;letter-spacing:.1em">F1 Strip — Live Risk Map</div>',
+            unsafe_allow_html=True,
+        )
+        _att_frac = min(max(_est_demand(capacity, price) / max(capacity, 1), 0.05), 0.98)
+        st.pydeck_chart(
+            build_f1_map(
+                weather_risk=env["weather_risk"],
+                traffic_stress=env["traffic_stress"],
+                attendance_fraction=_att_frac,
+                congestion_mean=float(res["cong_mean"][0]),
+            ),
+            use_container_width=True,
+            height=320,
+        )
+    else:
+        st.markdown(
+            '<div style="font-size:.72rem;font-weight:600;color:#555;margin-bottom:12px;'
+            'text-transform:uppercase;letter-spacing:.1em">Environmental Factors</div>',
+            unsafe_allow_html=True,
+        )
+        st.plotly_chart(build_radar_chart(env), width="stretch")
 
-    # Compact HES card beneath the radar
+    # Compact HES card beneath the map / radar
     st.markdown(_kpi("Human Exp. Score", f"{hes:.0f} / 100",
         f"P10 {res['hes_p10'][0]:.0f}  ·  P90 {res['hes_p90'][0]:.0f}",
         hes_c), unsafe_allow_html=True)
