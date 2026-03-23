@@ -40,13 +40,32 @@ def build_tradeoff_chart(current_res, top_recs):
 
     # ── Dashed improvement vector: Baseline → Optimized ──────────────────────
     opt = top_recs[0]
-    fig.add_trace(go.Scatter(
-        x=[current_res["cong_mean"][0] * 100, opt["congestion"] * 100],
-        y=[current_res["rev_mean"][0],          opt["revenue"]],
-        mode="lines",
-        line=dict(dash="dot", color="#333333", width=1.5),
-        showlegend=False, hoverinfo="skip",
-    ))
+    bx  = current_res["cong_mean"][0] * 100
+    by  = current_res["rev_mean"][0]
+    ox  = opt["congestion"] * 100
+    oy  = opt["revenue"]
+
+    fig.add_annotation(
+        x=ox, y=oy, ax=bx, ay=by,
+        xref="x", yref="y", axref="x", ayref="y",
+        showarrow=True,
+        arrowhead=2, arrowsize=1.2, arrowwidth=1.5,
+        arrowcolor="#c8f135",
+        opacity=0.6,
+    )
+    # Improvement label mid-arrow
+    mid_x = (bx + ox) / 2
+    mid_y = (by + oy) / 2 * 1.04
+    dx_pct = bx - ox
+    dy_m   = oy - by
+    fig.add_annotation(
+        x=mid_x, y=mid_y,
+        text=f"+${dy_m/1e6:.1f}M  −{dx_pct:.0f}% risk",
+        showarrow=False,
+        font=dict(size=9, color="#c8f135"),
+        bgcolor="rgba(0,0,0,0.6)",
+        borderpad=3,
+    )
 
     # ── Baseline ──────────────────────────────────────────────────────────────
     fig.add_trace(go.Scatter(
@@ -54,11 +73,23 @@ def build_tradeoff_chart(current_res, top_recs):
         y=[current_res["rev_mean"][0]],
         mode="markers+text",
         name="Baseline",
-        text=["  Baseline"],
+        text=["  Current"],
         textposition="middle right",
         textfont=dict(size=11, color=_GRAY),
         marker=dict(size=12, color=_GRAY, symbol="circle",
                     line=dict(width=1, color="#0d0d0d")),
+        customdata=[[
+            current_res["wait_mean"][0],
+            current_res["cong_mean"][0]*100,
+            current_res["rev_mean"][0],
+            current_res["brk_mean"][0]*100,
+        ]],
+        hovertemplate=(
+            "<b>Current Config</b><br>"
+            "Risk: %{x:.0f}%  Rev: $%{customdata[2]:,.0f}<br>"
+            "Wait: %{customdata[0]:.0f} min  Failure: %{customdata[3]:.1f}%"
+            "<extra></extra>"
+        ),
     ))
 
     # ── Optimized (volt green — the hero) ────────────────────────────────────
@@ -67,16 +98,23 @@ def build_tradeoff_chart(current_res, top_recs):
         y=[opt["revenue"]],
         mode="markers+text",
         name=f"Optimized  [{opt['confidence']:.0f}% conf.]",
-        text=["  Optimized<br>(Recommended)"],
+        text=["  Recommended"],
         textposition="middle right",
         textfont=dict(size=11, color=_VOLT),
         marker=dict(size=16, color=_VOLT, symbol="circle",
-                    line=dict(width=1.5, color="#0d0d0d")),
+                    line=dict(width=2, color="#0d0d0d")),
         error_y=dict(
             type="data", symmetric=False,
             array=[opt["rev_p90"] - opt["revenue"]],
             arrayminus=[opt["revenue"] - opt["rev_p10"]],
             color=_VOLT, thickness=1, width=5,
+        ),
+        customdata=[[opt["wait"], opt["congestion"]*100, opt["revenue"], opt["breakdown"]*100]],
+        hovertemplate=(
+            "<b>Recommended Config</b><br>"
+            "Risk: %{customdata[1]:.0f}%  Rev: $%{customdata[2]:,.0f}<br>"
+            "Wait: %{customdata[0]:.0f} min  Failure: %{customdata[3]:.1f}%"
+            "<extra></extra>"
         ),
     ))
 

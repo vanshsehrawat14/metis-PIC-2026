@@ -82,8 +82,14 @@ class MonteCarloEngine:
         capacity = (staff * 45 * transit_efficiency) * capacity_noise
 
         # Kingman G/G/1 approximation; utilization capped at 0.98 (balking model)
-        utilization = np.clip(demand / np.maximum(capacity, 1), 0.1, 0.98)
-        wait_time   = (utilization / (1.001 - utilization)) * (1.0 + weather) * 2.0
+        # Variance term: c_a^2 scales with weather disruption (higher weather → more
+        # arrival variance), c_s^2 = 1.2 (staff efficiency noise). This properly
+        # encodes the Kingman coefficient without double-counting weather effects.
+        utilization   = np.clip(demand / np.maximum(capacity, 1), 0.1, 0.98)
+        c_a_sq        = 1.0 + weather * 1.8   # arrival variance grows under disruption
+        c_s_sq        = 1.2                   # service variance (constant)
+        variance_term = (c_a_sq + c_s_sq) / 2.0
+        wait_time     = (utilization / (1.001 - utilization)) * variance_term
 
         # Risk metrics derived from utilization and wait
         congestion_risk = 1.0 / (1.0 + np.exp(-12.0 * (utilization - 0.85)))
@@ -96,12 +102,14 @@ class MonteCarloEngine:
         revenue    = (prc * demand) - staff_cost
 
         # Human Experience Score — exponential wait penalty after 15-minute threshold
-        # Clip to non-negative before power to avoid complex-number RuntimeWarning
-        wt_clip = np.maximum(wait_time, 0.0)
+        # np.where evaluates both branches; guard the excess term to avoid
+        # negative^1.5 RuntimeWarning on the non-active branch.
+        wt_clip      = np.maximum(wait_time, 0.0)
+        wt_excess    = np.maximum(wt_clip - 15.0, 0.0)
         wait_penalty = np.where(
             wt_clip < 15,
             wt_clip * 0.5,
-            7.5 + (wt_clip - 15) ** 1.5 * 0.2,
+            7.5 + wt_excess ** 1.5 * 0.2,
         )
         hes = np.clip(
             100 - wait_penalty - (congestion_risk * 30) - (weather * self.w_hes),

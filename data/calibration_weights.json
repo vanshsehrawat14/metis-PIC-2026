@@ -7,7 +7,7 @@
     "weather_capacity_penalty": 0.1,
     "weather_demand_boost": 0.05,
     "transit_throughput_penalty": 0.38,
-    "breakdown_wait_exponent": 55.0,
+    "breakdown_wait_exponent": 90.0,
     "hes_weather_weight": 12.0
   },
   "vegas_modifiers": {
