@@ -168,18 +168,28 @@ section[data-testid="stSidebar"] .block-container {
     transition: border-color 0.3s;
 }
 .kpi:hover { border-color: #282828; }
-.kpi-bar { position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+.kpi-bar {
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, currentColor 0%, transparent 100%) !important;
+}
 .kpi-lbl { font-size: .58rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #444; margin-bottom: 10px; }
 .kpi-num { font-size: 2.8rem; font-weight: 900; line-height: 1; margin-bottom: 6px; letter-spacing: -.03em; }
 .kpi-sub { font-size: .68rem; color: #2e2e2e; }
 
 /* ── Recommendation items ────────────────────────────────────────────────── */
+@keyframes nx-rec-pulse {
+    0%, 100% { box-shadow: 0 0 0px rgba(200,241,53,0); }
+    50%       { box-shadow: 0 0 18px rgba(200,241,53,0.18); }
+}
 .rec-item {
     border-left: 2px solid;
     padding: 14px 18px;
     background: #0a0a0a;
     margin-bottom: 8px;
     border-radius: 0 4px 4px 0;
+}
+.rec-item-top {
+    animation: nx-rec-pulse 3s ease-in-out infinite;
 }
 .rec-badge {
     font-size: .56rem;
@@ -714,7 +724,16 @@ with ir_l:
         'text-transform:uppercase;letter-spacing:.12em">Prescriptive Recommendations</div>',
         unsafe_allow_html=True)
     rec_items = _gen_recs(recs, res, env_s, goal, loc_disp)
-    html_recs = "".join(_rec_item(t, txt, c) for t, txt, c in rec_items)
+    html_recs = ""
+    for idx, (t, txt, c) in enumerate(rec_items):
+        extra_class = "rec-item-top" if idx == 0 else ""
+        color, bg = _BADGE.get(t, ("#555", "rgba(85,85,85,0.07)"))
+        html_recs += f"""
+        <div class="rec-item {extra_class}" style="border-color:{color};background:{bg}">
+          <div class="rec-badge" style="background:{color}22;color:{color}">{t}</div>
+          <div class="rec-text">{txt}</div>
+          <div class="rec-conf">{c:.0f}% model confidence</div>
+        </div>"""
     st.markdown(f'<div class="nx-reveal">{html_recs}</div>', unsafe_allow_html=True)
 
 with ir_r:

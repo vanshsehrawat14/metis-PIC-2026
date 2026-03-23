@@ -45,7 +45,17 @@ _PROFILES = {
     "monza":            {"weather": 0.38, "heat": False, "lat": 45.6156,  "lon":   9.2811},
     "silverstone":      {"weather": 0.60, "heat": False, "lat": 52.0786,  "lon":  -1.0169},
     "spa":              {"weather": 0.62, "heat": False, "lat": 50.4437,  "lon":   5.9710},
+    "spa-francorchamps":{"weather": 0.62, "heat": False, "lat": 50.4437,  "lon":   5.9710},
     "suzuka":           {"weather": 0.48, "heat": False, "lat": 34.8431,  "lon": 136.5411},
+    "monaco":           {"weather": 0.32, "heat": False, "lat": 43.7347,  "lon":   7.4206},
+    "monte carlo":      {"weather": 0.32, "heat": False, "lat": 43.7347,  "lon":   7.4206},
+    "austin":           {"weather": 0.45, "heat": True,  "lat": 30.1328,  "lon": -97.6411},
+    "cota":             {"weather": 0.45, "heat": True,  "lat": 30.1328,  "lon": -97.6411},
+    "bahrain":          {"weather": 0.70, "heat": True,  "lat": 26.0325,  "lon":  50.5106},
+    "jeddah":           {"weather": 0.65, "heat": True,  "lat": 21.6411,  "lon":  39.1040},
+    "miami gardens":    {"weather": 0.68, "heat": True,  "lat": 25.9580,  "lon": -80.2389},
+    "imola":            {"weather": 0.40, "heat": False, "lat": 44.3439,  "lon":  11.7167},
+    "baku":             {"weather": 0.35, "heat": False, "lat": 40.3725,  "lon":  49.8533},
 }
 
 
@@ -90,27 +100,38 @@ def generate_environment(
     month = event_date.month
     if heat_city and month in [6, 7, 8]:
         season_bump = 0.25   # summer in a hot city
+    elif heat_city and month in [12, 1, 2]:
+        season_bump = 0.05   # mild winter in a hot city
     elif not heat_city and month in [12, 1, 2]:
         season_bump = 0.18   # winter in a temperate city
-    elif month in [3, 4, 5, 9, 10, 11]:
-        season_bump = 0.00   # shoulder seasons
     else:
-        season_bump = 0.08
+        season_bump = 0.00   # shoulder seasons (all remaining months)
 
     weather_risk = float(min(1.0, base_weather + season_bump))
 
     # ── Traffic stress from time of day ────────────────────────────────────────
+    # All 24 hours covered explicitly to prevent boundary discontinuities.
     hour = start_time.hour
-    if 7 <= hour <= 9:
+    if hour == 0:
+        traffic_stress = 0.18
+    elif 1 <= hour <= 5:
+        traffic_stress = 0.12   # dead night
+    elif hour == 6:
+        traffic_stress = 0.55   # pre-rush buildup
+    elif 7 <= hour <= 9:
         traffic_stress = 0.85   # morning rush
-    elif 16 <= hour <= 19:
-        traffic_stress = 0.90   # evening rush (worst)
+    elif hour == 10:
+        traffic_stress = 0.60   # post-morning transition
     elif 11 <= hour <= 14:
         traffic_stress = 0.55   # midday
-    elif 22 <= hour or hour <= 5:
-        traffic_stress = 0.15   # late-night / early morning
-    else:
-        traffic_stress = 0.38   # off-peak daytime
+    elif hour == 15:
+        traffic_stress = 0.68   # pre-evening buildup
+    elif 16 <= hour <= 19:
+        traffic_stress = 0.90   # evening rush (peak)
+    elif 20 <= hour <= 21:
+        traffic_stress = 0.52   # early evening (post-rush)
+    else:  # 22–23
+        traffic_stress = 0.22   # late night / nightlife baseline
 
     # Weekends have less commuter traffic
     if event_date.weekday() >= 5:

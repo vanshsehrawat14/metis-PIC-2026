@@ -64,7 +64,8 @@ class MonteCarloEngine:
         base_noise = np.random.normal(0, 0.05, (n_configs, self.n_sims))
 
         # Correlated noise: heat degrades capacity while inflating demand simultaneously
-        capacity_noise = 1.0 + base_noise - (weather * self.w_cap)
+        # Floor capacity_noise at 0.05 to prevent negative capacity in extreme inputs.
+        capacity_noise = np.maximum(1.0 + base_noise - (weather * self.w_cap), 0.05)
         demand_noise   = 1.0 + (base_noise * 0.5) + (weather * self.w_dem)
 
         # Non-linear price elasticity — demand collapses sharply above $200
@@ -85,11 +86,14 @@ class MonteCarloEngine:
         # Variance term: c_a^2 scales with weather disruption (higher weather → more
         # arrival variance), c_s^2 = 1.2 (staff efficiency noise). This properly
         # encodes the Kingman coefficient without double-counting weather effects.
-        utilization   = np.clip(demand / np.maximum(capacity, 1), 0.1, 0.98)
+        # Zero-demand guard: if demand rounds to zero, wait time should be zero.
+        raw_util      = demand / np.maximum(capacity, 1)
+        utilization   = np.clip(raw_util, 0.05, 0.98)
         c_a_sq        = 1.0 + weather * 1.8   # arrival variance grows under disruption
         c_s_sq        = 1.2                   # service variance (constant)
         variance_term = (c_a_sq + c_s_sq) / 2.0
-        wait_time     = (utilization / (1.001 - utilization)) * variance_term
+        raw_wait      = (utilization / (1.001 - utilization)) * variance_term
+        wait_time     = np.where(raw_util < 0.01, 0.0, raw_wait)
 
         # Risk metrics derived from utilization and wait
         congestion_risk = 1.0 / (1.0 + np.exp(-12.0 * (utilization - 0.85)))
