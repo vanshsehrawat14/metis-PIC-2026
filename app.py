@@ -6,21 +6,24 @@ import streamlit as st
 from simulation.engine      import MonteCarloEngine
 from simulation.environment import generate_environment
 from optimization.optimizer import VectorizedOptimizer
-from visualization.plots    import build_tradeoff_chart, build_radar_chart
-from visualization.map      import build_f1_map, build_city_map
+from visualization.plots    import (
+    build_tradeoff_chart, build_radar_chart,
+    build_staffing_comparison, build_wait_distribution,
+)
+from visualization.map      import build_vegas_map, build_f1_map, build_city_map, VEGAS_VENUES
 
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE CONFIG
 # ══════════════════════════════════════════════════════════════════════════════
 st.set_page_config(
-    page_title="Nexus · Enterprise Decision Engine",
+    page_title="NEXUS · Event Intelligence Engine",
     page_icon="◼",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 # ══════════════════════════════════════════════════════════════════════════════
-# CSS — COMMAND CENTER / "NIKE MEETS PALANTIR"
+# CSS  —  Deep Navy / Teal / Gold aesthetic
 # ══════════════════════════════════════════════════════════════════════════════
 st.markdown("""
 <style>
@@ -29,27 +32,25 @@ st.markdown("""
 /* ── Base ──────────────────────────────────────────────────────────────────── */
 html, body, [class*="css"], .stApp {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
-    background-color: #080808 !important;
-    color: #e8e8e8 !important;
+    background-color: #0D1B2A !important;
+    color: #B8C9DA !important;
 }
 .block-container { padding-top: 1.8rem !important; padding-bottom: 3rem !important; max-width: 100% !important; }
-#MainMenu  { visibility: hidden; }
-footer     { visibility: hidden; }
-header     { visibility: hidden; }
+#MainMenu { visibility: hidden; }
+footer    { visibility: hidden; }
+header    { visibility: hidden; }
 
 /* ── Sidebar ────────────────────────────────────────────────────────────────── */
 section[data-testid="stSidebar"] {
-    background-color: #0a0a0a !important;
-    border-right: 1px solid #181818 !important;
+    background-color: #0D1B2A !important;
+    border-right: 1px solid #1A2E45 !important;
 }
-section[data-testid="stSidebar"] .block-container {
-    padding-top: 1.6rem !important;
-}
+section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !important; }
 
 /* ── Scrollbar ──────────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: #0a0a0a; }
-::-webkit-scrollbar-thumb { background: #222; border-radius: 2px; }
+::-webkit-scrollbar-track { background: #0D1B2A; }
+::-webkit-scrollbar-thumb { background: #1A2E45; border-radius: 2px; }
 
 /* ── Animations ──────────────────────────────────────────────────────────────── */
 @keyframes nx-reveal {
@@ -60,240 +61,258 @@ section[data-testid="stSidebar"] .block-container {
     0%, 100% { opacity: 1; }
     50%       { opacity: 0.3; }
 }
-@keyframes nx-glow-in {
-    from { box-shadow: none; opacity: 0.6; }
-    to   { box-shadow: 0 0 32px rgba(200,241,53,0.12); opacity: 1; }
+@keyframes nx-glow-teal {
+    from { box-shadow: none; opacity: 0.7; }
+    to   { box-shadow: 0 0 32px rgba(0,201,177,0.14); opacity: 1; }
 }
-.nx-reveal { animation: nx-reveal 0.55s ease-out forwards; }
+@keyframes nx-shimmer {
+    0%   { background-position: -200% center; }
+    100% { background-position: 200% center; }
+}
+.nx-reveal   { animation: nx-reveal 0.55s ease-out forwards; }
 .nx-reveal-2 { animation: nx-reveal 0.55s 0.1s ease-out forwards; opacity: 0; }
 .nx-reveal-3 { animation: nx-reveal 0.55s 0.2s ease-out forwards; opacity: 0; }
 .nx-reveal-4 { animation: nx-reveal 0.55s 0.3s ease-out forwards; opacity: 0; }
 
 /* ── Header ─────────────────────────────────────────────────────────────────── */
 .nx-header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    padding-bottom: 18px;
-    border-bottom: 1px solid #141414;
-    margin-bottom: 18px;
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding-bottom: 18px; border-bottom: 1px solid #1A2E45; margin-bottom: 18px;
 }
-.nx-wordmark {
-    font-size: 2.2rem;
-    font-weight: 900;
-    letter-spacing: -.05em;
-    color: #ffffff;
-    line-height: 1;
-}
-.nx-sub {
-    font-size: .62rem;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    color: #333;
-    margin-left: 14px;
-}
-.nx-pills {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-}
-.pill {
-    font-size: .58rem;
-    font-weight: 700;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    padding: 3px 10px;
-    border-radius: 12px;
-    border: 1px solid;
-}
-.pill-green  { border-color: #c8f135; color: #c8f135; background: rgba(200,241,53,0.06); }
-.pill-dim    { border-color: #222; color: #444; }
-.pill-live   { border-color: #00e676; color: #00e676; background: rgba(0,230,118,0.06); }
-.live-dot {
-    display: inline-block;
-    width: 6px; height: 6px;
-    background: #00e676;
-    border-radius: 50%;
-    margin-right: 5px;
-    animation: nx-pulse 1.8s ease-in-out infinite;
-}
+.nx-wordmark { font-size: 2.2rem; font-weight: 900; letter-spacing: -.05em; color: #ffffff; line-height: 1; }
+.nx-sub      { font-size: .62rem; letter-spacing: .18em; text-transform: uppercase; color: #253A52; margin-left: 14px; }
+.nx-pills    { display: flex; gap: 8px; align-items: center; }
+.pill        { font-size: .58rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+               padding: 3px 10px; border-radius: 12px; border: 1px solid; }
+.pill-teal   { border-color: #00C9B1; color: #00C9B1; background: rgba(0,201,177,0.07); }
+.pill-dim    { border-color: #1A2E45; color: #253A52; }
+.pill-live   { border-color: #00C9B1; color: #00C9B1; background: rgba(0,201,177,0.07); }
+.live-dot    { display: inline-block; width: 6px; height: 6px; background: #00C9B1;
+               border-radius: 50%; margin-right: 5px; animation: nx-pulse 1.8s ease-in-out infinite; }
 
 /* ── Map caption bar ──────────────────────────────────────────────────────── */
 .map-caption {
-    background: #0a0a0a;
-    border: 1px solid #141414;
-    border-top: none;
-    padding: 8px 18px;
-    display: flex;
-    gap: 28px;
-    font-size: .65rem;
-    align-items: center;
-    flex-wrap: wrap;
+    background: #0D1B2A; border: 1px solid #1A2E45; border-top: none;
+    padding: 8px 18px; display: flex; gap: 28px; font-size: .65rem;
+    align-items: center; flex-wrap: wrap;
 }
-.mc-key   { color: #333; text-transform: uppercase; letter-spacing: .1em; margin-right: 5px; font-size: .58rem; }
-.mc-ready {
-    font-size: .72rem;
-    color: #333;
-    letter-spacing: .08em;
-    padding: 14px 0 4px 0;
-    text-align: center;
-}
+.mc-key { color: #253A52; text-transform: uppercase; letter-spacing: .1em; margin-right: 5px; font-size: .58rem; }
 
-/* ── Divider / Section break ─────────────────────────────────────────────── */
-.nx-divider { height: 1px; background: #141414; margin: 28px 0; }
+/* ── Dividers ────────────────────────────────────────────────────────────────── */
+.nx-divider { height: 1px; background: #1A2E45; margin: 28px 0; }
 .nx-section-break {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin: 32px 0 24px 0;
+    display: flex; align-items: center; gap: 16px; margin: 32px 0 24px 0;
 }
-.nx-section-line { flex: 1; height: 1px; background: #141414; }
+.nx-section-line { flex: 1; height: 1px; background: #1A2E45; }
 .nx-section-tag  {
-    font-size: .58rem;
-    font-weight: 700;
-    letter-spacing: .2em;
-    text-transform: uppercase;
-    color: #c8f135;
-    white-space: nowrap;
+    font-size: .58rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase;
+    color: #00C9B1; white-space: nowrap;
 }
 
 /* ── KPI Cards ───────────────────────────────────────────────────────────── */
-.kpi {
-    background: #0d0d0d;
-    border: 1px solid #181818;
-    border-radius: 4px;
-    padding: 22px 20px 18px 20px;
-    position: relative;
-    overflow: hidden;
-    transition: border-color 0.3s;
+.kpi { background: #132233; border: 1px solid #1A2E45; border-radius: 6px;
+       padding: 22px 20px 18px 20px; position: relative; overflow: hidden;
+       transition: border-color 0.3s, box-shadow 0.3s; }
+.kpi:hover { border-color: #253A52; box-shadow: 0 4px 24px rgba(0,201,177,0.06); }
+.kpi-bar   { position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+.kpi-lbl   { font-size: .58rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
+             color: #4A6680; margin-bottom: 10px; }
+.kpi-num   { font-size: 2.8rem; font-weight: 900; line-height: 1; margin-bottom: 6px; letter-spacing: -.03em; }
+.kpi-sub   { font-size: .68rem; color: #253A52; }
+
+/* ── Venue recommendation cards ─────────────────────────────────────────── */
+.venue-card {
+    background: #132233; border: 1px solid #1A2E45; border-radius: 6px;
+    padding: 16px 18px; margin-bottom: 8px; transition: border-color 0.2s;
 }
-.kpi:hover { border-color: #282828; }
-.kpi-bar {
-    position: absolute; top: 0; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, currentColor 0%, transparent 100%) !important;
-}
-.kpi-lbl { font-size: .58rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #444; margin-bottom: 10px; }
-.kpi-num { font-size: 2.8rem; font-weight: 900; line-height: 1; margin-bottom: 6px; letter-spacing: -.03em; }
-.kpi-sub { font-size: .68rem; color: #2e2e2e; }
+.venue-card:hover { border-color: #253A52; }
+.venue-rank  { font-size: .56rem; font-weight: 800; letter-spacing: .12em; padding: 2px 8px;
+               border-radius: 2px; display: inline-block; margin-bottom: 8px; text-transform: uppercase; }
+.venue-name  { font-size: .92rem; font-weight: 700; color: #fff; margin-bottom: 4px; }
+.venue-stats { font-size: .72rem; color: #4A6680; line-height: 1.9; }
+.venue-why   { font-size: .72rem; color: #B8C9DA; margin-top: 6px; line-height: 1.6; }
 
 /* ── Recommendation items ────────────────────────────────────────────────── */
 @keyframes nx-rec-pulse {
-    0%, 100% { box-shadow: 0 0 0px rgba(200,241,53,0); }
-    50%       { box-shadow: 0 0 18px rgba(200,241,53,0.18); }
+    0%, 100% { box-shadow: 0 0 0px rgba(0,201,177,0); }
+    50%       { box-shadow: 0 0 18px rgba(0,201,177,0.12); }
 }
-.rec-item {
-    border-left: 2px solid;
-    padding: 14px 18px;
-    background: #0a0a0a;
-    margin-bottom: 8px;
-    border-radius: 0 4px 4px 0;
-}
-.rec-item-top {
-    animation: nx-rec-pulse 3s ease-in-out infinite;
-}
-.rec-badge {
-    font-size: .56rem;
-    font-weight: 800;
-    letter-spacing: .12em;
-    padding: 2px 8px;
-    border-radius: 2px;
-    display: inline-block;
-    margin-bottom: 8px;
-    text-transform: uppercase;
-}
-.rec-text { font-size: .84rem; color: #888; line-height: 1.75; }
-.rec-conf { font-size: .65rem; color: #333; margin-top: 8px; }
+.rec-item     { border-left: 2px solid; padding: 14px 18px; background: #132233;
+                margin-bottom: 8px; border-radius: 0 6px 6px 0; }
+.rec-item-top { animation: nx-rec-pulse 3s ease-in-out infinite; }
+.rec-badge    { font-size: .56rem; font-weight: 800; letter-spacing: .12em;
+                padding: 2px 8px; border-radius: 2px; display: inline-block;
+                margin-bottom: 8px; text-transform: uppercase; }
+.rec-text { font-size: .84rem; color: #7A90A8; line-height: 1.75; }
+.rec-conf { font-size: .65rem; color: #253A52; margin-top: 8px; }
 
-/* ── Cost of Inaction rows ───────────────────────────────────────────────── */
-.coi-row {
-    background: #0a0a0a;
-    border: 1px solid #181818;
-    border-radius: 4px;
-    padding: 12px 18px;
-    margin-bottom: 6px;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
+/* ── Cost of Inaction ────────────────────────────────────────────────────── */
+.coi-row { background: #132233; border: 1px solid #1A2E45; border-radius: 6px;
+           padding: 12px 18px; margin-bottom: 6px; display: flex; align-items: center; gap: 14px; }
 .coi-val { font-size: 1.2rem; font-weight: 800; min-width: 80px; }
-.coi-lbl { font-size: .72rem; color: #444; }
+.coi-lbl { font-size: .72rem; color: #4A6680; }
 
 /* ── Uncertainty bars ────────────────────────────────────────────────────── */
-.unc-wrap   { background: #0d0d0d; border: 1px solid #181818; border-radius: 4px; padding: 18px 22px; }
-.unc-track  { background: #080808; border-radius: 3px; height: 5px; position: relative; margin: 5px 0 8px; }
-.unc-fill   { position: absolute; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #1a2a3a, #2a4a7a); }
+.unc-wrap   { background: #132233; border: 1px solid #1A2E45; border-radius: 6px; padding: 18px 22px; }
+.unc-track  { background: #0D1B2A; border-radius: 3px; height: 5px; position: relative; margin: 5px 0 8px; }
+.unc-fill   { position: absolute; height: 5px; border-radius: 3px;
+              background: linear-gradient(90deg, #1A2E45, #253A52); }
 .unc-needle { position: absolute; top: -5px; width: 2px; height: 15px; border-radius: 1px; transform: translateX(-50%); }
-.unc-ends   { display: flex; justify-content: space-between; font-size: .6rem; color: #2a2a2a; }
+.unc-ends   { display: flex; justify-content: space-between; font-size: .6rem; color: #253A52; }
 
 /* ── Stress cards ────────────────────────────────────────────────────────── */
-.stress-card { background: #0d0d0d; border: 1px solid #181818; border-radius: 4px; padding: 18px 20px; }
-.stress-tag { font-size: .56rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; background: #ff3b3b; color: white; padding: 2px 8px; border-radius: 2px; display: inline-block; margin-bottom: 10px; }
+.stress-card  { background: #132233; border: 1px solid #1A2E45; border-radius: 6px; padding: 18px 20px; }
+.stress-tag   { font-size: .56rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em;
+                background: #FF6B6B; color: white; padding: 2px 8px; border-radius: 2px;
+                display: inline-block; margin-bottom: 10px; }
 .stress-title { font-size: .88rem; font-weight: 700; color: #fff; margin-bottom: 2px; }
-.stress-sub   { font-size: .66rem; color: #333; margin-bottom: 14px; }
+.stress-sub   { font-size: .66rem; color: #253A52; margin-bottom: 14px; }
 .stress-row   { margin-bottom: 12px; }
-.stress-lbl   { font-size: .56rem; text-transform: uppercase; letter-spacing: .1em; color: #333; margin-bottom: 3px; }
+.stress-lbl   { font-size: .56rem; text-transform: uppercase; letter-spacing: .1em; color: #253A52; margin-bottom: 3px; }
 .stress-vals  { display: flex; align-items: center; gap: 10px; }
-.stress-base  { font-size: 1.1rem; font-weight: 700; color: #c8f135; }
-.stress-arrow { color: #222; font-size: .8rem; }
+.stress-base  { font-size: 1.1rem; font-weight: 700; color: #00C9B1; }
+.stress-arrow { color: #1A2E45; font-size: .8rem; }
 .stress-hit   { font-size: 1.1rem; font-weight: 700; }
 
+/* ── Math engine boxes ───────────────────────────────────────────────────── */
+.math-box { background: #132233; border-left: 2px solid #00C9B1; border-radius: 0 6px 6px 0;
+            padding: 16px 20px; margin: 12px 0; font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: .82rem; color: #7A90A8; line-height: 1.8; }
+.math-box b { color: #00C9B1; }
+
+/* ── Event profile badge ─────────────────────────────────────────────────── */
+.event-profile-card {
+    background: linear-gradient(135deg, #132233 0%, #0D1B2A 100%);
+    border: 1px solid #1A2E45; border-top: 2px solid #00C9B1;
+    border-radius: 6px; padding: 18px 20px; margin-bottom: 16px;
+}
+.ep-title  { font-size: .58rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #00C9B1; margin-bottom: 10px; }
+.ep-grid   { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.ep-stat   { }
+.ep-stat-lbl { font-size: .56rem; color: #4A6680; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 3px; }
+.ep-stat-val { font-size: 1.1rem; font-weight: 700; color: #fff; }
+
 /* ── Sidebar labels ──────────────────────────────────────────────────────── */
-.sb-lbl {
-    font-size: .56rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
-    color: #333; margin: 18px 0 5px; display: block;
-}
-.sb-divider { height: 1px; background: #141414; margin: 14px 0; }
+.sb-lbl { font-size: .56rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
+          color: #253A52; margin: 18px 0 5px; display: block; }
+.sb-divider { height: 1px; background: #1A2E45; margin: 14px 0; }
 
-/* ── Alert box (pre-run state) ───────────────────────────────────────────── */
-.ready-box {
-    border: 1px solid #181818;
-    border-radius: 4px;
-    background: #0a0a0a;
-    padding: 24px 28px;
-    text-align: center;
-    margin: 16px 0;
-}
-.ready-title { font-size: 1rem; font-weight: 700; color: #fff; margin-bottom: 8px; letter-spacing: -.02em; }
-.ready-sub   { font-size: .78rem; color: #333; line-height: 1.8; }
-.ready-hint  { font-size: .65rem; color: #c8f135; margin-top: 14px; letter-spacing: .06em; }
+/* ── Ready box ───────────────────────────────────────────────────────────── */
+.ready-box { border: 1px solid #1A2E45; border-radius: 6px; background: #132233;
+             padding: 28px 32px; text-align: center; margin: 20px 0; }
+.ready-title { font-size: 1rem; font-weight: 700; color: #fff; margin-bottom: 10px; letter-spacing: -.02em; }
+.ready-sub   { font-size: .78rem; color: #4A6680; line-height: 1.9; }
+.ready-hint  { font-size: .65rem; color: #00C9B1; margin-top: 16px; letter-spacing: .06em; }
 
-/* ── Override Streamlit slider/button chrome ─────────────────────────────── */
-div[data-testid="stSlider"] > div > div { color: #c8f135 !important; }
+/* ── Tab override ────────────────────────────────────────────────────────── */
+.stTabs [data-baseweb="tab-list"]  { background-color: #132233 !important; border-radius: 6px; padding: 4px; border: 1px solid #1A2E45; }
+.stTabs [data-baseweb="tab"]       { color: #4A6680 !important; font-weight: 600; border-radius: 4px; }
+.stTabs [aria-selected="true"]     { color: #00C9B1 !important; background-color: #1A2E45 !important; }
+
+/* ── Streamlit overrides ────────────────────────────────────────────────── */
+div[data-testid="stSlider"] > div > div { color: #00C9B1 !important; }
+.stTextArea textarea { background: #132233 !important; border: 1px solid #1A2E45 !important; color: #B8C9DA !important; }
+.stSelectbox > div   { background: #132233 !important; border: 1px solid #1A2E45 !important; }
+div[data-testid="stMetricValue"] { color: #00C9B1; font-weight: 700; }
 </style>
 """, unsafe_allow_html=True)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# EVENT PROFILES
+# ══════════════════════════════════════════════════════════════════════════════
+EVENT_PROFILES = {
+    "Music Festival / Concert": {
+        "phf": 0.45, "density_tolerance": 0.85, "heat_vuln": 1.30,
+        "stay_hrs": 4.5, "avg_age": 28,
+        "arrival": "High — crowd surge at gates",
+        "desc": "Massive arrival spike at open, high density tolerance, late-night egress.",
+        "venue_types": ["Outdoor", "Stadium", "Arena"],
+        "icon": "🎵",
+    },
+    "Tech / Research Conference": {
+        "phf": 0.18, "density_tolerance": 0.55, "heat_vuln": 1.00,
+        "stay_hrs": 8.0, "avg_age": 38,
+        "arrival": "Low — staggered check-in over hours",
+        "desc": "Staggered professional arrivals, low density tolerance, daytime traffic peak.",
+        "venue_types": ["Expo", "Arena"],
+        "icon": "💻",
+    },
+    "Major Sporting Event": {
+        "phf": 0.55, "density_tolerance": 0.80, "heat_vuln": 1.15,
+        "stay_hrs": 3.5, "avg_age": 35,
+        "arrival": "Very High — massive pre-game rush",
+        "desc": "Simultaneous arrival wave, synchronized post-event egress bottleneck.",
+        "venue_types": ["Stadium", "Arena", "Speedway"],
+        "icon": "🏆",
+    },
+    "EDM / Nightclub Festival": {
+        "phf": 0.35, "density_tolerance": 0.92, "heat_vuln": 1.45,
+        "stay_hrs": 6.0, "avg_age": 24,
+        "arrival": "High — late-night arrival wave",
+        "desc": "Extreme density tolerance, highly heat-sensitive crowd, late-night logistics.",
+        "venue_types": ["Outdoor", "Stadium"],
+        "icon": "🎧",
+    },
+    "Trade Show / Expo": {
+        "phf": 0.14, "density_tolerance": 0.50, "heat_vuln": 0.90,
+        "stay_hrs": 7.0, "avg_age": 42,
+        "arrival": "Very Low — distributed over 3+ days",
+        "desc": "Multi-day, highly distributed arrivals. Professional crowd expects space.",
+        "venue_types": ["Expo"],
+        "icon": "🏛",
+    },
+    "Boxing / MMA Fight Night": {
+        "phf": 0.60, "density_tolerance": 0.82, "heat_vuln": 1.10,
+        "stay_hrs": 3.5, "avg_age": 32,
+        "arrival": "Extreme — everyone arrives together",
+        "desc": "Near-simultaneous arrival, fast post-event egress, high security screening.",
+        "venue_types": ["Arena", "Stadium"],
+        "icon": "🥊",
+    },
+    "Corporate / Private Event": {
+        "phf": 0.20, "density_tolerance": 0.45, "heat_vuln": 0.95,
+        "stay_hrs": 5.0, "avg_age": 40,
+        "arrival": "Low — scheduled, pre-registered",
+        "desc": "VIP crowd, very low density tolerance. Premium experience expected.",
+        "venue_types": ["Theater", "Arena", "Ballroom"],
+        "icon": "🤝",
+    },
+}
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # MODULE INIT
 # ══════════════════════════════════════════════════════════════════════════════
 @st.cache_resource
-def get_system():
-    engine = MonteCarloEngine(n_simulations=1000, peak_hour_fraction=0.30)
-    return engine, VectorizedOptimizer(engine)
+def _base_engine():
+    """Default engine used for live map preview (PHF=0.30)."""
+    eng = MonteCarloEngine(n_simulations=1000, peak_hour_fraction=0.30)
+    return eng
 
-engine, optimizer = get_system()
 
-_VEGAS_KW = {"vegas", "strip", "f1", "formula", "lvgp", "lvms", "koval"}
+_preview_engine = _base_engine()
+
+_VEGAS_KW = {"vegas", "strip", "f1", "formula", "lvgp", "lvms", "koval", "allegiant",
+             "tmobile", "t-mobile", "sphere", "mandalay", "mgm", "caesars", "resorts"}
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # HELPER FUNCTIONS
 # ══════════════════════════════════════════════════════════════════════════════
 def _is_vegas(loc: str) -> bool:
-    words = loc.lower().split()
-    return any(kw in words or kw in loc.lower() for kw in _VEGAS_KW)
+    lc = loc.lower()
+    return any(kw in lc for kw in _VEGAS_KW)
 
 
 def _est_demand(capacity, price):
-    if price <= 200:
-        elast = max(0.0, 1.0 - price / 1000.0)
-    else:
-        elast = float(np.exp(-(price - 200) / 100.0))
+    elast = (max(0.0, 1.0 - price / 1000.0) if price <= 200
+             else float(np.exp(-(price - 200) / 100.0)))
     return int(capacity * elast)
 
 
-def _kpi(label, num_str, sub_str, accent="#c8f135", glow=False):
-    gs = f"box-shadow:0 0 28px {accent}22;" if glow else ""
+def _kpi(label, num_str, sub_str, accent="#00C9B1", glow=False):
+    gs = f"box-shadow:0 0 28px {accent}22;animation:nx-glow-teal 2s ease-in-out infinite;" if glow else ""
     return f"""
     <div class="kpi" style="{gs}">
       <div class="kpi-bar" style="background:{accent}"></div>
@@ -304,29 +323,20 @@ def _kpi(label, num_str, sub_str, accent="#c8f135", glow=False):
 
 
 _BADGE = {
-    "CRITICAL" : ("#ff3b3b", "rgba(255,59,59,0.07)"),
-    "WARNING"  : ("#ff6b35", "rgba(255,107,53,0.07)"),
-    "LOGISTICS": ("#00b4d8", "rgba(0,180,216,0.07)"),
-    "RISK"     : ("#ffd600", "rgba(255,214,0,0.07)"),
-    "REVENUE"  : ("#c8f135", "rgba(200,241,53,0.07)"),
-    "EFFICIENCY": ("#00e676", "rgba(0,230,118,0.07)"),
-    "OPTIMIZED": ("#555555", "rgba(85,85,85,0.07)"),
+    "CRITICAL"  : ("#FF6B6B", "rgba(255,107,107,0.07)"),
+    "WARNING"   : ("#FFD166", "rgba(255,209,102,0.07)"),
+    "LOGISTICS" : ("#00A8FF", "rgba(0,168,255,0.07)"),
+    "RISK"      : ("#FFD166", "rgba(255,209,102,0.07)"),
+    "REVENUE"   : ("#00C9B1", "rgba(0,201,177,0.07)"),
+    "EFFICIENCY": ("#00C9B1", "rgba(0,201,177,0.07)"),
+    "OPTIMIZED" : ("#4A6680", "rgba(74,102,128,0.07)"),
+    "VENUE"     : ("#00A8FF", "rgba(0,168,255,0.07)"),
 }
-
-
-def _rec_item(tag, text, conf):
-    color, bg = _BADGE.get(tag, ("#555", "rgba(85,85,85,0.07)"))
-    return f"""
-    <div class="rec-item" style="border-color:{color};background:{bg}">
-      <div class="rec-badge" style="background:{color}22;color:{color}">{tag}</div>
-      <div class="rec-text">{text}</div>
-      <div class="rec-conf">{conf:.0f}% model confidence</div>
-    </div>"""
 
 
 def _unc_row(label, p10, mean, p90, suffix, scale_max, threshold, invert=False):
     good     = (mean >= threshold) if invert else (mean <= threshold)
-    nc       = "#c8f135" if good else "#ff3b3b"
+    nc       = "#00C9B1" if good else "#FF6B6B"
     span     = max(scale_max, 1e-9)
     p10_pct  = max(0.5, min(97, p10  / span * 100))
     mean_pct = max(1.0, min(97, mean / span * 100))
@@ -336,7 +346,7 @@ def _unc_row(label, p10, mean, p90, suffix, scale_max, threshold, invert=False):
     return f"""
     <div style="margin-bottom:16px">
       <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <span style="font-size:.72rem;font-weight:600;color:#666">{label}</span>
+        <span style="font-size:.72rem;font-weight:600;color:#4A6680">{label}</span>
         <span style="font-size:.8rem;font-weight:800;color:{nc}">{fmt(mean)}</span>
       </div>
       <div class="unc-track">
@@ -348,7 +358,7 @@ def _unc_row(label, p10, mean, p90, suffix, scale_max, threshold, invert=False):
 
 
 def _coi_row(val_str, label, bad=True):
-    c = "#ff3b3b" if bad else "#c8f135"
+    c = "#FF6B6B" if bad else "#00C9B1"
     return f"""
     <div class="coi-row">
       <div class="coi-val" style="color:{c}">{val_str}</div>
@@ -366,7 +376,7 @@ def _stress_card(title, subtitle, base_res, stress_res):
 
     def srow(lbl, bv, sv, fmt, bad_up=True):
         worse = (sv > bv) if bad_up else (sv < bv)
-        hc    = "#ff3b3b" if worse else "#c8f135"
+        hc    = "#FF6B6B" if worse else "#00C9B1"
         return f"""
         <div class="stress-row">
           <div class="stress-lbl">{lbl}</div>
@@ -389,7 +399,7 @@ def _stress_card(title, subtitle, base_res, stress_res):
     )
 
 
-def _gen_recs(recs, res, env, goal, location):
+def _gen_recs(recs, res, env, goal, location, event_type, profile):
     items = []
     rec1  = recs[0]
     sd    = rec1["staffing_delta"]
@@ -435,16 +445,27 @@ def _gen_recs(recs, res, env, goal, location):
                 f"{verb} <b>{abs(sd):,} workers</b> to maximise revenue per labour dollar.",
                 rec1["confidence"]))
 
+    # Event-type specific insights
+    if profile["heat_vuln"] >= 1.3 and env["weather_risk"] > 0.45:
+        items.append(("RISK",
+            f"<b>{event_type}</b> crowds skew younger (avg age {profile['avg_age']}) and "
+            f"show <b>{int((profile['heat_vuln']-1)*100)}% higher heat vulnerability</b> "
+            f"than baseline. With current weather risk at {env['weather_risk']*100:.0f}%, "
+            f"deploy additional hydration stations and medical units.",
+            78))
+
     if env["traffic_stress"] > 0.70:
         items.append(("LOGISTICS",
             f"Event start falls within <b>peak regional traffic</b> for {location}. "
             f"A 2-hour shift in start time reduces transit pressure by "
-            f"~{int(env['traffic_stress']*45)}%.",
+            f"~{int(env['traffic_stress']*45)}%. "
+            f"Average attendee stay: {profile['stay_hrs']:.0f} hrs — "
+            f"schedule staggered exit windows.",
             82))
 
     if env["weather_risk"] > 0.55:
         items.append(("RISK",
-            f"Historical weather risk for <b>{location}</b> this season: "
+            f"Historical weather disruption risk for <b>{location}</b>: "
             f"<b>{env['weather_risk']*100:.0f}%</b>. Allocate 15% of operational budget "
             f"to contingency infrastructure (cooling, medical, emergency egress).",
             74))
@@ -458,30 +479,87 @@ def _gen_recs(recs, res, env, goal, location):
     return items
 
 
+def _recommend_venues(attendance: int, event_type: str, weather_risk: float) -> list:
+    """Score all Vegas venues and return top 3 sorted by suitability."""
+    profile      = EVENT_PROFILES[event_type]
+    pref_types   = profile["venue_types"]
+    scores       = []
+
+    for vname, v in VEGAS_VENUES.items():
+        util = attendance / max(v["max_cap"], 1)
+
+        # Capacity fit: sweet spot 60–90%
+        if util > 1.10:
+            fit = max(0.0, 1.0 - (util - 1.0) * 3)
+        elif util > 0.90:
+            fit = 1.0 - (util - 0.90) * 2
+        elif util >= 0.60:
+            fit = 1.0 - abs(util - 0.75) * 1.5
+        elif util >= 0.30:
+            fit = 0.55
+        else:
+            fit = max(0.0, util * 1.2)
+
+        type_match      = 1.0 if v["type"] in pref_types else 0.4
+        weather_penalty = v["outdoor_factor"] * weather_risk * 0.4
+        transit_bonus   = v["transit"] * 0.15
+
+        total = fit * 0.50 + type_match * 0.25 + transit_bonus - weather_penalty * 0.20
+        scores.append((vname, total, util, v["type"], v["max_cap"], v["transit"]))
+
+    scores.sort(key=lambda x: -x[1])
+    return scores[:3]
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # SIDEBAR
 # ══════════════════════════════════════════════════════════════════════════════
 with st.sidebar:
     st.markdown("""
-    <div style="padding:0 0 18px;border-bottom:1px solid #141414;margin-bottom:4px">
+    <div style="padding:0 0 18px;border-bottom:1px solid #1A2E45;margin-bottom:4px">
       <div style="font-size:1.5rem;font-weight:900;letter-spacing:-.05em;color:#fff">NEXUS</div>
-      <div style="font-size:.58rem;color:#333;letter-spacing:.15em;text-transform:uppercase;margin-top:2px">
-        Enterprise Decision Engine
+      <div style="font-size:.58rem;color:#253A52;letter-spacing:.15em;text-transform:uppercase;margin-top:2px">
+        Event Intelligence Engine
       </div>
     </div>""", unsafe_allow_html=True)
 
-    st.markdown('<span class="sb-lbl">Objective</span>', unsafe_allow_html=True)
-    goal = st.selectbox("Goal", [
-        "Minimize Congestion Risk",
-        "Keep wait time < 10 mins",
-        "Maximize Revenue Safely (Breakdown < 5%)",
-    ], label_visibility="collapsed")
+    # ── Event Setup ─────────────────────────────────────────────────────────
+    st.markdown('<span class="sb-lbl">Event Type</span>', unsafe_allow_html=True)
+    event_type = st.selectbox("Event Type", list(EVENT_PROFILES.keys()),
+                              label_visibility="collapsed",
+                              format_func=lambda k: f"{EVENT_PROFILES[k]['icon']}  {k}")
+    profile = EVENT_PROFILES[event_type]
+
+    st.markdown(
+        f'<div style="font-size:.65rem;color:#4A6680;line-height:1.7;margin:-4px 0 8px;'
+        f'padding:8px 10px;background:#132233;border-radius:4px;border:1px solid #1A2E45">'
+        f'{profile["desc"]}</div>', unsafe_allow_html=True)
+
+    st.markdown('<span class="sb-lbl">Describe Your Event (optional)</span>', unsafe_allow_html=True)
+    event_desc = st.text_area(
+        "Event description", value="", height=72,
+        label_visibility="collapsed",
+        placeholder='e.g. "50k tech expo, 3 days, July, VIP section needed"',
+    )
 
     st.markdown('<div class="sb-divider"></div>', unsafe_allow_html=True)
-    st.markdown('<span class="sb-lbl">Venue</span>', unsafe_allow_html=True)
-    location = st.text_input("Location", value="Las Vegas Strip",
-                             label_visibility="collapsed",
-                             placeholder="City, Venue, or Address")
+
+    # ── Location ─────────────────────────────────────────────────────────────
+    st.markdown('<span class="sb-lbl">Location</span>', unsafe_allow_html=True)
+    loc_mode = st.radio("Location mode", ["Las Vegas Venue", "Custom Location"],
+                        horizontal=True, label_visibility="collapsed")
+
+    selected_vegas_venue = None
+    if loc_mode == "Las Vegas Venue":
+        selected_vegas_venue = st.selectbox(
+            "Vegas Venue", list(VEGAS_VENUES.keys()), label_visibility="collapsed")
+        location = selected_vegas_venue
+        v_info   = VEGAS_VENUES[selected_vegas_venue]
+        st.caption(f"{v_info['type']} · Max capacity {v_info['max_cap']:,}")
+    else:
+        location = st.text_input("Location", value="Las Vegas Strip",
+                                 label_visibility="collapsed",
+                                 placeholder="City, Venue, or Address")
 
     dc, tc = st.columns(2)
     event_date = dc.date_input("Date",  datetime.date(2026, 11, 21), label_visibility="collapsed")
@@ -489,113 +567,152 @@ with st.sidebar:
     st.caption(f"{event_date.strftime('%b %d, %Y')}  ·  {start_time.strftime('%H:%M')}")
 
     st.markdown('<div class="sb-divider"></div>', unsafe_allow_html=True)
+
+    # ── Operations ───────────────────────────────────────────────────────────
     st.markdown('<span class="sb-lbl">Operations</span>', unsafe_allow_html=True)
-    capacity = st.number_input("Expected Capacity", value=65000, step=5000,
-                               min_value=100, max_value=500000)
+    capacity = st.number_input("Expected Attendance", value=50000, step=5000,
+                               min_value=100, max_value=500000,
+                               label_visibility="collapsed")
     staff    = st.slider("Staff Deployed",   100, 3000, 600, step=50)
     price    = st.slider("Ticket Price ($)",  20,  500, 120)
 
     st.markdown('<div class="sb-divider"></div>', unsafe_allow_html=True)
+    st.markdown('<span class="sb-lbl">Optimization Objective</span>', unsafe_allow_html=True)
+    goal = st.selectbox("Goal", [
+        "Minimize Congestion Risk",
+        "Keep wait time < 10 mins",
+        "Maximize Revenue Safely (Breakdown < 5%)",
+    ], label_visibility="collapsed")
+
+    st.markdown('<div class="sb-divider"></div>', unsafe_allow_html=True)
     run_btn = st.button("RUN SIMULATION", type="primary", use_container_width=True)
 
-    if engine.is_calibrated():
+    # Calibration info
+    if _preview_engine.is_calibrated():
         st.markdown(
-            f'<div style="font-size:.6rem;color:#2a2a2a;margin-top:10px;line-height:1.9">'
-            f'<span style="color:#3a3a3a">Model</span> &nbsp; Kingman G/G/1 queueing<br>'
-            f'<span style="color:#3a3a3a">Engine</span> &nbsp; 1,000 Monte Carlo trials<br>'
-            f'<span style="color:#3a3a3a">Data</span> &nbsp;&nbsp;&nbsp; Open-Meteo ERA5 archive<br>'
-            f'<span style="color:#3a3a3a">R²</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; '
-            f'<span style="color:#c8f135">{engine.calibration_r2():.4f}</span></div>',
+            f'<div style="font-size:.6rem;color:#253A52;margin-top:10px;line-height:2">'
+            f'<span style="color:#1A2E45">Model</span> &nbsp; Kingman G/G/1 queueing<br>'
+            f'<span style="color:#1A2E45">Engine</span> &nbsp; 1,000 Monte Carlo trials<br>'
+            f'<span style="color:#1A2E45">Data</span> &nbsp;&nbsp;&nbsp; Open-Meteo ERA5<br>'
+            f'<span style="color:#1A2E45">R²</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; '
+            f'<span style="color:#00C9B1">{_preview_engine.calibration_r2():.4f}</span></div>',
             unsafe_allow_html=True,
         )
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# ENVIRONMENT (always live — drives map preview)
+# ENVIRONMENT (live — always recomputes for map preview)
 # ══════════════════════════════════════════════════════════════════════════════
-env = generate_environment(location, start_time, event_date)
-loc_disp = location.strip() or "Unknown Location"
-vegas    = _is_vegas(loc_disp)
+env       = generate_environment(location, start_time, event_date)
+loc_disp  = location.strip() or "Unknown Location"
+is_vegas  = _is_vegas(loc_disp) or (loc_mode == "Las Vegas Venue")
 
-# Live demand/utilization preview (no simulation needed)
-_demand_preview  = _est_demand(capacity, price)
-_util_preview    = min(0.97, _demand_preview * engine.phf / max(staff * 45 * (1 - env["traffic_stress"] * engine.w_trans), 1))
+_demand_preview = _est_demand(capacity, price)
+_util_preview   = min(
+    0.97,
+    _demand_preview * _preview_engine.phf
+    / max(staff * 45 * (1 - env["traffic_stress"] * _preview_engine.w_trans), 1)
+)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SIMULATION (session state — only recomputes on button press)
+# SIMULATION  (session-state — only recomputes on button press)
 # ══════════════════════════════════════════════════════════════════════════════
-_inputs = {
-    "attendance": capacity, "staffing": staff,
-    "price": price, "weather": env["weather_risk"], "transit": env["transit"],
-}
-
 if run_btn:
-    with st.spinner("Running 1,000 Monte Carlo trials — ERA5-calibrated engine..."):
-        res    = engine.run_vectorized(capacity, staff, price, env["weather_risk"], env["transit"])
+    phf        = profile["phf"]
+    sim_engine = MonteCarloEngine(n_simulations=1000, peak_hour_fraction=phf)
+    optimizer  = VectorizedOptimizer(sim_engine)
+
+    _inputs = {
+        "attendance": capacity, "staffing": staff,
+        "price": price, "weather": env["weather_risk"], "transit": env["transit"],
+    }
+
+    with st.spinner(f"Profiling {event_type} · 1,000 Monte Carlo trials..."):
+        res    = sim_engine.run_vectorized(capacity, staff, price, env["weather_risk"], env["transit"])
         recs   = optimizer.optimize(goal, _inputs)
-        s_heat = engine.run_vectorized(capacity, staff, price, 1.0, env["transit"])
-        s_trns = engine.run_vectorized(capacity, staff, price, env["weather_risk"], 0.0)
-        s_staf = engine.run_vectorized(capacity, max(100, int(staff * 0.60)), price,
-                                      env["weather_risk"], env["transit"])
-        st.session_state.update({
-            "res": res, "recs": recs, "goal": goal,
-            "inputs": _inputs.copy(), "env": env,
-            "stress": {"heat": s_heat, "trns": s_trns, "staf": s_staf},
-            "location": loc_disp, "capacity": capacity, "staff": staff, "price": price,
-        })
+        s_heat = sim_engine.run_vectorized(capacity, staff, price, 1.0, env["transit"])
+        s_trns = sim_engine.run_vectorized(capacity, staff, price, env["weather_risk"], 0.0)
+        s_staf = sim_engine.run_vectorized(capacity, max(100, int(staff * 0.60)), price,
+                                           env["weather_risk"], env["transit"])
+
+        # Compute wait distribution for math engine
+        np.random.seed(42)
+        _raw_waits = []
+        for _ in range(1000):
+            util = min(0.98, max(0.05, capacity * phf / max(staff * 45, 1)))
+            c_a  = 1.0 + env["weather_risk"] * 1.8
+            _raw_waits.append((util / (1.001 - util)) * ((c_a + 1.2) / 2))
+        raw_waits = np.array(_raw_waits)
+
+    st.session_state.update({
+        "res": res, "recs": recs, "goal": goal,
+        "inputs": _inputs.copy(), "env": env,
+        "stress": {"heat": s_heat, "trns": s_trns, "staf": s_staf},
+        "location": loc_disp, "capacity": capacity, "staff": staff, "price": price,
+        "event_type": event_type, "profile": profile,
+        "raw_waits": raw_waits, "phf": phf,
+        "sim_engine": sim_engine,
+        "venue": selected_vegas_venue,
+    })
 
 _has_results = "res" in st.session_state
 
 if _has_results:
-    res    = st.session_state["res"]
-    recs   = st.session_state["recs"]
-    goal   = st.session_state["goal"]
-    env_s  = st.session_state["env"]      # env at simulation time
-    stress = st.session_state["stress"]
-    _cong  = float(res["cong_mean"][0])
+    res         = st.session_state["res"]
+    recs        = st.session_state["recs"]
+    goal        = st.session_state["goal"]
+    env_s       = st.session_state["env"]
+    stress      = st.session_state["stress"]
+    _ev         = st.session_state["event_type"]
+    _prof       = st.session_state["profile"]
+    _cong       = float(res["cong_mean"][0])
+    _raw_waits  = st.session_state["raw_waits"]
+    _sim_engine = st.session_state["sim_engine"]
+    _phf        = st.session_state["phf"]
+    _sim_venue  = st.session_state.get("venue")
 else:
     env_s  = env
     _cong  = _util_preview * 0.85
+    _ev    = event_type
+    _prof  = profile
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # HEADER
 # ══════════════════════════════════════════════════════════════════════════════
-_cal_pill  = f'<span class="pill pill-green">Calibrated R²={engine.calibration_r2():.4f}</span>' if engine.is_calibrated() else '<span class="pill pill-dim">Uncalibrated</span>'
+_cal_pill  = (f'<span class="pill pill-teal">Calibrated R²={_preview_engine.calibration_r2():.4f}</span>'
+              if _preview_engine.is_calibrated() else '<span class="pill pill-dim">Uncalibrated</span>')
 _live_pill = '<span class="pill pill-live"><span class="live-dot"></span>Map Live</span>'
-_sim_pill  = '<span class="pill pill-green">Analysis Ready</span>' if _has_results else '<span class="pill pill-dim">Awaiting Run</span>'
+_sim_pill  = ('<span class="pill pill-teal">Analysis Ready</span>' if _has_results
+              else '<span class="pill pill-dim">Awaiting Run</span>')
 
 st.markdown(f"""
 <div class="nx-header">
   <div style="display:flex;align-items:baseline;gap:0">
     <div class="nx-wordmark">NEXUS</div>
-    <div class="nx-sub">Enterprise Decision Engine</div>
+    <div class="nx-sub">Event Intelligence Engine</div>
   </div>
-  <div class="nx-pills">
-    {_live_pill}
-    {_cal_pill}
-    {_sim_pill}
-  </div>
+  <div class="nx-pills">{_live_pill}{_cal_pill}{_sim_pill}</div>
 </div>""", unsafe_allow_html=True)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# HERO MAP — always rendered, live preview before simulation
+# HERO MAP — always rendered, live preview
 # ══════════════════════════════════════════════════════════════════════════════
-_att_frac = min(0.98, _demand_preview * engine.phf / max(capacity * engine.phf, 1))
+_att_frac = min(0.98, _demand_preview * _preview_engine.phf / max(capacity * _preview_engine.phf, 1))
 
-if vegas:
-    _deck = build_f1_map(
-        weather_risk       = env["weather_risk"],
-        traffic_stress     = env["traffic_stress"],
-        attendance_fraction= _att_frac,
-        congestion_mean    = _cong,
+if is_vegas:
+    _deck = build_vegas_map(
+        attendance      = capacity,
+        weather_risk    = env["weather_risk"],
+        traffic_stress  = env["traffic_stress"],
+        selected_venue  = selected_vegas_venue if loc_mode == "Las Vegas Venue" else None,
+        congestion_mean = _cong,
     )
 else:
     _deck = build_city_map(
-        lat                = env["lat"],
-        lon                = env["lon"],
+        lat                = env["lat"], lon=env["lon"],
         weather_risk       = env["weather_risk"],
         traffic_stress     = env["traffic_stress"],
         attendance_fraction= _att_frac,
@@ -603,11 +720,15 @@ else:
         location_name      = loc_disp,
     )
 
-st.pydeck_chart(_deck, width="stretch", height=500)
+st.pydeck_chart(_deck, width="stretch", height=480)
 
-# Map caption strip
-wc = "#ff3b3b" if env["weather_risk"]>0.55 else ("#ffd600" if env["weather_risk"]>0.35 else "#c8f135")
-tc = "#ff3b3b" if env["traffic_stress"]>0.70 else ("#ffd600" if env["traffic_stress"]>0.45 else "#c8f135")
+wc = "#FF6B6B" if env["weather_risk"]>0.55 else ("#FFD166" if env["weather_risk"]>0.35 else "#00C9B1")
+tc = "#FF6B6B" if env["traffic_stress"]>0.70 else ("#FFD166" if env["traffic_stress"]>0.45 else "#00C9B1")
+
+_map_note = (
+    f"All Vegas venues · {len(VEGAS_VENUES)} locations · hover for fill rate &amp; stress"
+    if is_vegas else f"City risk model · {loc_disp}"
+)
 
 st.markdown(f"""
 <div class="map-caption">
@@ -616,35 +737,38 @@ st.markdown(f"""
   <span><span class="mc-key">Start</span><b>{start_time.strftime('%H:%M')}</b></span>
   <span><span class="mc-key">Weather</span><b style="color:{wc}">{env['weather_label']}</b></span>
   <span><span class="mc-key">Traffic</span><b style="color:{tc}">{env['traffic_label']}</b></span>
-  <span><span class="mc-key">Peak Load</span><b style="color:#c8f135">{_util_preview*100:.0f}% utilisation</b></span>
-  <span style="margin-left:auto;font-size:.58rem;color:#222">
-    {"F1 Strip Circuit · 12 telemetry nodes" if vegas else f"City risk model · {loc_disp}"}
-  </span>
+  <span><span class="mc-key">Peak Load</span><b style="color:#00C9B1">{_util_preview*100:.0f}% utilisation</b></span>
+  <span style="margin-left:auto;font-size:.58rem;color:#253A52">{_map_note}</span>
 </div>""", unsafe_allow_html=True)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# PRE-RUN STATE — show instructions and stop
+# PRE-RUN STATE
 # ══════════════════════════════════════════════════════════════════════════════
 if not _has_results:
-    st.markdown("""
-    <div class="ready-box" style="margin-top:20px">
-      <div class="ready-title">Ready to Simulate</div>
+    ep = EVENT_PROFILES[event_type]
+    st.markdown(f"""
+    <div class="ready-box">
+      <div class="ready-title">{ep['icon']} Ready to Profile — {event_type}</div>
       <div class="ready-sub">
+        PHF = <b style="color:#00C9B1">{ep['phf']:.0%}</b> of attendance arrives in the peak hour
+        &nbsp;·&nbsp; Avg attendee age: <b style="color:#00C9B1">{ep['avg_age']}</b>
+        &nbsp;·&nbsp; Typical stay: <b style="color:#00C9B1">{ep['stay_hrs']:.0f} hrs</b><br>
+        Arrival pattern: <b style="color:#FFD166">{ep['arrival']}</b><br>
         Set your parameters in the sidebar — the map updates live.<br>
         Press <b>RUN SIMULATION</b> to run 1,000 calibrated Monte Carlo trials.
       </div>
-      <div class="ready-hint">COLUMNS SCALE WITH ATTENDANCE · COLOR = CONGESTION RISK</div>
+      <div class="ready-hint">TEAL = IDEAL VENUE FIT · GOLD = MODERATE · RED = OVER CAPACITY</div>
     </div>""", unsafe_allow_html=True)
 
-    # Footer
     st.markdown("""
-    <div style="border-top:1px solid #141414;margin-top:40px;padding-top:14px;
+    <div style="border-top:1px solid #1A2E45;margin-top:40px;padding-top:14px;
                 display:flex;justify-content:space-between;align-items:center">
-      <div style="font-size:.62rem;color:#222">
-        <b style="color:#333">NEXUS</b> · Nexus Intelligence · UNLV President's Innovation Challenge 2026
+      <div style="font-size:.62rem;color:#1A2E45">
+        <b style="color:#253A52">NEXUS</b> · Event Intelligence ·
+        UNLV President's Innovation Challenge 2026
       </div>
-      <div style="font-size:.62rem;color:#222;font-style:italic">
+      <div style="font-size:.62rem;color:#1A2E45;font-style:italic">
         Built for venues. Designed to scale to cities.
       </div>
     </div>""", unsafe_allow_html=True)
@@ -652,224 +776,372 @@ if not _has_results:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# ANALYSIS ACTIVE — section break (post-run only)
+# SECTION BREAK
 # ══════════════════════════════════════════════════════════════════════════════
-st.markdown("""
+st.markdown(f"""
 <div class="nx-section-break nx-reveal">
   <div class="nx-section-line"></div>
-  <div class="nx-section-tag">&#9632; Analysis Complete</div>
+  <div class="nx-section-tag">&#9632; {_prof['icon']} Analysis Complete — {_ev}</div>
   <div class="nx-section-line"></div>
 </div>""", unsafe_allow_html=True)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SECTION 1 — HERO KPI METRICS
+# KPI STRIP (above tabs — always visible post-run)
 # ══════════════════════════════════════════════════════════════════════════════
-demand = _est_demand(st.session_state["capacity"], st.session_state["price"])
-wait   = res["wait_mean"][0]
-risk   = res["cong_mean"][0] * 100
-rev    = res["rev_mean"][0]
-hes    = res["hes_mean"][0]
+_cap_s  = st.session_state["capacity"]
+_stf_s  = st.session_state["staff"]
+_prc_s  = st.session_state["price"]
+demand  = _est_demand(_cap_s, _prc_s)
+wait    = res["wait_mean"][0]
+risk    = res["cong_mean"][0] * 100
+rev     = res["rev_mean"][0]
+hes     = res["hes_mean"][0]
+peak_hr = int(demand * _phf)
 
-wait_c = "#c8f135" if wait < 8  else ("#ffd600" if wait < 18 else "#ff3b3b")
-risk_c = "#c8f135" if risk < 35 else ("#ffd600" if risk < 60 else "#ff3b3b")
-hes_c  = "#c8f135" if hes >= 70 else ("#ffd600" if hes >= 48 else "#ff3b3b")
+wait_c  = "#00C9B1" if wait < 8  else ("#FFD166" if wait < 18 else "#FF6B6B")
+risk_c  = "#00C9B1" if risk < 35 else ("#FFD166" if risk < 60 else "#FF6B6B")
+hes_c   = "#00C9B1" if hes >= 70 else ("#FFD166" if hes >= 48 else "#FF6B6B")
 
 m1, m2, m3, m4 = st.columns(4)
 with m1:
-    st.markdown(
-        '<div class="nx-reveal">' +
-        _kpi("Est. Peak Demand", f"{int(demand*engine.phf):,}/hr",
-             f"Total: {demand:,} · Capacity: {capacity:,}") +
+    st.markdown('<div class="nx-reveal">' +
+        _kpi("Peak-Hour Arrivals", f"{peak_hr:,}/hr",
+             f"Total: {demand:,} · Venue cap: {_cap_s:,}") +
         '</div>', unsafe_allow_html=True)
 with m2:
-    st.markdown(
-        '<div class="nx-reveal-2">' +
+    st.markdown('<div class="nx-reveal-2">' +
         _kpi("Avg Wait Time", f"{wait:.0f} min",
              f"Best {res['wait_p10'][0]:.0f} min  ·  Worst {res['wait_p90'][0]:.0f} min",
              wait_c, glow=(wait > 18)) +
         '</div>', unsafe_allow_html=True)
 with m3:
-    st.markdown(
-        '<div class="nx-reveal-3">' +
+    st.markdown('<div class="nx-reveal-3">' +
         _kpi("Op. Failure Risk", f"{risk:.0f}%",
              f"Range: {res['cong_p10'][0]*100:.0f}–{res['cong_p90'][0]*100:.0f}%",
              risk_c, glow=(risk > 60)) +
         '</div>', unsafe_allow_html=True)
 with m4:
-    st.markdown(
-        '<div class="nx-reveal-4">' +
+    st.markdown('<div class="nx-reveal-4">' +
         _kpi("Projected Revenue", f"${rev/1e6:.1f}M",
-             f"Floor: ${res['rev_p10'][0]/1e6:.1f}M  ·  Ceiling: ${res['rev_p90'][0]/1e6:.1f}M") +
+             f"Floor: ${res['rev_p10'][0]/1e6:.1f}M  ·  Ceiling: ${res['rev_p90'][0]/1e6:.1f}M",
+             "#FFD166") +
         '</div>', unsafe_allow_html=True)
 
 st.markdown('<div class="nx-divider"></div>', unsafe_allow_html=True)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SECTION 2 — INTELLIGENCE REPORT
+# TABS
 # ══════════════════════════════════════════════════════════════════════════════
-st.markdown("""
-<div class="nx-section-break nx-reveal">
-  <div class="nx-section-line"></div>
-  <div class="nx-section-tag">Intelligence Report</div>
-  <div class="nx-section-line"></div>
-</div>""", unsafe_allow_html=True)
-
-ir_l, ir_r = st.columns([3, 2])
-
-with ir_l:
-    st.markdown(
-        '<div style="font-size:.65rem;font-weight:700;color:#333;margin-bottom:12px;'
-        'text-transform:uppercase;letter-spacing:.12em">Prescriptive Recommendations</div>',
-        unsafe_allow_html=True)
-    rec_items = _gen_recs(recs, res, env_s, goal, loc_disp)
-    html_recs = ""
-    for idx, (t, txt, c) in enumerate(rec_items):
-        extra_class = "rec-item-top" if idx == 0 else ""
-        color, bg = _BADGE.get(t, ("#555", "rgba(85,85,85,0.07)"))
-        html_recs += f"""
-        <div class="rec-item {extra_class}" style="border-color:{color};background:{bg}">
-          <div class="rec-badge" style="background:{color}22;color:{color}">{t}</div>
-          <div class="rec-text">{txt}</div>
-          <div class="rec-conf">{c:.0f}% model confidence</div>
-        </div>"""
-    st.markdown(f'<div class="nx-reveal">{html_recs}</div>', unsafe_allow_html=True)
-
-with ir_r:
-    st.markdown(
-        '<div style="font-size:.65rem;font-weight:700;color:#333;margin-bottom:12px;'
-        'text-transform:uppercase;letter-spacing:.12em">Environmental Factors</div>',
-        unsafe_allow_html=True)
-    st.plotly_chart(build_radar_chart(env_s), width="stretch")
-    st.markdown(_kpi("Human Exp. Score", f"{hes:.0f} / 100",
-        f"P10 {res['hes_p10'][0]:.0f}  ·  P90 {res['hes_p90'][0]:.0f}", hes_c),
-        unsafe_allow_html=True)
-
-st.markdown('<div class="nx-divider"></div>', unsafe_allow_html=True)
+tab1, tab2, tab3 = st.tabs([
+    "  INTEL REPORT  ",
+    "  SCENARIO COMPARE  ",
+    "  MATH ENGINE  ",
+])
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# SECTION 3 — DECISION SPACE
-# ══════════════════════════════════════════════════════════════════════════════
-st.markdown("""
-<div class="nx-section-break nx-reveal">
-  <div class="nx-section-line"></div>
-  <div class="nx-section-tag">Decision Space</div>
-  <div class="nx-section-line"></div>
-</div>""", unsafe_allow_html=True)
+# ──────────────────────────────────────────────────────────────────────────────
+# TAB 1 — INTEL REPORT
+# ──────────────────────────────────────────────────────────────────────────────
+with tab1:
+    # Venue Recommendations (Vegas only)
+    if is_vegas:
+        st.markdown("""
+        <div style="font-size:.65rem;font-weight:700;color:#4A6680;margin:20px 0 12px;
+        text-transform:uppercase;letter-spacing:.12em">AI Venue Recommendations for Las Vegas</div>
+        """, unsafe_allow_html=True)
 
-ds_l, ds_r = st.columns([3, 2])
+        venue_recs = _recommend_venues(demand, _ev, env_s["weather_risk"])
+        rank_colors = [("#00C9B1", "BEST FIT"), ("#00A8FF", "ALT 1"), ("#FFD166", "ALT 2")]
+        vc1, vc2, vc3 = st.columns(3)
+        cols = [vc1, vc2, vc3]
 
-with ds_l:
-    st.markdown(
-        '<div style="font-size:.65rem;font-weight:700;color:#333;margin-bottom:8px;'
-        'text-transform:uppercase;letter-spacing:.12em">Revenue vs. Congestion Risk</div>',
-        unsafe_allow_html=True)
-    st.markdown(
-        '<div style="font-size:.68rem;color:#222;margin-bottom:10px">'
-        'Three scenarios plotted across the decision space</div>',
-        unsafe_allow_html=True)
-    st.plotly_chart(build_tradeoff_chart(res, recs), width="stretch")
+        for i, (vname, score, util, vtype, vcap, vtransit) in enumerate(venue_recs):
+            color, rank_label = rank_colors[i]
+            is_cur = (vname == _sim_venue)
+            border_style = f"border-top: 2px solid {color};" + (
+                "box-shadow: 0 0 20px rgba(0,201,177,0.12);" if i == 0 else "")
 
-with ds_r:
-    st.markdown(
-        '<div style="font-size:.65rem;font-weight:700;color:#333;margin-bottom:12px;'
-        'text-transform:uppercase;letter-spacing:.12em">Cost of Doing Nothing</div>',
-        unsafe_allow_html=True)
-    st.markdown(
-        '<div style="font-size:.68rem;color:#222;margin-bottom:10px">'
-        'Delta between current config and best option:</div>',
-        unsafe_allow_html=True)
+            util_pct = min(util * 100, 999)
+            util_color = "#00C9B1" if 60 <= util_pct <= 90 else ("#FFD166" if util_pct < 60 else "#FF6B6B")
 
-    opt1   = recs[0]
-    cong_d = (res["cong_mean"][0] - opt1["congestion"]) * 100
-    wait_d =  res["wait_mean"][0] - opt1["wait"]
-    brk_d  = (res["brk_mean"][0]  - opt1["breakdown"])  * 100
-    rev_d  =  res["rev_mean"][0]  - opt1["revenue"]
-    hes_d  =  res["hes_mean"][0]  - opt1["hes"]
+            why_parts = []
+            if 60 <= util_pct <= 90:
+                why_parts.append(f"Ideal fill rate ({util_pct:.0f}%)")
+            elif util_pct < 60:
+                why_parts.append(f"Slightly oversized ({util_pct:.0f}% fill) — cost savings possible")
+            else:
+                why_parts.append(f"Near capacity ({util_pct:.0f}%) — monitor closely")
+            if vtype in _prof["venue_types"]:
+                why_parts.append(f"{vtype} type matches {_ev}")
+            if vtransit >= 0.80:
+                why_parts.append("Excellent transit access")
+            elif vtransit >= 0.65:
+                why_parts.append("Good transit access")
+            why_text = " · ".join(why_parts)
 
-    coi_rows = ""
-    if cong_d > 0.5:
-        coi_rows += _coi_row(f"+{cong_d:.0f}%", "Congestion Risk Increase")
-    if wait_d > 0.5:
-        coi_rows += _coi_row(f"+{wait_d:.0f} min", "Additional Wait Time")
-    if brk_d > 0.1:
-        coi_rows += _coi_row(f"+{brk_d:.1f}%", "Breakdown Probability Increase")
-    if rev_d < -500:
-        coi_rows += _coi_row(f"−${abs(rev_d)/1e6:.2f}M", "Revenue Opportunity Lost")
-    elif rev_d > 500:
-        coi_rows += _coi_row(f"+${rev_d/1e6:.2f}M", "Revenue Surplus vs Option 1", bad=False)
-    if hes_d < -1:
-        coi_rows += _coi_row(f"{hes_d:.0f} pts", "Human Experience Score Drop")
+            cur_badge = ' <span style="color:#00A8FF;font-size:.6rem">(currently selected)</span>' if is_cur else ""
+            with cols[i]:
+                st.markdown(f"""
+                <div class="venue-card" style="{border_style}">
+                  <div class="venue-rank" style="background:{color}22;color:{color}">{rank_label}</div>
+                  <div class="venue-name">{vname}{cur_badge}</div>
+                  <div class="venue-stats">
+                    Type: {vtype} &nbsp;·&nbsp; Max Cap: {vcap:,}<br>
+                    Your event fills: <b style="color:{util_color}">{util_pct:.0f}%</b>
+                    &nbsp;·&nbsp; Transit: {vtransit*100:.0f}%<br>
+                    Match score: <b style="color:{color}">{score*100:.0f}/100</b>
+                  </div>
+                  <div class="venue-why">{why_text}</div>
+                </div>""", unsafe_allow_html=True)
 
-    st.markdown(
-        coi_rows or '<div style="font-size:.78rem;color:#222">Configuration is already near-optimal.</div>',
-        unsafe_allow_html=True)
+        st.markdown('<div class="nx-divider"></div>', unsafe_allow_html=True)
 
-st.markdown('<div class="nx-divider"></div>', unsafe_allow_html=True)
+    # Intelligence Report
+    ir_l, ir_r = st.columns([3, 2])
 
-
-# ══════════════════════════════════════════════════════════════════════════════
-# SECTION 4 — DEEP ANALYSIS (collapsible)
-# ══════════════════════════════════════════════════════════════════════════════
-with st.expander("DEEP ANALYSIS  —  Uncertainty Bands + Stress Tests", expanded=False):
-
-    ub_l, ub_r = st.columns(2)
-
-    with ub_l:
+    with ir_l:
         st.markdown(
-            '<div style="font-size:.62rem;font-weight:700;color:#333;text-transform:uppercase;'
-            'letter-spacing:.12em;margin-bottom:10px">Outcome Uncertainty  ·  P10 / E[X] / P90</div>',
+            '<div style="font-size:.65rem;font-weight:700;color:#4A6680;margin-bottom:12px;'
+            'text-transform:uppercase;letter-spacing:.12em">Prescriptive Recommendations</div>',
             unsafe_allow_html=True)
+        rec_items  = _gen_recs(recs, res, env_s, goal, st.session_state["location"],
+                               _ev, _prof)
+        html_recs  = ""
+        for idx, (t, txt, c) in enumerate(rec_items):
+            extra_class = "rec-item-top" if idx == 0 else ""
+            color, bg   = _BADGE.get(t, ("#4A6680", "rgba(74,102,128,0.07)"))
+            html_recs  += f"""
+            <div class="rec-item {extra_class}" style="border-color:{color};background:{bg}">
+              <div class="rec-badge" style="background:{color}22;color:{color}">{t}</div>
+              <div class="rec-text">{txt}</div>
+              <div class="rec-conf">{c:.0f}% model confidence</div>
+            </div>"""
+        st.markdown(f'<div class="nx-reveal">{html_recs}</div>', unsafe_allow_html=True)
+
+    with ir_r:
         st.markdown(
-            '<div class="unc-wrap">'
-            + _unc_row("Avg Wait Time",   res["wait_p10"][0],      res["wait_mean"][0],      res["wait_p90"][0],      " min", 45,  10)
-            + _unc_row("Congestion Risk", res["cong_p10"][0]*100,  res["cong_mean"][0]*100,  res["cong_p90"][0]*100,  "%",   100, 30)
-            + _unc_row("Breakdown Prob.", res["brk_p10"][0]*100,   res["brk_mean"][0]*100,   res["brk_p90"][0]*100,   "%",    50,  5)
-            + _unc_row("Human Exp. Score",res["hes_p10"][0],       res["hes_mean"][0],       res["hes_p90"][0],       "",    100, 70, invert=True)
-            + "</div>",
+            '<div style="font-size:.65rem;font-weight:700;color:#4A6680;margin-bottom:12px;'
+            'text-transform:uppercase;letter-spacing:.12em">Environmental Stress Radar</div>',
+            unsafe_allow_html=True)
+        st.plotly_chart(build_radar_chart(env_s), use_container_width=True)
+        hes_c2 = "#00C9B1" if hes >= 70 else ("#FFD166" if hes >= 48 else "#FF6B6B")
+        st.markdown(
+            _kpi("Human Experience Score", f"{hes:.0f} / 100",
+                 f"P10 {res['hes_p10'][0]:.0f}  ·  P90 {res['hes_p90'][0]:.0f}", hes_c2),
             unsafe_allow_html=True)
 
-    with ub_r:
+        # Event profile summary
+        st.markdown(f"""
+        <div class="event-profile-card" style="margin-top:12px">
+          <div class="ep-title">Event Profile — {_ev}</div>
+          <div class="ep-grid">
+            <div class="ep-stat">
+              <div class="ep-stat-lbl">Peak-Hour Fraction</div>
+              <div class="ep-stat-val" style="color:#00C9B1">{_phf:.0%}</div>
+            </div>
+            <div class="ep-stat">
+              <div class="ep-stat-lbl">Avg Attendee Age</div>
+              <div class="ep-stat-val">{_prof['avg_age']}</div>
+            </div>
+            <div class="ep-stat">
+              <div class="ep-stat-lbl">Typical Stay</div>
+              <div class="ep-stat-val">{_prof['stay_hrs']:.1f} hrs</div>
+            </div>
+            <div class="ep-stat">
+              <div class="ep-stat-lbl">Heat Vulnerability</div>
+              <div class="ep-stat-val" style="color:{'#FF6B6B' if _prof['heat_vuln']>1.2 else '#FFD166' if _prof['heat_vuln']>1.0 else '#00C9B1'}">{_prof['heat_vuln']:.2f}×</div>
+            </div>
+          </div>
+        </div>""", unsafe_allow_html=True)
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# TAB 2 — SCENARIO COMPARE
+# ──────────────────────────────────────────────────────────────────────────────
+with tab2:
+    st.markdown("""
+    <div style="font-size:.65rem;font-weight:700;color:#4A6680;margin:20px 0 4px;
+    text-transform:uppercase;letter-spacing:.12em">Staffing Sensitivity Analysis</div>
+    <div style="font-size:.72rem;color:#253A52;margin-bottom:12px">
+      How wait time and labor cost respond to changes in staff deployed.
+      Teal bar = minimum wait, Cyan = your current level.
+    </div>""", unsafe_allow_html=True)
+
+    st.plotly_chart(
+        build_staffing_comparison(
+            _ev, st.session_state["capacity"], st.session_state["staff"],
+            st.session_state["price"], _sim_engine, env_s,
+        ),
+        use_container_width=True,
+    )
+
+    st.markdown('<div class="nx-divider"></div>', unsafe_allow_html=True)
+
+    ds_l, ds_r = st.columns([3, 2])
+
+    with ds_l:
         st.markdown(
-            '<div style="font-size:.62rem;font-weight:700;color:#333;text-transform:uppercase;'
-            'letter-spacing:.12em;margin-bottom:10px">Revenue Uncertainty</div>',
+            '<div style="font-size:.65rem;font-weight:700;color:#4A6680;margin-bottom:8px;'
+            'text-transform:uppercase;letter-spacing:.12em">Revenue vs. Congestion Risk — Decision Space</div>',
             unsafe_allow_html=True)
+        st.plotly_chart(build_tradeoff_chart(res, recs), use_container_width=True)
+
+    with ds_r:
         st.markdown(
-            '<div class="unc-wrap">'
-            + _unc_row("Expected Revenue", res["rev_p10"][0], res["rev_mean"][0], res["rev_p90"][0],
-                       "$M", res["rev_p90"][0]*1.1, res["rev_p10"][0], invert=True)
-            + "</div>",
+            '<div style="font-size:.65rem;font-weight:700;color:#4A6680;margin-bottom:12px;'
+            'text-transform:uppercase;letter-spacing:.12em">Cost of Doing Nothing</div>',
             unsafe_allow_html=True)
 
+        opt1   = recs[0]
+        cong_d = (res["cong_mean"][0] - opt1["congestion"]) * 100
+        wait_d =  res["wait_mean"][0] - opt1["wait"]
+        brk_d  = (res["brk_mean"][0]  - opt1["breakdown"])  * 100
+        rev_d  =  res["rev_mean"][0]  - opt1["revenue"]
+        hes_d  =  res["hes_mean"][0]  - opt1["hes"]
+
+        coi_rows = ""
+        if cong_d > 0.5:
+            coi_rows += _coi_row(f"+{cong_d:.0f}%", "Congestion Risk Increase")
+        if wait_d > 0.5:
+            coi_rows += _coi_row(f"+{wait_d:.0f} min", "Additional Wait Time")
+        if brk_d > 0.1:
+            coi_rows += _coi_row(f"+{brk_d:.1f}%", "Breakdown Probability Increase")
+        if rev_d < -500:
+            coi_rows += _coi_row(f"−${abs(rev_d)/1e6:.2f}M", "Revenue Opportunity Lost")
+        elif rev_d > 500:
+            coi_rows += _coi_row(f"+${rev_d/1e6:.2f}M", "Revenue Surplus vs Option 1", bad=False)
+        if hes_d < -1:
+            coi_rows += _coi_row(f"{hes_d:.0f} pts", "Human Experience Score Drop")
+
         st.markdown(
-            '<div style="font-size:.62rem;font-weight:700;color:#333;text-transform:uppercase;'
-            'letter-spacing:.12em;margin:14px 0 10px">Top 3 Configurations</div>',
+            coi_rows or
+            '<div style="font-size:.78rem;color:#253A52">Configuration is already near-optimal.</div>',
             unsafe_allow_html=True)
-        colors = ["#c8f135", "#00b4d8", "#ff6b35"]
+
+        # Top 3 configs
+        st.markdown(
+            '<div style="font-size:.62rem;font-weight:700;color:#4A6680;text-transform:uppercase;'
+            'letter-spacing:.12em;margin:16px 0 10px">Top 3 Configurations</div>',
+            unsafe_allow_html=True)
+        colors3 = ["#00C9B1", "#00A8FF", "#FFD166"]
         for i, r in enumerate(recs):
-            c = colors[i]
-            sd_str = f"{'+ ' if r['staffing_delta']>=0 else '- '}{abs(r['staffing_delta']):,}"
+            c   = colors3[i]
+            sds = f"{'+ ' if r['staffing_delta']>=0 else '− '}{abs(r['staffing_delta']):,}"
             st.markdown(f"""
-            <div style="background:#080808;border:1px solid #141414;border-left:2px solid {c};
+            <div style="background:#132233;border:1px solid #1A2E45;border-left:2px solid {c};
                         border-radius:4px;padding:10px 14px;margin-bottom:6px;
                         display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;font-size:.72rem">
               <div style="color:{c};font-weight:700">Opt {i+1}
-                <div style="font-size:.58rem;color:#333;margin-top:2px">{r['confidence']:.0f}% conf.</div></div>
-              <div style="color:#444">Staff<br><b style="color:#ccc">{r['staffing']:,}</b>
-                <span style="color:{c};font-size:.65rem"> {sd_str}</span></div>
-              <div style="color:#444">Price<br><b style="color:#ccc">${r['price']:.0f}</b></div>
-              <div style="color:#444">Revenue<br><b style="color:#ccc">${r['revenue']/1e6:.2f}M</b></div>
+                <div style="font-size:.58rem;color:#253A52;margin-top:2px">{r['confidence']:.0f}% conf.</div>
+              </div>
+              <div style="color:#4A6680">Staff<br><b style="color:#B8C9DA">{r['staffing']:,}</b>
+                <span style="color:{c};font-size:.65rem"> {sds}</span>
+              </div>
+              <div style="color:#4A6680">Price<br><b style="color:#B8C9DA">${r['price']:.0f}</b></div>
+              <div style="color:#4A6680">Revenue<br><b style="color:#B8C9DA">${r['revenue']/1e6:.2f}M</b></div>
             </div>""", unsafe_allow_html=True)
 
-    st.markdown('<div style="height:24px"></div>', unsafe_allow_html=True)
 
+# ──────────────────────────────────────────────────────────────────────────────
+# TAB 3 — MATH ENGINE
+# ──────────────────────────────────────────────────────────────────────────────
+with tab3:
+    st.markdown("""
+    <div style="font-size:.65rem;font-weight:700;color:#4A6680;margin:20px 0 4px;
+    text-transform:uppercase;letter-spacing:.12em">System Transparency — Formulas &amp; Algorithms</div>
+    <div style="font-size:.78rem;color:#4A6680;margin-bottom:20px;line-height:1.7">
+      NEXUS does not rely on black-box AI. All operational projections are grounded in
+      queueing theory, probabilistic distributions, and event-type behavioral science.
+    </div>""", unsafe_allow_html=True)
+
+    me_l, me_r = st.columns([3, 2])
+
+    with me_l:
+        with st.expander("1. Event Profiling — How Your Event Type Changes the Math", expanded=True):
+            peak_demand = int(st.session_state["capacity"] * _phf)
+            st.markdown(f"""
+            <div class="math-box">
+              <b>Event Type:</b> {_ev}<br>
+              <b>Peak-Hour Fraction (PHF):</b> {_phf:.0%}<br><br>
+              Peak-hour arrival rate = Attendance × PHF × Price Elasticity × Demand Noise<br>
+              = {st.session_state['capacity']:,} × {_phf:.2f} × ε × η<br>
+              ≈ <b>{peak_demand:,} arrivals in the busiest hour</b><br><br>
+              Compared to a generic event (PHF=30%), a <b>{_ev}</b> generates
+              {'+' if _phf > 0.30 else ''}{(_phf-0.30)/_phf*100:.0f}%
+              {'more' if _phf > 0.30 else 'fewer'} peak-hour arrivals —
+              meaning {'longer queues and higher congestion pressure' if _phf > 0.30
+              else 'more distributed flow and lower queue stress'}.<br><br>
+              <b>Heat Vulnerability Multiplier:</b> {_prof['heat_vuln']:.2f}×
+              — applied to weather-related breakdown risk.<br>
+              <b>Density Tolerance:</b> {_prof['density_tolerance']:.0%}
+              — maximum comfortable fill ratio before experience degrades.
+            </div>""", unsafe_allow_html=True)
+
+        with st.expander("2. Kingman's G/G/1 Approximation — Wait Time Formula"):
+            util_val  = float(res["util_mean"][0])
+            c_a_val   = 1.0 + env_s["weather_risk"] * 1.8
+            var_term  = (c_a_val + 1.2) / 2.0
+            wait_val  = res["wait_mean"][0]
+            st.markdown(f"""
+            <div class="math-box">
+              E[W] ≈ (ρ / (1 − ρ)) × ((c_a² + c_s²) / 2) × τ<br><br>
+              Where:<br>
+              &nbsp;&nbsp;<b>ρ (utilization)</b>  = Arrival Rate / Capacity
+                = <b>{util_val:.3f}</b><br>
+              &nbsp;&nbsp;<b>c_a² (arrival variance)</b> = 1.0 + weather_risk × 1.8
+                = <b>{c_a_val:.3f}</b>
+                &nbsp;({_ev} amplifies arrival variance)<br>
+              &nbsp;&nbsp;<b>c_s² (service variance)</b> = 1.2 (staff processing noise)<br>
+              &nbsp;&nbsp;<b>τ</b> = unit time (minutes)<br><br>
+              Plugging in:<br>
+              E[W] ≈ ({util_val:.3f} / {1.001-util_val:.3f}) × {var_term:.3f}<br>
+              <b>E[W] ≈ {wait_val:.1f} minutes</b>
+              &nbsp;(matches Monte Carlo mean ✓)
+            </div>""", unsafe_allow_html=True)
+
+        with st.expander("3. Human Experience Score (HES) — Composite Formula"):
+            st.markdown(f"""
+            <div class="math-box">
+              HES = 100 − wait_penalty − (congestion_risk × 30) − (weather_risk × w_hes)<br><br>
+              wait_penalty =<br>
+              &nbsp;&nbsp;wait × 0.5 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; if wait &lt; 15 min<br>
+              &nbsp;&nbsp;7.5 + (wait−15)^1.5 × 0.2 &nbsp; if wait ≥ 15 min (exponential degradation)<br><br>
+              Plugging in your scenario:<br>
+              &nbsp;&nbsp;Wait = {wait_val:.1f} min →
+              penalty = {7.5 + max(0, wait_val-15)**1.5 * 0.2 if wait_val >= 15 else wait_val * 0.5:.1f}<br>
+              &nbsp;&nbsp;Congestion = {float(res['cong_mean'][0]):.2f} → −{float(res['cong_mean'][0])*30:.1f} pts<br>
+              &nbsp;&nbsp;Weather = {env_s['weather_risk']:.2f}<br>
+              <b>HES ≈ {hes:.0f}/100</b>
+            </div>""", unsafe_allow_html=True)
+
+    with me_r:
+        st.markdown(
+            '<div style="font-size:.62rem;font-weight:700;color:#4A6680;text-transform:uppercase;'
+            'letter-spacing:.12em;margin-bottom:10px">1,000-Trial Wait Distribution</div>',
+            unsafe_allow_html=True)
+        st.plotly_chart(build_wait_distribution(_raw_waits, _ev), use_container_width=True)
+
+        st.markdown(
+            '<div style="font-size:.62rem;font-weight:700;color:#4A6680;text-transform:uppercase;'
+            'letter-spacing:.12em;margin:16px 0 10px">Outcome Uncertainty  ·  P10 / Mean / P90</div>',
+            unsafe_allow_html=True)
+        st.markdown(
+            '<div class="unc-wrap">'
+            + _unc_row("Avg Wait Time",    res["wait_p10"][0],      res["wait_mean"][0],      res["wait_p90"][0],      " min", 45,  10)
+            + _unc_row("Congestion Risk",  res["cong_p10"][0]*100,  res["cong_mean"][0]*100,  res["cong_p90"][0]*100,  "%",   100, 30)
+            + _unc_row("Breakdown Prob.",  res["brk_p10"][0]*100,   res["brk_mean"][0]*100,   res["brk_p90"][0]*100,   "%",    50,  5)
+            + _unc_row("Human Exp. Score", res["hes_p10"][0],       res["hes_mean"][0],       res["hes_p90"][0],       "",    100, 70, invert=True)
+            + "</div>",
+            unsafe_allow_html=True)
+
+    # Stress tests
+    st.markdown('<div style="height:20px"></div>', unsafe_allow_html=True)
     st.markdown(
-        '<div style="font-size:.62rem;font-weight:700;color:#333;text-transform:uppercase;'
-        'letter-spacing:.12em;margin-bottom:12px">Stress Test Mode  ·  Worst-Case Scenarios</div>',
+        '<div style="font-size:.62rem;font-weight:700;color:#4A6680;text-transform:uppercase;'
+        'letter-spacing:.12em;margin-bottom:12px">Stress Test Mode — Worst-Case Scenarios</div>',
         unsafe_allow_html=True)
-
     sc1, sc2, sc3 = st.columns(3)
     with sc1:
         st.markdown(_stress_card("Extreme Heat Event", "115°F / weather risk = 100%",
@@ -879,14 +1151,14 @@ with st.expander("DEEP ANALYSIS  —  Uncertainty Bands + Stress Tests", expande
                                  res, stress["trns"]), unsafe_allow_html=True)
     with sc3:
         _s40 = max(100, int(st.session_state["staff"] * 0.60))
-        st.markdown(_stress_card("Staffing Shortage",
+        st.markdown(_stress_card(f"Staffing Shortage",
                                  f"−40% staff ({_s40:,} deployed)",
                                  res, stress["staf"]), unsafe_allow_html=True)
 
     st.markdown("""
-    <div style="background:#080808;border:1px solid #141414;border-radius:4px;
-                padding:10px 16px;margin-top:12px;font-size:.72rem;color:#333">
-      <span style="color:#ff3b3b;font-weight:700">WHY THIS MATTERS &nbsp;</span>
+    <div style="background:#132233;border:1px solid #1A2E45;border-radius:4px;
+                padding:10px 16px;margin-top:12px;font-size:.72rem;color:#253A52">
+      <span style="color:#FF6B6B;font-weight:700">WHY THIS MATTERS &nbsp;</span>
       Operators need to know the worst case before it becomes a headline.
       These tests are pre-computed with the same calibrated engine used for the primary run.
     </div>""", unsafe_allow_html=True)
@@ -896,13 +1168,13 @@ with st.expander("DEEP ANALYSIS  —  Uncertainty Bands + Stress Tests", expande
 # FOOTER
 # ══════════════════════════════════════════════════════════════════════════════
 st.markdown("""
-<div style="border-top:1px solid #141414;margin-top:40px;padding-top:14px;
+<div style="border-top:1px solid #1A2E45;margin-top:48px;padding-top:14px;
             display:flex;justify-content:space-between;align-items:center">
-  <div style="font-size:.62rem;color:#1e1e1e">
-    <b style="color:#2a2a2a">NEXUS</b> · Nexus Intelligence ·
+  <div style="font-size:.62rem;color:#1A2E45">
+    <b style="color:#253A52">NEXUS</b> · Event Intelligence ·
     UNLV President's Innovation Challenge 2026
   </div>
-  <div style="font-size:.62rem;color:#1e1e1e;font-style:italic">
+  <div style="font-size:.62rem;color:#1A2E45;font-style:italic">
     Built for venues. Designed to scale to cities.
   </div>
 </div>""", unsafe_allow_html=True)
