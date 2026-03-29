@@ -16,14 +16,14 @@ from visualization.map      import build_vegas_map, build_f1_map, build_city_map
 # PAGE CONFIG
 # ══════════════════════════════════════════════════════════════════════════════
 st.set_page_config(
-    page_title="NEXUS · Event Intelligence Engine",
+    page_title="METIS | Decision Intelligence",
     page_icon="◼",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 # ══════════════════════════════════════════════════════════════════════════════
-# CSS  —  Deep Navy / Teal / Gold aesthetic
+# CSS  —  Mandelbrot Aesthetic (Deep Space / Electric Cyan / Purple)
 # ══════════════════════════════════════════════════════════════════════════════
 st.markdown("""
 <style>
@@ -32,8 +32,8 @@ st.markdown("""
 /* ── Base ──────────────────────────────────────────────────────────────────── */
 html, body, [class*="css"], .stApp {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
-    background-color: #0D1B2A !important;
-    color: #B8C9DA !important;
+    background-color: #05010f !important;
+    color: #e0d8f0 !important;
 }
 .block-container { padding-top: 1.8rem !important; padding-bottom: 3rem !important; max-width: 100% !important; }
 #MainMenu { visibility: hidden; }
@@ -42,15 +42,15 @@ header    { visibility: hidden; }
 
 /* ── Sidebar ────────────────────────────────────────────────────────────────── */
 section[data-testid="stSidebar"] {
-    background-color: #0D1B2A !important;
-    border-right: 1px solid #1A2E45 !important;
+    background-color: #05010f !important;
+    border-right: 1px solid #2a1b4d !important;
 }
 section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !important; }
 
 /* ── Scrollbar ──────────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: #0D1B2A; }
-::-webkit-scrollbar-thumb { background: #1A2E45; border-radius: 2px; }
+::-webkit-scrollbar-track { background: #05010f; }
+::-webkit-scrollbar-thumb { background: #2a1b4d; border-radius: 2px; }
 
 /* ── Animations ──────────────────────────────────────────────────────────────── */
 @keyframes nx-reveal {
@@ -63,7 +63,7 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
 }
 @keyframes nx-glow-teal {
     from { box-shadow: none; opacity: 0.7; }
-    to   { box-shadow: 0 0 32px rgba(0,201,177,0.14); opacity: 1; }
+    to   { box-shadow: 0 0 32px rgba(138,43,226,0.20); opacity: 1; }
 }
 @keyframes nx-shimmer {
     0%   { background-position: -200% center; }
@@ -77,143 +77,166 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
 /* ── Header ─────────────────────────────────────────────────────────────────── */
 .nx-header {
     display: flex; align-items: baseline; justify-content: space-between;
-    padding-bottom: 18px; border-bottom: 1px solid #1A2E45; margin-bottom: 18px;
+    padding-bottom: 18px; border-bottom: 1px solid #2a1b4d; margin-bottom: 18px;
 }
-.nx-wordmark { font-size: 2.2rem; font-weight: 900; letter-spacing: -.05em; color: #ffffff; line-height: 1; }
-.nx-sub      { font-size: .62rem; letter-spacing: .18em; text-transform: uppercase; color: #253A52; margin-left: 14px; }
+.nx-wordmark { font-size: 2.2rem; font-weight: 900; letter-spacing: -.05em; background: linear-gradient(90deg, #8a2be2, #00e5ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; line-height: 1; }
+.nx-sub      { font-size: .62rem; letter-spacing: .18em; text-transform: uppercase; color: #8a2be2; margin-left: 14px; }
 .nx-pills    { display: flex; gap: 8px; align-items: center; }
 .pill        { font-size: .58rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
                padding: 3px 10px; border-radius: 12px; border: 1px solid; }
-.pill-teal   { border-color: #00C9B1; color: #00C9B1; background: rgba(0,201,177,0.07); }
-.pill-dim    { border-color: #1A2E45; color: #253A52; }
-.pill-live   { border-color: #00C9B1; color: #00C9B1; background: rgba(0,201,177,0.07); }
-.live-dot    { display: inline-block; width: 6px; height: 6px; background: #00C9B1;
+.pill-teal   { border-color: #00e5ff; color: #00e5ff; background: rgba(0,229,255,0.07); }
+.pill-dim    { border-color: #2a1b4d; color: #6a4a9a; }
+.pill-live   { border-color: #00e5ff; color: #00e5ff; background: rgba(0,229,255,0.07); }
+.live-dot    { display: inline-block; width: 6px; height: 6px; background: #00e5ff;
                border-radius: 50%; margin-right: 5px; animation: nx-pulse 1.8s ease-in-out infinite; }
 
 /* ── Map caption bar ──────────────────────────────────────────────────────── */
 .map-caption {
-    background: #0D1B2A; border: 1px solid #1A2E45; border-top: none;
+    background: #05010f; border: 1px solid #2a1b4d; border-top: none;
     padding: 8px 18px; display: flex; gap: 28px; font-size: .65rem;
     align-items: center; flex-wrap: wrap;
 }
-.mc-key { color: #253A52; text-transform: uppercase; letter-spacing: .1em; margin-right: 5px; font-size: .58rem; }
+.mc-key { color: #2d1e52; text-transform: uppercase; letter-spacing: .1em; margin-right: 5px; font-size: .58rem; }
 
 /* ── Dividers ────────────────────────────────────────────────────────────────── */
-.nx-divider { height: 1px; background: #1A2E45; margin: 28px 0; }
+.nx-divider { height: 1px; background: #2a1b4d; margin: 28px 0; }
 .nx-section-break {
     display: flex; align-items: center; gap: 16px; margin: 32px 0 24px 0;
 }
-.nx-section-line { flex: 1; height: 1px; background: #1A2E45; }
+.nx-section-line { flex: 1; height: 1px; background: #2a1b4d; }
 .nx-section-tag  {
     font-size: .58rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase;
-    color: #00C9B1; white-space: nowrap;
+    color: #00e5ff; white-space: nowrap;
 }
 
 /* ── KPI Cards ───────────────────────────────────────────────────────────── */
-.kpi { background: #132233; border: 1px solid #1A2E45; border-radius: 6px;
+.kpi { background: #0a0216; border: 1px solid #2a1b4d; border-radius: 6px;
        padding: 22px 20px 18px 20px; position: relative; overflow: hidden;
        transition: border-color 0.3s, box-shadow 0.3s; }
-.kpi:hover { border-color: #253A52; box-shadow: 0 4px 24px rgba(0,201,177,0.06); }
+.kpi:hover { border-color: #2d1e52; box-shadow: 0 4px 24px rgba(0,229,255,0.06); }
 .kpi-bar   { position: absolute; top: 0; left: 0; right: 0; height: 2px; }
 .kpi-lbl   { font-size: .58rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
-             color: #4A6680; margin-bottom: 10px; }
+             color: #7a5fc0; margin-bottom: 10px; }
 .kpi-num   { font-size: 2.8rem; font-weight: 900; line-height: 1; margin-bottom: 6px; letter-spacing: -.03em; }
-.kpi-sub   { font-size: .68rem; color: #253A52; }
+.kpi-sub   { font-size: .68rem; color: #2d1e52; }
 
 /* ── Venue recommendation cards ─────────────────────────────────────────── */
 .venue-card {
-    background: #132233; border: 1px solid #1A2E45; border-radius: 6px;
+    background: #0a0216; border: 1px solid #2a1b4d; border-radius: 6px;
     padding: 16px 18px; margin-bottom: 8px; transition: border-color 0.2s;
 }
-.venue-card:hover { border-color: #253A52; }
+.venue-card:hover { border-color: #2d1e52; }
 .venue-rank  { font-size: .56rem; font-weight: 800; letter-spacing: .12em; padding: 2px 8px;
                border-radius: 2px; display: inline-block; margin-bottom: 8px; text-transform: uppercase; }
 .venue-name  { font-size: .92rem; font-weight: 700; color: #fff; margin-bottom: 4px; }
-.venue-stats { font-size: .72rem; color: #4A6680; line-height: 1.9; }
-.venue-why   { font-size: .72rem; color: #B8C9DA; margin-top: 6px; line-height: 1.6; }
+.venue-stats { font-size: .72rem; color: #7a5fc0; line-height: 1.9; }
+.venue-why   { font-size: .72rem; color: #e0d8f0; margin-top: 6px; line-height: 1.6; }
 
 /* ── Recommendation items ────────────────────────────────────────────────── */
 @keyframes nx-rec-pulse {
-    0%, 100% { box-shadow: 0 0 0px rgba(0,201,177,0); }
-    50%       { box-shadow: 0 0 18px rgba(0,201,177,0.12); }
+    0%, 100% { box-shadow: 0 0 0px rgba(0,229,255,0); }
+    50%       { box-shadow: 0 0 18px rgba(0,229,255,0.12); }
 }
-.rec-item     { border-left: 2px solid; padding: 14px 18px; background: #132233;
+.rec-item     { border-left: 2px solid; padding: 14px 18px; background: #0a0216;
                 margin-bottom: 8px; border-radius: 0 6px 6px 0; }
 .rec-item-top { animation: nx-rec-pulse 3s ease-in-out infinite; }
 .rec-badge    { font-size: .56rem; font-weight: 800; letter-spacing: .12em;
                 padding: 2px 8px; border-radius: 2px; display: inline-block;
                 margin-bottom: 8px; text-transform: uppercase; }
-.rec-text { font-size: .84rem; color: #7A90A8; line-height: 1.75; }
-.rec-conf { font-size: .65rem; color: #253A52; margin-top: 8px; }
+.rec-text { font-size: .84rem; color: #b180f0; line-height: 1.75; }
+.rec-conf { font-size: .65rem; color: #2d1e52; margin-top: 8px; }
 
 /* ── Cost of Inaction ────────────────────────────────────────────────────── */
-.coi-row { background: #132233; border: 1px solid #1A2E45; border-radius: 6px;
+.coi-row { background: #0a0216; border: 1px solid #2a1b4d; border-radius: 6px;
            padding: 12px 18px; margin-bottom: 6px; display: flex; align-items: center; gap: 14px; }
 .coi-val { font-size: 1.2rem; font-weight: 800; min-width: 80px; }
-.coi-lbl { font-size: .72rem; color: #4A6680; }
+.coi-lbl { font-size: .72rem; color: #7a5fc0; }
 
 /* ── Uncertainty bars ────────────────────────────────────────────────────── */
-.unc-wrap   { background: #132233; border: 1px solid #1A2E45; border-radius: 6px; padding: 18px 22px; }
-.unc-track  { background: #0D1B2A; border-radius: 3px; height: 5px; position: relative; margin: 5px 0 8px; }
+.unc-wrap   { background: #0a0216; border: 1px solid #2a1b4d; border-radius: 6px; padding: 18px 22px; }
+.unc-track  { background: #05010f; border-radius: 3px; height: 5px; position: relative; margin: 5px 0 8px; }
 .unc-fill   { position: absolute; height: 5px; border-radius: 3px;
-              background: linear-gradient(90deg, #1A2E45, #253A52); }
+              background: linear-gradient(90deg, #2a1b4d, #2d1e52); }
 .unc-needle { position: absolute; top: -5px; width: 2px; height: 15px; border-radius: 1px; transform: translateX(-50%); }
-.unc-ends   { display: flex; justify-content: space-between; font-size: .6rem; color: #253A52; }
+.unc-ends   { display: flex; justify-content: space-between; font-size: .6rem; color: #2d1e52; }
 
 /* ── Stress cards ────────────────────────────────────────────────────────── */
-.stress-card  { background: #132233; border: 1px solid #1A2E45; border-radius: 6px; padding: 18px 20px; }
+.stress-card  { background: #0a0216; border: 1px solid #2a1b4d; border-radius: 6px; padding: 18px 20px; }
 .stress-tag   { font-size: .56rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em;
                 background: #FF6B6B; color: white; padding: 2px 8px; border-radius: 2px;
                 display: inline-block; margin-bottom: 10px; }
 .stress-title { font-size: .88rem; font-weight: 700; color: #fff; margin-bottom: 2px; }
-.stress-sub   { font-size: .66rem; color: #253A52; margin-bottom: 14px; }
+.stress-sub   { font-size: .66rem; color: #2d1e52; margin-bottom: 14px; }
 .stress-row   { margin-bottom: 12px; }
-.stress-lbl   { font-size: .56rem; text-transform: uppercase; letter-spacing: .1em; color: #253A52; margin-bottom: 3px; }
+.stress-lbl   { font-size: .56rem; text-transform: uppercase; letter-spacing: .1em; color: #2d1e52; margin-bottom: 3px; }
 .stress-vals  { display: flex; align-items: center; gap: 10px; }
-.stress-base  { font-size: 1.1rem; font-weight: 700; color: #00C9B1; }
-.stress-arrow { color: #1A2E45; font-size: .8rem; }
+.stress-base  { font-size: 1.1rem; font-weight: 700; color: #00e5ff; }
+.stress-arrow { color: #2a1b4d; font-size: .8rem; }
 .stress-hit   { font-size: 1.1rem; font-weight: 700; }
 
 /* ── Math engine boxes ───────────────────────────────────────────────────── */
-.math-box { background: #132233; border-left: 2px solid #00C9B1; border-radius: 0 6px 6px 0;
+.math-box { background: #0a0216; border-left: 2px solid #00e5ff; border-radius: 0 6px 6px 0;
             padding: 16px 20px; margin: 12px 0; font-family: 'JetBrains Mono', 'Courier New', monospace;
-            font-size: .82rem; color: #7A90A8; line-height: 1.8; }
-.math-box b { color: #00C9B1; }
+            font-size: .82rem; color: #b180f0; line-height: 1.8; }
+.math-box b { color: #00e5ff; }
 
 /* ── Event profile badge ─────────────────────────────────────────────────── */
 .event-profile-card {
-    background: linear-gradient(135deg, #132233 0%, #0D1B2A 100%);
-    border: 1px solid #1A2E45; border-top: 2px solid #00C9B1;
+    background: linear-gradient(135deg, #0a0216 0%, #05010f 100%);
+    border: 1px solid #2a1b4d; border-top: 2px solid #00e5ff;
     border-radius: 6px; padding: 18px 20px; margin-bottom: 16px;
 }
-.ep-title  { font-size: .58rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #00C9B1; margin-bottom: 10px; }
+.ep-title  { font-size: .58rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #00e5ff; margin-bottom: 10px; }
 .ep-grid   { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .ep-stat   { }
-.ep-stat-lbl { font-size: .56rem; color: #4A6680; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 3px; }
+.ep-stat-lbl { font-size: .56rem; color: #7a5fc0; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 3px; }
 .ep-stat-val { font-size: 1.1rem; font-weight: 700; color: #fff; }
 
 /* ── Sidebar labels ──────────────────────────────────────────────────────── */
 .sb-lbl { font-size: .56rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
-          color: #253A52; margin: 18px 0 5px; display: block; }
-.sb-divider { height: 1px; background: #1A2E45; margin: 14px 0; }
+          color: #8a2be2; margin: 18px 0 5px; display: block; }
+.sb-divider { height: 1px; background: #2a1b4d; margin: 14px 0; }
 
 /* ── Ready box ───────────────────────────────────────────────────────────── */
-.ready-box { border: 1px solid #1A2E45; border-radius: 6px; background: #132233;
+.ready-box { border: 1px solid #2a1b4d; border-radius: 6px; background: #0a0216;
              padding: 28px 32px; text-align: center; margin: 20px 0; }
 .ready-title { font-size: 1rem; font-weight: 700; color: #fff; margin-bottom: 10px; letter-spacing: -.02em; }
-.ready-sub   { font-size: .78rem; color: #4A6680; line-height: 1.9; }
-.ready-hint  { font-size: .65rem; color: #00C9B1; margin-top: 16px; letter-spacing: .06em; }
+.ready-sub   { font-size: .78rem; color: #7a5fc0; line-height: 1.9; }
+.ready-hint  { font-size: .65rem; color: #00e5ff; margin-top: 16px; letter-spacing: .06em; }
 
 /* ── Tab override ────────────────────────────────────────────────────────── */
-.stTabs [data-baseweb="tab-list"]  { background-color: #132233 !important; border-radius: 6px; padding: 4px; border: 1px solid #1A2E45; }
-.stTabs [data-baseweb="tab"]       { color: #4A6680 !important; font-weight: 600; border-radius: 4px; }
-.stTabs [aria-selected="true"]     { color: #00C9B1 !important; background-color: #1A2E45 !important; }
+.stTabs [data-baseweb="tab-list"]  { background-color: #0a0216 !important; border-radius: 6px; padding: 4px; border: 1px solid #2a1b4d; }
+.stTabs [data-baseweb="tab"]       { color: #7a5fc0 !important; font-weight: 600; border-radius: 4px; }
+.stTabs [aria-selected="true"]     { color: #00e5ff !important; background-color: #2a1b4d !important; }
 
 /* ── Streamlit overrides ────────────────────────────────────────────────── */
-div[data-testid="stSlider"] > div > div { color: #00C9B1 !important; }
-.stTextArea textarea { background: #132233 !important; border: 1px solid #1A2E45 !important; color: #B8C9DA !important; }
-.stSelectbox > div   { background: #132233 !important; border: 1px solid #1A2E45 !important; }
-div[data-testid="stMetricValue"] { color: #00C9B1; font-weight: 700; }
+div[data-testid="stSlider"] > div > div { color: #00e5ff !important; }
+.stTextArea textarea { background: #0a0216 !important; border: 1px solid #2a1b4d !important; color: #e0d8f0 !important; }
+.stSelectbox > div   { background: #0a0216 !important; border: 1px solid #2a1b4d !important; }
+div[data-testid="stMetricValue"] { color: #00e5ff; font-weight: 700; }
+
+/* ── METIS Primary Button ──────────────────────────────────────────────── */
+.stButton>button {
+    background: linear-gradient(90deg, #4b0082, #8a2be2) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    border: 1px solid #b100e8 !important;
+    box-shadow: 0px 0px 15px rgba(138, 43, 226, 0.4);
+    border-radius: 4px;
+    height: 3em;
+    letter-spacing: 1.5px;
+}
+.stButton>button:hover {
+    background: linear-gradient(90deg, #8a2be2, #00e5ff) !important;
+    border: 1px solid #00e5ff !important;
+    box-shadow: 0px 0px 20px rgba(0, 229, 255, 0.5);
+}
+
+/* ── Mandelbrot glow pulse ─────────────────────────────────────────────── */
+@keyframes nx-glow-mandelbrot {
+    from { box-shadow: 0 0 0px rgba(138,43,226,0); }
+    to   { box-shadow: 0 0 28px rgba(138,43,226,0.25); }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -311,7 +334,7 @@ def _est_demand(capacity, price):
     return int(capacity * elast)
 
 
-def _kpi(label, num_str, sub_str, accent="#00C9B1", glow=False):
+def _kpi(label, num_str, sub_str, accent="#00e5ff", glow=False):
     gs = f"box-shadow:0 0 28px {accent}22;animation:nx-glow-teal 2s ease-in-out infinite;" if glow else ""
     return f"""
     <div class="kpi" style="{gs}">
@@ -327,16 +350,16 @@ _BADGE = {
     "WARNING"   : ("#FFD166", "rgba(255,209,102,0.07)"),
     "LOGISTICS" : ("#00A8FF", "rgba(0,168,255,0.07)"),
     "RISK"      : ("#FFD166", "rgba(255,209,102,0.07)"),
-    "REVENUE"   : ("#00C9B1", "rgba(0,201,177,0.07)"),
-    "EFFICIENCY": ("#00C9B1", "rgba(0,201,177,0.07)"),
-    "OPTIMIZED" : ("#4A6680", "rgba(74,102,128,0.07)"),
+    "REVENUE"   : ("#00e5ff", "rgba(0,229,255,0.07)"),
+    "EFFICIENCY": ("#00e5ff", "rgba(0,229,255,0.07)"),
+    "OPTIMIZED" : ("#7a5fc0", "rgba(74,102,128,0.07)"),
     "VENUE"     : ("#00A8FF", "rgba(0,168,255,0.07)"),
 }
 
 
 def _unc_row(label, p10, mean, p90, suffix, scale_max, threshold, invert=False):
     good     = (mean >= threshold) if invert else (mean <= threshold)
-    nc       = "#00C9B1" if good else "#FF6B6B"
+    nc       = "#00e5ff" if good else "#FF6B6B"
     span     = max(scale_max, 1e-9)
     p10_pct  = max(0.5, min(97, p10  / span * 100))
     mean_pct = max(1.0, min(97, mean / span * 100))
@@ -346,7 +369,7 @@ def _unc_row(label, p10, mean, p90, suffix, scale_max, threshold, invert=False):
     return f"""
     <div style="margin-bottom:16px">
       <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <span style="font-size:.72rem;font-weight:600;color:#4A6680">{label}</span>
+        <span style="font-size:.72rem;font-weight:600;color:#7a5fc0">{label}</span>
         <span style="font-size:.8rem;font-weight:800;color:{nc}">{fmt(mean)}</span>
       </div>
       <div class="unc-track">
@@ -358,7 +381,7 @@ def _unc_row(label, p10, mean, p90, suffix, scale_max, threshold, invert=False):
 
 
 def _coi_row(val_str, label, bad=True):
-    c = "#FF6B6B" if bad else "#00C9B1"
+    c = "#FF6B6B" if bad else "#00e5ff"
     return f"""
     <div class="coi-row">
       <div class="coi-val" style="color:{c}">{val_str}</div>
@@ -376,7 +399,7 @@ def _stress_card(title, subtitle, base_res, stress_res):
 
     def srow(lbl, bv, sv, fmt, bad_up=True):
         worse = (sv > bv) if bad_up else (sv < bv)
-        hc    = "#FF6B6B" if worse else "#00C9B1"
+        hc    = "#FF6B6B" if worse else "#00e5ff"
         return f"""
         <div class="stress-row">
           <div class="stress-lbl">{lbl}</div>
@@ -516,10 +539,10 @@ def _recommend_venues(attendance: int, event_type: str, weather_risk: float) -> 
 # ══════════════════════════════════════════════════════════════════════════════
 with st.sidebar:
     st.markdown("""
-    <div style="padding:0 0 18px;border-bottom:1px solid #1A2E45;margin-bottom:4px">
-      <div style="font-size:1.5rem;font-weight:900;letter-spacing:-.05em;color:#fff">NEXUS</div>
-      <div style="font-size:.58rem;color:#253A52;letter-spacing:.15em;text-transform:uppercase;margin-top:2px">
-        Event Intelligence Engine
+    <div style="padding:0 0 18px;border-bottom:1px solid #2a1b4d;margin-bottom:4px">
+      <div style="font-size:1.5rem;font-weight:900;letter-spacing:-.05em;color:#fff">METIS</div>
+      <div style="font-size:.58rem;color:#8a2be2;letter-spacing:.15em;text-transform:uppercase;margin-top:2px">
+        Decision Intelligence
       </div>
     </div>""", unsafe_allow_html=True)
 
@@ -531,8 +554,8 @@ with st.sidebar:
     profile = EVENT_PROFILES[event_type]
 
     st.markdown(
-        f'<div style="font-size:.65rem;color:#4A6680;line-height:1.7;margin:-4px 0 8px;'
-        f'padding:8px 10px;background:#132233;border-radius:4px;border:1px solid #1A2E45">'
+        f'<div style="font-size:.65rem;color:#7a5fc0;line-height:1.7;margin:-4px 0 8px;'
+        f'padding:8px 10px;background:#0a0216;border-radius:4px;border:1px solid #2a1b4d">'
         f'{profile["desc"]}</div>', unsafe_allow_html=True)
 
     st.markdown('<span class="sb-lbl">Describe Your Event (optional)</span>', unsafe_allow_html=True)
@@ -585,17 +608,17 @@ with st.sidebar:
     ], label_visibility="collapsed")
 
     st.markdown('<div class="sb-divider"></div>', unsafe_allow_html=True)
-    run_btn = st.button("RUN SIMULATION", type="primary", use_container_width=True)
+    run_btn = st.button("INITIALIZE METIS", type="primary", use_container_width=True)
 
     # Calibration info
     if _preview_engine.is_calibrated():
         st.markdown(
-            f'<div style="font-size:.6rem;color:#253A52;margin-top:10px;line-height:2">'
-            f'<span style="color:#1A2E45">Model</span> &nbsp; Kingman G/G/1 queueing<br>'
-            f'<span style="color:#1A2E45">Engine</span> &nbsp; 1,000 Monte Carlo trials<br>'
-            f'<span style="color:#1A2E45">Data</span> &nbsp;&nbsp;&nbsp; Open-Meteo ERA5<br>'
-            f'<span style="color:#1A2E45">R²</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; '
-            f'<span style="color:#00C9B1">{_preview_engine.calibration_r2():.4f}</span></div>',
+            f'<div style="font-size:.6rem;color:#7a5fc0;margin-top:10px;line-height:2">'
+            f'<span style="color:#8a2be2">Model</span> &nbsp; Kingman G/G/1 queueing<br>'
+            f'<span style="color:#8a2be2">Engine</span> &nbsp; 1,000 Monte Carlo trials<br>'
+            f'<span style="color:#8a2be2">Data</span> &nbsp;&nbsp;&nbsp; Open-Meteo ERA5<br>'
+            f'<span style="color:#8a2be2">R²</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; '
+            f'<span style="color:#00e5ff">{_preview_engine.calibration_r2():.4f}</span></div>',
             unsafe_allow_html=True,
         )
 
@@ -628,7 +651,7 @@ if run_btn:
         "price": price, "weather": env["weather_risk"], "transit": env["transit"],
     }
 
-    with st.spinner(f"Profiling {event_type} · 1,000 Monte Carlo trials..."):
+    with st.spinner(f"METIS computing fractal variances & running Monte Carlo models for {event_type}..."):
         res    = sim_engine.run_vectorized(capacity, staff, price, env["weather_risk"], env["transit"])
         recs   = optimizer.optimize(goal, _inputs)
         s_heat = sim_engine.run_vectorized(capacity, staff, price, 1.0, env["transit"])
@@ -690,8 +713,8 @@ _sim_pill  = ('<span class="pill pill-teal">Analysis Ready</span>' if _has_resul
 st.markdown(f"""
 <div class="nx-header">
   <div style="display:flex;align-items:baseline;gap:0">
-    <div class="nx-wordmark">NEXUS</div>
-    <div class="nx-sub">Event Intelligence Engine</div>
+    <div class="nx-wordmark">METIS</div>
+    <div class="nx-sub">Decision Intelligence</div>
   </div>
   <div class="nx-pills">{_live_pill}{_cal_pill}{_sim_pill}</div>
 </div>""", unsafe_allow_html=True)
@@ -722,8 +745,8 @@ else:
 
 st.pydeck_chart(_deck, width="stretch", height=480)
 
-wc = "#FF6B6B" if env["weather_risk"]>0.55 else ("#FFD166" if env["weather_risk"]>0.35 else "#00C9B1")
-tc = "#FF6B6B" if env["traffic_stress"]>0.70 else ("#FFD166" if env["traffic_stress"]>0.45 else "#00C9B1")
+wc = "#FF6B6B" if env["weather_risk"]>0.55 else ("#FFD166" if env["weather_risk"]>0.35 else "#00e5ff")
+tc = "#FF6B6B" if env["traffic_stress"]>0.70 else ("#FFD166" if env["traffic_stress"]>0.45 else "#00e5ff")
 
 _map_note = (
     f"All Vegas venues · {len(VEGAS_VENUES)} locations · hover for fill rate &amp; stress"
@@ -737,8 +760,8 @@ st.markdown(f"""
   <span><span class="mc-key">Start</span><b>{start_time.strftime('%H:%M')}</b></span>
   <span><span class="mc-key">Weather</span><b style="color:{wc}">{env['weather_label']}</b></span>
   <span><span class="mc-key">Traffic</span><b style="color:{tc}">{env['traffic_label']}</b></span>
-  <span><span class="mc-key">Peak Load</span><b style="color:#00C9B1">{_util_preview*100:.0f}% utilisation</b></span>
-  <span style="margin-left:auto;font-size:.58rem;color:#253A52">{_map_note}</span>
+  <span><span class="mc-key">Peak Load</span><b style="color:#00e5ff">{_util_preview*100:.0f}% utilisation</b></span>
+  <span style="margin-left:auto;font-size:.58rem;color:#7a5fc0">{_map_note}</span>
 </div>""", unsafe_allow_html=True)
 
 
@@ -751,24 +774,24 @@ if not _has_results:
     <div class="ready-box">
       <div class="ready-title">{ep['icon']} Ready to Profile — {event_type}</div>
       <div class="ready-sub">
-        PHF = <b style="color:#00C9B1">{ep['phf']:.0%}</b> of attendance arrives in the peak hour
-        &nbsp;·&nbsp; Avg attendee age: <b style="color:#00C9B1">{ep['avg_age']}</b>
-        &nbsp;·&nbsp; Typical stay: <b style="color:#00C9B1">{ep['stay_hrs']:.0f} hrs</b><br>
+        PHF = <b style="color:#00e5ff">{ep['phf']:.0%}</b> of attendance arrives in the peak hour
+        &nbsp;·&nbsp; Avg attendee age: <b style="color:#00e5ff">{ep['avg_age']}</b>
+        &nbsp;·&nbsp; Typical stay: <b style="color:#00e5ff">{ep['stay_hrs']:.0f} hrs</b><br>
         Arrival pattern: <b style="color:#FFD166">{ep['arrival']}</b><br>
         Set your parameters in the sidebar — the map updates live.<br>
-        Press <b>RUN SIMULATION</b> to run 1,000 calibrated Monte Carlo trials.
+        Press <b>INITIALIZE METIS</b> to run 1,000 calibrated Monte Carlo trials.
       </div>
-      <div class="ready-hint">TEAL = IDEAL VENUE FIT · GOLD = MODERATE · RED = OVER CAPACITY</div>
+      <div class="ready-hint">CYAN = IDEAL VENUE FIT · GOLD = MODERATE · RED = OVER CAPACITY</div>
     </div>""", unsafe_allow_html=True)
 
     st.markdown("""
-    <div style="border-top:1px solid #1A2E45;margin-top:40px;padding-top:14px;
+    <div style="border-top:1px solid #2a1b4d;margin-top:40px;padding-top:14px;
                 display:flex;justify-content:space-between;align-items:center">
-      <div style="font-size:.62rem;color:#1A2E45">
-        <b style="color:#253A52">NEXUS</b> · Event Intelligence ·
+      <div style="font-size:.62rem;color:#6a4a9a">
+        <b style="color:#8a2be2">METIS</b> · Decision Intelligence ·
         UNLV President's Innovation Challenge 2026
       </div>
-      <div style="font-size:.62rem;color:#1A2E45;font-style:italic">
+      <div style="font-size:.62rem;color:#6a4a9a;font-style:italic">
         Built for venues. Designed to scale to cities.
       </div>
     </div>""", unsafe_allow_html=True)
@@ -799,9 +822,9 @@ rev     = res["rev_mean"][0]
 hes     = res["hes_mean"][0]
 peak_hr = int(demand * _phf)
 
-wait_c  = "#00C9B1" if wait < 8  else ("#FFD166" if wait < 18 else "#FF6B6B")
-risk_c  = "#00C9B1" if risk < 35 else ("#FFD166" if risk < 60 else "#FF6B6B")
-hes_c   = "#00C9B1" if hes >= 70 else ("#FFD166" if hes >= 48 else "#FF6B6B")
+wait_c  = "#00e5ff" if wait < 8  else ("#FFD166" if wait < 18 else "#FF6B6B")
+risk_c  = "#00e5ff" if risk < 35 else ("#FFD166" if risk < 60 else "#FF6B6B")
+hes_c   = "#00e5ff" if hes >= 70 else ("#FFD166" if hes >= 48 else "#FF6B6B")
 
 m1, m2, m3, m4 = st.columns(4)
 with m1:
@@ -848,12 +871,12 @@ with tab1:
     # Venue Recommendations (Vegas only)
     if is_vegas:
         st.markdown("""
-        <div style="font-size:.65rem;font-weight:700;color:#4A6680;margin:20px 0 12px;
+        <div style="font-size:.65rem;font-weight:700;color:#7a5fc0;margin:20px 0 12px;
         text-transform:uppercase;letter-spacing:.12em">AI Venue Recommendations for Las Vegas</div>
         """, unsafe_allow_html=True)
 
         venue_recs = _recommend_venues(demand, _ev, env_s["weather_risk"])
-        rank_colors = [("#00C9B1", "BEST FIT"), ("#00A8FF", "ALT 1"), ("#FFD166", "ALT 2")]
+        rank_colors = [("#00e5ff", "BEST FIT"), ("#00A8FF", "ALT 1"), ("#FFD166", "ALT 2")]
         vc1, vc2, vc3 = st.columns(3)
         cols = [vc1, vc2, vc3]
 
@@ -861,10 +884,10 @@ with tab1:
             color, rank_label = rank_colors[i]
             is_cur = (vname == _sim_venue)
             border_style = f"border-top: 2px solid {color};" + (
-                "box-shadow: 0 0 20px rgba(0,201,177,0.12);" if i == 0 else "")
+                "box-shadow: 0 0 20px rgba(0,229,255,0.12);" if i == 0 else "")
 
             util_pct = min(util * 100, 999)
-            util_color = "#00C9B1" if 60 <= util_pct <= 90 else ("#FFD166" if util_pct < 60 else "#FF6B6B")
+            util_color = "#00e5ff" if 60 <= util_pct <= 90 else ("#FFD166" if util_pct < 60 else "#FF6B6B")
 
             why_parts = []
             if 60 <= util_pct <= 90:
@@ -903,7 +926,7 @@ with tab1:
 
     with ir_l:
         st.markdown(
-            '<div style="font-size:.65rem;font-weight:700;color:#4A6680;margin-bottom:12px;'
+            '<div style="font-size:.65rem;font-weight:700;color:#7a5fc0;margin-bottom:12px;'
             'text-transform:uppercase;letter-spacing:.12em">Prescriptive Recommendations</div>',
             unsafe_allow_html=True)
         rec_items  = _gen_recs(recs, res, env_s, goal, st.session_state["location"],
@@ -911,7 +934,7 @@ with tab1:
         html_recs  = ""
         for idx, (t, txt, c) in enumerate(rec_items):
             extra_class = "rec-item-top" if idx == 0 else ""
-            color, bg   = _BADGE.get(t, ("#4A6680", "rgba(74,102,128,0.07)"))
+            color, bg   = _BADGE.get(t, ("#7a5fc0", "rgba(74,102,128,0.07)"))
             html_recs  += f"""
             <div class="rec-item {extra_class}" style="border-color:{color};background:{bg}">
               <div class="rec-badge" style="background:{color}22;color:{color}">{t}</div>
@@ -922,11 +945,11 @@ with tab1:
 
     with ir_r:
         st.markdown(
-            '<div style="font-size:.65rem;font-weight:700;color:#4A6680;margin-bottom:12px;'
+            '<div style="font-size:.65rem;font-weight:700;color:#7a5fc0;margin-bottom:12px;'
             'text-transform:uppercase;letter-spacing:.12em">Environmental Stress Radar</div>',
             unsafe_allow_html=True)
-        st.plotly_chart(build_radar_chart(env_s), use_container_width=True)
-        hes_c2 = "#00C9B1" if hes >= 70 else ("#FFD166" if hes >= 48 else "#FF6B6B")
+        st.plotly_chart(build_radar_chart(env_s), width="stretch")
+        hes_c2 = "#00e5ff" if hes >= 70 else ("#FFD166" if hes >= 48 else "#FF6B6B")
         st.markdown(
             _kpi("Human Experience Score", f"{hes:.0f} / 100",
                  f"P10 {res['hes_p10'][0]:.0f}  ·  P90 {res['hes_p90'][0]:.0f}", hes_c2),
@@ -939,7 +962,7 @@ with tab1:
           <div class="ep-grid">
             <div class="ep-stat">
               <div class="ep-stat-lbl">Peak-Hour Fraction</div>
-              <div class="ep-stat-val" style="color:#00C9B1">{_phf:.0%}</div>
+              <div class="ep-stat-val" style="color:#00e5ff">{_phf:.0%}</div>
             </div>
             <div class="ep-stat">
               <div class="ep-stat-lbl">Avg Attendee Age</div>
@@ -951,7 +974,7 @@ with tab1:
             </div>
             <div class="ep-stat">
               <div class="ep-stat-lbl">Heat Vulnerability</div>
-              <div class="ep-stat-val" style="color:{'#FF6B6B' if _prof['heat_vuln']>1.2 else '#FFD166' if _prof['heat_vuln']>1.0 else '#00C9B1'}">{_prof['heat_vuln']:.2f}×</div>
+              <div class="ep-stat-val" style="color:{'#FF6B6B' if _prof['heat_vuln']>1.2 else '#FFD166' if _prof['heat_vuln']>1.0 else '#00e5ff'}">{_prof['heat_vuln']:.2f}×</div>
             </div>
           </div>
         </div>""", unsafe_allow_html=True)
@@ -962,9 +985,9 @@ with tab1:
 # ──────────────────────────────────────────────────────────────────────────────
 with tab2:
     st.markdown("""
-    <div style="font-size:.65rem;font-weight:700;color:#4A6680;margin:20px 0 4px;
+    <div style="font-size:.65rem;font-weight:700;color:#7a5fc0;margin:20px 0 4px;
     text-transform:uppercase;letter-spacing:.12em">Staffing Sensitivity Analysis</div>
-    <div style="font-size:.72rem;color:#253A52;margin-bottom:12px">
+    <div style="font-size:.72rem;color:#7a5fc0;margin-bottom:12px">
       How wait time and labor cost respond to changes in staff deployed.
       Teal bar = minimum wait, Cyan = your current level.
     </div>""", unsafe_allow_html=True)
@@ -974,7 +997,7 @@ with tab2:
             _ev, st.session_state["capacity"], st.session_state["staff"],
             st.session_state["price"], _sim_engine, env_s,
         ),
-        use_container_width=True,
+        width="stretch",
     )
 
     st.markdown('<div class="nx-divider"></div>', unsafe_allow_html=True)
@@ -983,14 +1006,14 @@ with tab2:
 
     with ds_l:
         st.markdown(
-            '<div style="font-size:.65rem;font-weight:700;color:#4A6680;margin-bottom:8px;'
+            '<div style="font-size:.65rem;font-weight:700;color:#7a5fc0;margin-bottom:8px;'
             'text-transform:uppercase;letter-spacing:.12em">Revenue vs. Congestion Risk — Decision Space</div>',
             unsafe_allow_html=True)
-        st.plotly_chart(build_tradeoff_chart(res, recs), use_container_width=True)
+        st.plotly_chart(build_tradeoff_chart(res, recs), width="stretch")
 
     with ds_r:
         st.markdown(
-            '<div style="font-size:.65rem;font-weight:700;color:#4A6680;margin-bottom:12px;'
+            '<div style="font-size:.65rem;font-weight:700;color:#7a5fc0;margin-bottom:12px;'
             'text-transform:uppercase;letter-spacing:.12em">Cost of Doing Nothing</div>',
             unsafe_allow_html=True)
 
@@ -1017,30 +1040,30 @@ with tab2:
 
         st.markdown(
             coi_rows or
-            '<div style="font-size:.78rem;color:#253A52">Configuration is already near-optimal.</div>',
+            '<div style="font-size:.78rem;color:#7a5fc0">Configuration is already near-optimal.</div>',
             unsafe_allow_html=True)
 
         # Top 3 configs
         st.markdown(
-            '<div style="font-size:.62rem;font-weight:700;color:#4A6680;text-transform:uppercase;'
+            '<div style="font-size:.62rem;font-weight:700;color:#7a5fc0;text-transform:uppercase;'
             'letter-spacing:.12em;margin:16px 0 10px">Top 3 Configurations</div>',
             unsafe_allow_html=True)
-        colors3 = ["#00C9B1", "#00A8FF", "#FFD166"]
+        colors3 = ["#00e5ff", "#00A8FF", "#FFD166"]
         for i, r in enumerate(recs):
             c   = colors3[i]
             sds = f"{'+ ' if r['staffing_delta']>=0 else '− '}{abs(r['staffing_delta']):,}"
             st.markdown(f"""
-            <div style="background:#132233;border:1px solid #1A2E45;border-left:2px solid {c};
+            <div style="background:#0a0216;border:1px solid #2a1b4d;border-left:2px solid {c};
                         border-radius:4px;padding:10px 14px;margin-bottom:6px;
                         display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;font-size:.72rem">
               <div style="color:{c};font-weight:700">Opt {i+1}
-                <div style="font-size:.58rem;color:#253A52;margin-top:2px">{r['confidence']:.0f}% conf.</div>
+                <div style="font-size:.58rem;color:#7a5fc0;margin-top:2px">{r['confidence']:.0f}% conf.</div>
               </div>
-              <div style="color:#4A6680">Staff<br><b style="color:#B8C9DA">{r['staffing']:,}</b>
+              <div style="color:#7a5fc0">Staff<br><b style="color:#e0d8f0">{r['staffing']:,}</b>
                 <span style="color:{c};font-size:.65rem"> {sds}</span>
               </div>
-              <div style="color:#4A6680">Price<br><b style="color:#B8C9DA">${r['price']:.0f}</b></div>
-              <div style="color:#4A6680">Revenue<br><b style="color:#B8C9DA">${r['revenue']/1e6:.2f}M</b></div>
+              <div style="color:#7a5fc0">Price<br><b style="color:#e0d8f0">${r['price']:.0f}</b></div>
+              <div style="color:#7a5fc0">Revenue<br><b style="color:#e0d8f0">${r['revenue']/1e6:.2f}M</b></div>
             </div>""", unsafe_allow_html=True)
 
 
@@ -1049,10 +1072,10 @@ with tab2:
 # ──────────────────────────────────────────────────────────────────────────────
 with tab3:
     st.markdown("""
-    <div style="font-size:.65rem;font-weight:700;color:#4A6680;margin:20px 0 4px;
+    <div style="font-size:.65rem;font-weight:700;color:#7a5fc0;margin:20px 0 4px;
     text-transform:uppercase;letter-spacing:.12em">System Transparency — Formulas &amp; Algorithms</div>
-    <div style="font-size:.78rem;color:#4A6680;margin-bottom:20px;line-height:1.7">
-      NEXUS does not rely on black-box AI. All operational projections are grounded in
+    <div style="font-size:.78rem;color:#7a5fc0;margin-bottom:20px;line-height:1.7">
+      METIS does not rely on black-box AI. All operational projections are grounded in
       queueing theory, probabilistic distributions, and event-type behavioral science.
     </div>""", unsafe_allow_html=True)
 
@@ -1118,13 +1141,13 @@ with tab3:
 
     with me_r:
         st.markdown(
-            '<div style="font-size:.62rem;font-weight:700;color:#4A6680;text-transform:uppercase;'
+            '<div style="font-size:.62rem;font-weight:700;color:#7a5fc0;text-transform:uppercase;'
             'letter-spacing:.12em;margin-bottom:10px">1,000-Trial Wait Distribution</div>',
             unsafe_allow_html=True)
-        st.plotly_chart(build_wait_distribution(_raw_waits, _ev), use_container_width=True)
+        st.plotly_chart(build_wait_distribution(_raw_waits, _ev), width="stretch")
 
         st.markdown(
-            '<div style="font-size:.62rem;font-weight:700;color:#4A6680;text-transform:uppercase;'
+            '<div style="font-size:.62rem;font-weight:700;color:#7a5fc0;text-transform:uppercase;'
             'letter-spacing:.12em;margin:16px 0 10px">Outcome Uncertainty  ·  P10 / Mean / P90</div>',
             unsafe_allow_html=True)
         st.markdown(
@@ -1139,7 +1162,7 @@ with tab3:
     # Stress tests
     st.markdown('<div style="height:20px"></div>', unsafe_allow_html=True)
     st.markdown(
-        '<div style="font-size:.62rem;font-weight:700;color:#4A6680;text-transform:uppercase;'
+        '<div style="font-size:.62rem;font-weight:700;color:#7a5fc0;text-transform:uppercase;'
         'letter-spacing:.12em;margin-bottom:12px">Stress Test Mode — Worst-Case Scenarios</div>',
         unsafe_allow_html=True)
     sc1, sc2, sc3 = st.columns(3)
@@ -1156,8 +1179,8 @@ with tab3:
                                  res, stress["staf"]), unsafe_allow_html=True)
 
     st.markdown("""
-    <div style="background:#132233;border:1px solid #1A2E45;border-radius:4px;
-                padding:10px 16px;margin-top:12px;font-size:.72rem;color:#253A52">
+    <div style="background:#0a0216;border:1px solid #2a1b4d;border-radius:4px;
+                padding:10px 16px;margin-top:12px;font-size:.72rem;color:#7a5fc0">
       <span style="color:#FF6B6B;font-weight:700">WHY THIS MATTERS &nbsp;</span>
       Operators need to know the worst case before it becomes a headline.
       These tests are pre-computed with the same calibrated engine used for the primary run.
@@ -1168,13 +1191,13 @@ with tab3:
 # FOOTER
 # ══════════════════════════════════════════════════════════════════════════════
 st.markdown("""
-<div style="border-top:1px solid #1A2E45;margin-top:48px;padding-top:14px;
+<div style="border-top:1px solid #2a1b4d;margin-top:48px;padding-top:14px;
             display:flex;justify-content:space-between;align-items:center">
-  <div style="font-size:.62rem;color:#1A2E45">
-    <b style="color:#253A52">NEXUS</b> · Event Intelligence ·
+  <div style="font-size:.62rem;color:#6a4a9a">
+    <b style="color:#8a2be2">METIS</b> · Decision Intelligence ·
     UNLV President's Innovation Challenge 2026
   </div>
-  <div style="font-size:.62rem;color:#1A2E45;font-style:italic">
+  <div style="font-size:.62rem;color:#6a4a9a;font-style:italic">
     Built for venues. Designed to scale to cities.
   </div>
 </div>""", unsafe_allow_html=True)

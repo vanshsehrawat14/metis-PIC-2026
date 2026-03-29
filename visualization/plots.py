@@ -1,21 +1,21 @@
 """
-Visualization layer — all charts styled for the NEXUS navy / teal / gold aesthetic.
+Visualization layer — all charts styled for the METIS Mandelbrot aesthetic.
 """
 import numpy as np
 import plotly.graph_objects as go
 
 # ── Palette ───────────────────────────────────────────────────────────────────
-_BG    = "#0D1B2A"
-_CARD  = "#132233"
+_BG    = "#05010f"
+_CARD  = "#0a0216"
 _PAPER = "rgba(0,0,0,0)"
-_GRID  = "#1A2E45"
-_TEXT  = "#B8C9DA"
-_MUTED = "#4A6680"
-_TEAL  = "#00C9B1"   # primary accent — recommended / optimal
-_CYAN  = "#00A8FF"   # secondary accent — current config
+_GRID  = "#2a1b4d"
+_TEXT  = "#e0d8f0"
+_MUTED = "#7a5fc0"
+_TEAL  = "#00e5ff"   # primary accent — electric cyan
+_CYAN  = "#8a2be2"   # secondary accent — deep purple
 _GOLD  = "#FFD166"   # revenue / cost line
 _RED   = "#FF6B6B"   # high risk
-_GRAY  = "#4A6680"   # baseline / muted
+_GRAY  = "#7a5fc0"   # baseline / muted
 
 
 def build_tradeoff_chart(current_res, top_recs):

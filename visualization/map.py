@@ -1,5 +1,5 @@
 """
-map.py — PyDeck 3D column maps for NEXUS.
+map.py — PyDeck 3D column maps for METIS.
   build_vegas_map()   — All major Las Vegas venues (city-wide view)
   build_f1_map()      — Las Vegas F1 Strip circuit (12 key locations)
   build_city_map()    — Generic city crown for non-Vegas locations
@@ -10,31 +10,31 @@ import pydeck as pdk
 _CARTO_DARK = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
 
 _TOOLTIP_STYLE = {
-    "background"   : "#0D1B2A",
-    "color"        : "#00C9B1",
+    "background"   : "#05010f",
+    "color"        : "#00e5ff",
     "font-family"  : "Inter, sans-serif",
     "font-size"    : "12px",
     "padding"      : "8px 12px",
-    "border"       : "1px solid #1A2E45",
+    "border"       : "1px solid #2a1b4d",
     "border-radius": "4px",
 }
 
 
 def _risk_color(risk: float) -> list:
-    """Teal (low) → Gold (medium) → Red (high). Returns [R, G, B, A]."""
+    """Cyan (low) → Purple (medium) → Red (high). Returns [R, G, B, A]."""
     risk = max(0.0, min(1.0, risk))
     if risk < 0.5:
-        # Teal #00C9B1 → Gold #FFD166
+        # Electric Cyan #00e5ff → Deep Purple #8a2be2
         t = risk * 2
-        r = int(t * 255)
-        g = int(201 + t * 8)    # 201 → 209
-        b = int(177 - t * 75)   # 177 → 102
+        r = int(t * 138)         # 0 → 138
+        g = int(229 - t * 185)   # 229 → 43
+        b = int(255 - t * 29)    # 255 → 226
     else:
-        # Gold #FFD166 → Red #FF6B6B
+        # Deep Purple #8a2be2 → Red #FF6B6B
         t = (risk - 0.5) * 2
-        r = 255
-        g = int(209 - t * 102)  # 209 → 107
-        b = int(102 + t * 5)    # 102 → 107
+        r = int(138 + t * 117)   # 138 → 255
+        g = int(43 + t * 64)     # 43 → 107
+        b = int(226 - t * 119)   # 226 → 107
     return [r, g, b, 210]
 
 
@@ -96,7 +96,7 @@ def build_vegas_map(
         col_height  = 40 + local_risk * 340
         if is_selected:
             col_height = max(col_height * 1.8, 220)
-            color = [0, 168, 255, 240]   # cyan for selected venue
+            color = [0, 229, 255, 240]   # electric cyan for selected venue
         else:
             color = _risk_color(local_risk)
 
