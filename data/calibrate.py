@@ -26,7 +26,7 @@ df["month_sin"] = np.sin(2 * math.pi * df["month"] / 12)
 df["month_cos"] = np.cos(2 * math.pi * df["month"] / 12)
 
 FEATURES = [
-    "temp_c", "temp_f", "precip_mm", "windspeed_kph", "weathercode",
+    "temp_c", "precip_mm", "windspeed_kph", "weathercode",
     "weather_risk", "hour_sin", "hour_cos", "month_sin", "month_cos",
     "is_weekend", "is_f1_weekend", "is_holiday", "is_major_event",
 ]
@@ -51,16 +51,19 @@ importances = dict(zip(FEATURES, rf.feature_importances_.tolist()))
 # map them onto the 5 engine parameters used in engine.py.
 
 def probe(temp_c=30, precip=0, wind=10, wcode=0, weather_risk=0.2,
-          hour_sin=0, hour_cos=1, month_sin=0, month_cos=1,
+          hour_sin=math.sin(2*math.pi*12/24),  # midday (hour=12)
+          hour_cos=math.cos(2*math.pi*12/24),
+          month_sin=math.sin(2*math.pi*4/12),   # April (mild month)
+          month_cos=math.cos(2*math.pi*4/12),
           is_weekend=0, is_f1=0, is_holiday=0, is_event=0):
     row = np.array([[
-        temp_c, temp_c*9/5+32, precip, wind, wcode, weather_risk,
+        temp_c, precip, wind, wcode, weather_risk,
         hour_sin, hour_cos, month_sin, month_cos,
         is_weekend, is_f1, is_holiday, is_event
     ]])
     return float(rf.predict(row)[0])
 
-# Baseline: mild day, midday, weekday
+# Baseline: mild April day, midday, weekday
 base = probe()
 
 # Effect of extreme heat on traffic (capacity penalty proxy)
@@ -85,7 +88,7 @@ f1_lift = max(f1_stress - base, 0.05)
 w_brk_raw = 90.0 / (1.0 + f1_lift * 2.5)  # lower threshold when F1 stress is high
 
 # HES weather weight: how much weather degrades experience
-w_hes_raw = max(w_cap_raw * 80, 12.0)      # scale to 0–30 range typical for HES penalty
+w_hes_raw = max(abs(w_cap_raw) * 80, 12.0)  # scale to 0–30 range; abs() prevents negative
 
 # ─── Normalize coefficients into engine's expected ranges ────────────────────
 # engine.py uses these exact roles:
@@ -113,7 +116,7 @@ print(f"    hes_weather_weight        (w_hes)   = {w_hes}")
 
 # Vegas-specific modifiers (F1 weekend uplift)
 f1_demand_uplift   = round(f1_lift * 0.40 + 1.10, 3)   # 1.10–1.35× demand multiplier
-f1_traffic_factor  = round(f1_lift * 0.30 + 1.12, 3)   # 1.12–1.22× traffic multiplier
+f1_traffic_factor  = round(min(f1_lift * 0.30 + 1.12, 1.25), 3)  # clamped to 1.12–1.25×
 
 # Summer heat peak (July–August daily max avg)
 summer_mask = (df["month"].isin([7, 8])) & (df["hour"] == 15)

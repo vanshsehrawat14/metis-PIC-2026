@@ -108,16 +108,20 @@ def generate_environment(
         heat_city    = loc_hash > 55
         lat, lon     = _hash_coords(key)
 
-    # ── Season modifier ────────────────────────────────────────────────────────
+    # ── Season modifier (hemisphere-aware) ───────────────────────────────────
     month = event_date.month
-    if heat_city and month in [6, 7, 8]:
+    southern = lat < 0  # flip seasons for Southern Hemisphere
+    summer_months = [12, 1, 2] if southern else [6, 7, 8]
+    winter_months = [6, 7, 8] if southern else [12, 1, 2]
+
+    if heat_city and month in summer_months:
         season_bump = 0.25   # summer in a hot city
-    elif heat_city and month in [12, 1, 2]:
+    elif heat_city and month in winter_months:
         season_bump = 0.05   # mild winter in a hot city
-    elif not heat_city and month in [12, 1, 2]:
+    elif not heat_city and month in winter_months:
         season_bump = 0.18   # winter in a temperate city
     else:
-        season_bump = 0.00   # shoulder seasons (all remaining months)
+        season_bump = 0.00   # shoulder seasons
 
     weather_risk = float(min(1.0, base_weather + season_bump))
 

@@ -10,32 +10,32 @@ import pydeck as pdk
 _CARTO_DARK = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
 
 _TOOLTIP_STYLE = {
-    "background"   : "#05010f",
-    "color"        : "#00e5ff",
-    "font-family"  : "Inter, sans-serif",
+    "background"   : "#08091a",
+    "color"        : "#4a90d9",
+    "font-family"  : "Computer Modern Serif, Georgia, serif",
     "font-size"    : "12px",
     "padding"      : "8px 12px",
-    "border"       : "1px solid #2a1b4d",
+    "border"       : "1px solid #1c1d3a",
     "border-radius": "4px",
 }
 
 
 def _risk_color(risk: float) -> list:
-    """Cyan (low) → Purple (medium) → Red (high). Returns [R, G, B, A]."""
+    """Blue (low) → Amber (medium) → Red (high). Returns [R, G, B, A]."""
     risk = max(0.0, min(1.0, risk))
     if risk < 0.5:
-        # Electric Cyan #00e5ff → Deep Purple #8a2be2
+        # Clean Blue #4a90d9 → Amber #c49030
         t = risk * 2
-        r = int(t * 138)         # 0 → 138
-        g = int(229 - t * 185)   # 229 → 43
-        b = int(255 - t * 29)    # 255 → 226
+        r = int(74 + t * 122)    # 74 → 196
+        g = int(144 - t * 0)     # 144 → 144
+        b = int(217 - t * 169)   # 217 → 48
     else:
-        # Deep Purple #8a2be2 → Red #FF6B6B
+        # Amber #c49030 → Red #d45050
         t = (risk - 0.5) * 2
-        r = int(138 + t * 117)   # 138 → 255
-        g = int(43 + t * 64)     # 43 → 107
-        b = int(226 - t * 119)   # 226 → 107
-    return [r, g, b, 210]
+        r = int(196 + t * 16)    # 196 → 212
+        g = int(144 - t * 64)    # 144 → 80
+        b = int(48 + t * 32)     # 48 → 80
+    return [r, g, b, 200]
 
 
 # ── All major Las Vegas venues ───────────────────────────────────────────────
@@ -64,8 +64,8 @@ def build_vegas_map(
 ) -> pdk.Deck:
     """
     Full Las Vegas map showing all major venues as 3D columns.
-    Color = fit-risk blend: teal = ideal capacity match, gold = moderate, red = over/under.
-    Selected venue is highlighted in cyan and rendered taller.
+    Color = fit-risk blend: blue = ideal capacity match, amber = moderate, red = over/under.
+    Selected venue is highlighted in blue and rendered taller.
     Hover to see capacity, fill rate, and stress index.
     """
     rows = []
@@ -96,7 +96,7 @@ def build_vegas_map(
         col_height  = 40 + local_risk * 340
         if is_selected:
             col_height = max(col_height * 1.8, 220)
-            color = [0, 229, 255, 240]   # electric cyan for selected venue
+            color = [74, 144, 217, 230]   # clean blue for selected venue
         else:
             color = _risk_color(local_risk)
 

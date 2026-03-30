@@ -1,21 +1,21 @@
 """
-Visualization layer — all charts styled for the METIS Mandelbrot aesthetic.
+Visualization layer — charts styled for the METIS clean academic aesthetic.
 """
 import numpy as np
 import plotly.graph_objects as go
 
 # ── Palette ───────────────────────────────────────────────────────────────────
-_BG    = "#05010f"
-_CARD  = "#0a0216"
+_BG    = "#08091a"
+_CARD  = "#0e0f24"
 _PAPER = "rgba(0,0,0,0)"
-_GRID  = "#2a1b4d"
-_TEXT  = "#e0d8f0"
-_MUTED = "#7a5fc0"
-_TEAL  = "#00e5ff"   # primary accent — electric cyan
-_CYAN  = "#8a2be2"   # secondary accent — deep purple
-_GOLD  = "#FFD166"   # revenue / cost line
-_RED   = "#FF6B6B"   # high risk
-_GRAY  = "#7a5fc0"   # baseline / muted
+_GRID  = "#1c1d3a"
+_TEXT  = "#c8c8dc"
+_MUTED = "#6a6a88"
+_TEAL  = "#4a90d9"   # primary accent — clean blue
+_CYAN  = "#3a7abd"   # secondary accent
+_GOLD  = "#c49030"   # revenue / cost line
+_RED   = "#d45050"   # high risk
+_GRAY  = "#6a6a88"   # baseline / muted
 
 
 def build_tradeoff_chart(current_res, top_recs):
@@ -32,9 +32,9 @@ def build_tradeoff_chart(current_res, top_recs):
     y_hi     = max(all_revs) * 1.18
 
     fig.add_shape(type="rect", x0=0,  x1=50,    y0=y_lo, y1=y_hi,
-                  fillcolor="rgba(0,201,177,0.03)", line_width=0, layer="below")
+                  fillcolor="rgba(74,144,217,0.03)", line_width=0, layer="below")
     fig.add_shape(type="rect", x0=50, x1=x_max, y0=y_lo, y1=y_hi,
-                  fillcolor="rgba(255,107,107,0.03)", line_width=0, layer="below")
+                  fillcolor="rgba(212,80,80,0.03)", line_width=0, layer="below")
     fig.add_vline(x=50, line_dash="dot", line_color=_GRID, line_width=1)
 
     opt = top_recs[0]
@@ -53,7 +53,7 @@ def build_tradeoff_chart(current_res, top_recs):
         x=(bx + ox) / 2, y=(by + oy) / 2 * 1.04,
         text=f"+${dy_m/1e6:.1f}M  −{dx_pct:.0f}% risk",
         showarrow=False, font=dict(size=9, color=_TEAL),
-        bgcolor="rgba(13,27,42,0.85)", borderpad=3,
+        bgcolor="rgba(8,9,26,0.85)", borderpad=3,
     )
 
     fig.add_trace(go.Scatter(
@@ -111,7 +111,7 @@ def build_tradeoff_chart(current_res, top_recs):
                    tickfont=dict(color=_MUTED, size=10),
                    title_font=dict(size=11, color=_MUTED)),
         plot_bgcolor=_CARD, paper_bgcolor=_PAPER,
-        font=dict(color=_TEXT, family="Inter, sans-serif"),
+        font=dict(color=_TEXT, family="Computer Modern Serif, Georgia, serif"),
         height=380, margin=dict(l=20, r=110, t=30, b=20),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0,
                     font=dict(size=10, color=_TEXT), bgcolor="rgba(0,0,0,0)"),
@@ -126,7 +126,7 @@ def build_radar_chart(env: dict):
 
     fig = go.Figure(data=go.Scatterpolar(
         r=values + [values[0]], theta=categories + [categories[0]],
-        fill="toself", fillcolor="rgba(0,201,177,0.09)",
+        fill="toself", fillcolor="rgba(74,144,217,0.09)",
         line=dict(color=_TEAL, width=2), marker=dict(size=5, color=_TEAL),
     ))
     fig.update_layout(
@@ -185,7 +185,7 @@ def build_staffing_comparison(
                 x=labels[idx], y=waits[idx],
                 text=label, showarrow=True, arrowhead=2,
                 arrowcolor=color, font=dict(size=9, color=color),
-                ay=-35, bgcolor="rgba(13,27,42,0.85)",
+                ay=-35, bgcolor="rgba(8,9,26,0.85)",
             )
 
     fig.update_layout(
@@ -198,7 +198,7 @@ def build_staffing_comparison(
                     tickfont=dict(color=_GOLD, size=10), title_font=dict(size=10, color=_GOLD),
                     anchor="x", overlaying="y", side="right", zeroline=False),
         plot_bgcolor=_CARD, paper_bgcolor=_PAPER,
-        font=dict(color=_TEXT, family="Inter, sans-serif"),
+        font=dict(color=_TEXT, family="Computer Modern Serif, Georgia, serif"),
         height=360, margin=dict(l=20, r=90, t=40, b=20), bargap=0.3,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0,
                     font=dict(size=10, color=_TEXT), bgcolor="rgba(0,0,0,0)"),
@@ -228,7 +228,7 @@ def build_wait_distribution(raw_waits: np.ndarray, event_type: str) -> go.Figure
             x=val, y=0.97, yref="paper",
             text=label, showarrow=False,
             font=dict(size=8, color=color),
-            bgcolor="rgba(13,27,42,0.8)", borderpad=3, xanchor="center",
+            bgcolor="rgba(8,9,26,0.8)", borderpad=3, xanchor="center",
         )
 
     fig.update_layout(
@@ -239,7 +239,7 @@ def build_wait_distribution(raw_waits: np.ndarray, event_type: str) -> go.Figure
         yaxis=dict(title="Frequency", tickfont=dict(color=_MUTED, size=10),
                    gridcolor=_GRID, title_font=dict(size=10, color=_MUTED)),
         plot_bgcolor=_CARD, paper_bgcolor=_PAPER,
-        font=dict(color=_TEXT, family="Inter, sans-serif"),
+        font=dict(color=_TEXT, family="Computer Modern Serif, Georgia, serif"),
         height=300, margin=dict(l=20, r=20, t=40, b=20), showlegend=False,
     )
     return fig

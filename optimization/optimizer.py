@@ -21,6 +21,8 @@ class VectorizedOptimizer:
         self.engine = engine
 
     def optimize(self, goal: str, current_inputs: dict) -> list:
+        # Seed RNG for reproducible optimization across identical inputs
+        np.random.seed(42)
         # 10×10 search grid = 100 configurations evaluated simultaneously
         staff_range = np.linspace(
             max(100, current_inputs["staffing"] - 300),

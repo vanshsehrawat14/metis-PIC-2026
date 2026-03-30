@@ -68,31 +68,37 @@ class MonteCarloEngine:
         capacity_noise = np.maximum(1.0 + base_noise - (weather * self.w_cap), 0.05)
         demand_noise   = 1.0 + (base_noise * 0.5) + (weather * self.w_dem)
 
-        # Non-linear price elasticity — demand collapses sharply above $200
+        # Non-linear price elasticity — linear decay up to $200, then exponential
+        # At $200: linear branch = 0.80, exponential branch = 0.80 * exp(0) = 0.80
+        # Continuous at the boundary to prevent nonsensical demand jumps
         price_elasticity = np.where(
             prc <= 200,
             1.0 - (prc / 1000),
-            np.exp(-(prc - 200) / 100),
+            0.80 * np.exp(-(prc - 200) / 100),
         )
-        # peak_hour_fraction converts total attendance to peak-hour arrival rate
-        # (30% of 65K = 19.5K people arriving in the busiest single hour)
-        demand = att * self.phf * price_elasticity * demand_noise
+        # Total demand: how many people actually show up (for revenue)
+        total_demand = att * price_elasticity * demand_noise
+        # Peak-hour arrival rate: fraction of total that arrives in the busiest hour
+        # (e.g., 30% of 65K = 19.5K people arriving in the busiest single hour)
+        demand = total_demand * self.phf
 
         # Transit degradation reduces effective service throughput
-        transit_efficiency = 1.0 - ((1.0 - transit) * self.w_trans)
+        transit_efficiency = np.maximum(
+            1.0 - ((1.0 - transit) * self.w_trans), 0.05
+        )
         capacity = (staff * 45 * transit_efficiency) * capacity_noise
 
-        # Kingman G/G/1 approximation; utilization capped at 0.98 (balking model)
-        # Variance term: c_a^2 scales with weather disruption (higher weather → more
-        # arrival variance), c_s^2 = 1.2 (staff efficiency noise). This properly
-        # encodes the Kingman coefficient without double-counting weather effects.
-        # Zero-demand guard: if demand rounds to zero, wait time should be zero.
+        # Kingman G/G/1 approximation: E[W] ≈ (ρ/(1-ρ)) · ((c_a² + c_s²)/2) · τ
+        # where τ = mean service time = 60/45 ≈ 1.33 min per person per server.
+        # Utilization capped at 0.98 (balking model — people leave if queue is too long).
+        # c_a² scales with weather disruption; c_s² = 1.2 (hyper-exponential service).
         raw_util      = demand / np.maximum(capacity, 1)
         utilization   = np.clip(raw_util, 0.05, 0.98)
         c_a_sq        = 1.0 + weather * 1.8   # arrival variance grows under disruption
-        c_s_sq        = 1.2                   # service variance (constant)
+        c_s_sq        = 1.2                    # service variance (constant)
         variance_term = (c_a_sq + c_s_sq) / 2.0
-        raw_wait      = (utilization / (1.001 - utilization)) * variance_term
+        tau           = 60.0 / 45.0            # mean service time in minutes
+        raw_wait      = (utilization / (1.0 - utilization)) * variance_term * tau
         wait_time     = np.where(raw_util < 0.01, 0.0, raw_wait)
 
         # Risk metrics derived from utilization and wait
@@ -101,9 +107,9 @@ class MonteCarloEngine:
             (wait_time / self.w_brk) ** 2 + (weather * 0.1), 0, 1
         )
 
-        # Financials
+        # Financials — revenue uses total demand (not peak-hour)
         staff_cost = staff * 350
-        revenue    = (prc * demand) - staff_cost
+        revenue    = (prc * total_demand) - staff_cost
 
         # Human Experience Score — exponential wait penalty after 15-minute threshold
         # np.where evaluates both branches; guard the excess term to avoid
