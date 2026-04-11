@@ -1,10 +1,10 @@
-# CivicSim — Enterprise Decision Engine
+# Metis Industries — Enterprise Decision Engine
 
 > **Set a goal. Adjust variables. Run 1,000 simulations. Get optimized recommendations. In seconds.**
 
-Built for the **UNLV President's Innovation Challenge 2026** by **Nexus Intelligence**.
+Built for the **UNLV President's Innovation Challenge 2026** by **Metis Industries**.
 
-CivicSim replaces static operational planning with probabilistic stress-tested simulation. It is designed as a universal business decision engine — tested on high-density event scenarios, built to scale to housing policy, transit planning, and emergency response.
+Metis Industries replaces static operational planning with probabilistic stress-tested simulation. It is designed as a universal business decision engine — tested on high-density event scenarios, built to scale to housing policy, transit planning, and emergency response.
 
 ---
 
@@ -34,7 +34,7 @@ The system follows a six-step flow on every run:
 ## Architecture
 
 ```
-civic-sim/
+metis-industries/
 ├── app.py                      # Streamlit UI — the full product
 │
 ├── simulation/
@@ -118,4 +118,4 @@ This is a path from operational intelligence to policy intelligence.
 
 ---
 
-*Nexus Intelligence · UNLV President's Innovation Challenge 2026*
+*Metis Industries · UNLV President's Innovation Challenge 2026*
