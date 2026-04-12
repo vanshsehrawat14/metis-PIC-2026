@@ -1,7 +1,43 @@
+import { useEffect, useRef } from 'react';
 import MetricsCards from './MetricsCards';
 import TemporalChart from './TemporalChart';
 import StressTestView from './StressTestView';
 
+// Topographic contour lines SVG (very low opacity background texture)
+function TopoBackground() {
+  return (
+    <svg
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        opacity: 0.035,
+        pointerEvents: 'none',
+      }}
+      xmlns="http://www.w3.org/2000/svg"
+      preserveAspectRatio="xMidYMid slice"
+    >
+      {/* Topographic contour rings — organic closed curves suggesting terrain */}
+      <ellipse cx="30%" cy="40%" rx="22%" ry="14%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="30%" cy="40%" rx="16%" ry="9%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="30%" cy="40%" rx="10%" ry="5%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="30%" cy="40%" rx="5%" ry="2.5%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="72%" cy="65%" rx="18%" ry="11%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="72%" cy="65%" rx="12%" ry="7%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="72%" cy="65%" rx="7%" ry="4%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="55%" cy="20%" rx="14%" ry="8%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="55%" cy="20%" rx="9%" ry="5%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="55%" cy="20%" rx="4%" ry="2.5%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="85%" cy="35%" rx="10%" ry="6%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="85%" cy="35%" rx="6%" ry="3.5%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="15%" cy="75%" rx="12%" ry="7%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+      <ellipse cx="15%" cy="75%" rx="7%" ry="4%" fill="none" stroke="var(--border-subtle)" strokeWidth="1" />
+    </svg>
+  );
+}
+
+// Box-drawing empty state — terminal aesthetic
 function EmptyState() {
   return (
     <div style={{
@@ -10,30 +46,65 @@ function EmptyState() {
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 16,
+      position: 'relative',
+      overflow: 'hidden',
     }}>
-      {/* Decorative waveform SVG */}
-      <svg width="200" height="60" viewBox="0 0 200 60" fill="none">
-        <path
-          d="M0 30 Q25 10, 50 30 T100 30 T150 30 T200 30"
-          stroke="var(--border-subtle)"
-          strokeWidth="1"
-          fill="none"
-        />
-        <path
-          d="M0 35 Q25 50, 50 35 T100 35 T150 35 T200 35"
-          stroke="var(--border-subtle)"
-          strokeWidth="1"
-          fill="none"
-          opacity="0.5"
-        />
-      </svg>
-      <div style={{
-        fontSize: 12,
+      <TopoBackground />
+      <pre style={{
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 13,
+        lineHeight: 1.7,
         color: 'var(--text-tertiary)',
+        opacity: 0.45,
+        margin: 0,
+        userSelect: 'none',
+        letterSpacing: '0.02em',
       }}>
-        Run a simulation to see results
-      </div>
+{`\u2554\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2557
+\u2551   NO ACTIVE SCENARIO    \u2551
+\u2551                          \u2551
+\u2551   Run a simulation       \u2551
+\u2551   to populate this       \u2551
+\u2551   panel                  \u2551
+\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d`}
+      </pre>
+    </div>
+  );
+}
+
+// Scanning animation overlay — single horizontal line sweeping top→bottom
+function ScanningOverlay() {
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        zIndex: 10,
+        overflow: 'hidden',
+      }}
+    >
+      <style>{`
+        @keyframes scan-sweep {
+          0%   { top: -3px; }
+          100% { top: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          @keyframes scan-sweep {
+            0%, 100% { opacity: 0; }
+          }
+        }
+      `}</style>
+      <div style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        height: 3,
+        background: 'var(--accent)',
+        opacity: 0.08,
+        filter: 'blur(2px)',
+        animation: 'scan-sweep 2s linear infinite',
+      }} />
     </div>
   );
 }
@@ -100,7 +171,7 @@ function Recommendations({ recommendations }) {
   );
 }
 
-export default function SimulationPanel({ simulationResults, temporalData, stressTestData }) {
+export default function SimulationPanel({ simulationResults, temporalData, stressTestData, isProcessing }) {
   const hasResults = simulationResults || stressTestData;
 
   if (!hasResults) {
@@ -108,7 +179,10 @@ export default function SimulationPanel({ simulationResults, temporalData, stres
       <div style={{
         height: '100%',
         display: 'flex',
+        position: 'relative',
+        overflow: 'hidden',
       }}>
+        {isProcessing && <ScanningOverlay />}
         <EmptyState />
       </div>
     );
@@ -121,53 +195,59 @@ export default function SimulationPanel({ simulationResults, temporalData, stres
     <div style={{
       height: '100%',
       overflowY: 'auto',
-      padding: 16,
+      position: 'relative',
       display: 'flex',
       flexDirection: 'column',
       gap: 0,
     }}>
-      {/* Venue + parameters label */}
-      {simulationResults?.venue_name && (
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'baseline',
-          marginBottom: 8,
-          padding: '0 4px',
-        }}>
+      {isProcessing && <ScanningOverlay />}
+
+      <div style={{ padding: '16px 16px 16px 16px', display: 'flex', flexDirection: 'column', gap: 0 }}>
+        {/* Venue + parameters label */}
+        {simulationResults?.venue_name && (
           <div style={{
-            fontFamily: "'Instrument Serif', serif",
-            fontSize: 18,
-            color: 'var(--text-primary)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'baseline',
+            marginBottom: 8,
+            padding: '0 4px',
           }}>
-            {simulationResults.venue_name}
+            <div style={{
+              fontFamily: "'Instrument Serif', serif",
+              fontSize: 18,
+              color: 'var(--text-primary)',
+            }}>
+              {simulationResults.venue_name}
+            </div>
+            <div style={{
+              fontSize: 10,
+              color: 'var(--text-tertiary)',
+              letterSpacing: '0.06em',
+            }}>
+              {simulationResults.parameters?.attendance?.toLocaleString()} attendees
+              {' \u00B7 '}
+              {simulationResults.parameters?.event_type}
+              {simulationResults.computation_time_ms && (
+                <span> {' \u00B7 '} {simulationResults.computation_time_ms.toFixed(0)}ms</span>
+              )}
+            </div>
           </div>
-          <div style={{
-            fontSize: 10,
-            color: 'var(--text-tertiary)',
-            letterSpacing: '0.06em',
-          }}>
-            {simulationResults.parameters?.attendance?.toLocaleString()} attendees
-            {' \u00B7 '}
-            {simulationResults.parameters?.event_type}
-            {simulationResults.computation_time_ms && (
-              <span> {' \u00B7 '} {simulationResults.computation_time_ms.toFixed(0)}ms</span>
-            )}
-          </div>
+        )}
+
+        {/* Metrics cards — asymmetric: Wait Time is hero (flex 2) */}
+        <MetricsCards metrics={metrics} />
+
+        {/* Temporal chart — bleeds to right edge (no right padding) */}
+        <div style={{ marginRight: -16 }}>
+          <TemporalChart temporalData={temporalData} simulationResults={simulationResults} />
         </div>
-      )}
 
-      {/* Metrics cards */}
-      <MetricsCards metrics={metrics} />
+        {/* Stress test results */}
+        {stressTestData && <StressTestView data={stressTestData} />}
 
-      {/* Temporal chart or utilization bar chart */}
-      <TemporalChart temporalData={temporalData} simulationResults={simulationResults} />
-
-      {/* Stress test results */}
-      {stressTestData && <StressTestView data={stressTestData} />}
-
-      {/* Recommendations */}
-      <Recommendations recommendations={recommendations} />
+        {/* Recommendations */}
+        <Recommendations recommendations={recommendations} />
+      </div>
     </div>
   );
 }

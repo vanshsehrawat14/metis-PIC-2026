@@ -1,4 +1,5 @@
-import { motion } from 'framer-motion';
+import { motion, useMotionValue, useTransform, animate } from 'framer-motion';
+import { useEffect, useRef } from 'react';
 
 const TEST_LABELS = {
   gate_failure: 'Gate Failure',
@@ -10,10 +11,8 @@ const TEST_LABELS = {
 };
 
 function severity(delta) {
-  // Normalize degradation to 0-1 for bar width
   const waitDelta = delta?.wait_mean || 0;
   const hesDelta = delta?.hes_mean || 0;
-  // Use worst of wait increase or HES decrease
   const waitSev = Math.min(waitDelta / 30, 1);
   const hesSev = Math.min(Math.abs(Math.min(hesDelta, 0)) / 40, 1);
   return Math.max(waitSev, hesSev, 0.05);
@@ -35,6 +34,50 @@ function riskLevel(sev) {
   if (sev >= 0.7) return { label: 'CRIT', color: 'var(--status-danger)' };
   if (sev >= 0.4) return { label: 'WARN', color: 'var(--status-warn)' };
   return { label: 'MOD', color: 'var(--status-safe)' };
+}
+
+// Interpolate color from safe→warn→danger based on severity 0→1
+function sevColor(sev) {
+  if (sev >= 0.7) return 'var(--status-danger)';
+  if (sev >= 0.4) return 'var(--status-warn)';
+  return 'var(--status-safe)';
+}
+
+// Count-up animation for resilience score
+function CountUpScore({ target }) {
+  const motionVal = useMotionValue(0);
+  const displayRef = useRef(null);
+
+  useEffect(() => {
+    const controls = animate(motionVal, target, {
+      duration: 0.8,
+      ease: 'easeOut',
+    });
+    const unsub = motionVal.on('change', v => {
+      if (displayRef.current) {
+        displayRef.current.textContent = Math.round(v);
+      }
+    });
+    return () => {
+      controls.stop();
+      unsub();
+    };
+  }, [target]);
+
+  return (
+    <span
+      ref={displayRef}
+      className="tabular-nums"
+      style={{
+        fontSize: 22,
+        fontWeight: 300,
+        color: target >= 70 ? 'var(--status-safe)' :
+               target >= 40 ? 'var(--status-warn)' : 'var(--status-danger)',
+      }}
+    >
+      0
+    </span>
+  );
 }
 
 export default function StressTestView({ data }) {
@@ -60,14 +103,7 @@ export default function StressTestView({ data }) {
         <div className="label">Resilience Profile</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
           <span className="label">Score:</span>
-          <span className="tabular-nums" style={{
-            fontSize: 22,
-            fontWeight: 300,
-            color: resilience >= 70 ? 'var(--status-safe)' :
-                   resilience >= 40 ? 'var(--status-warn)' : 'var(--status-danger)',
-          }}>
-            {resilience?.toFixed(0) || '--'}
-          </span>
+          <CountUpScore target={resilience ?? 0} />
           <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>/ 100</span>
         </div>
       </div>
@@ -77,6 +113,7 @@ export default function StressTestView({ data }) {
           const sev = severity(testData.delta);
           const risk = riskLevel(sev);
           const impact = impactText(testData.delta);
+          const barColor = sevColor(sev);
 
           return (
             <div key={testName} style={{
@@ -104,15 +141,15 @@ export default function StressTestView({ data }) {
                 position: 'relative',
                 overflow: 'hidden',
               }}>
+                {/* Bar fills left-to-right over 400ms, color transitions safe→danger */}
                 <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${sev * 100}%` }}
-                  transition={{ duration: 0.5, delay: i * 0.05, ease: 'easeOut' }}
+                  transition={{ duration: 0.4, delay: i * 0.05, ease: 'easeOut' }}
                   style={{
                     height: '100%',
-                    background: sev >= 0.7 ? 'var(--status-danger)' :
-                               sev >= 0.4 ? 'var(--status-warn)' : 'var(--accent)',
-                    opacity: 0.7,
+                    background: barColor,
+                    opacity: 0.75,
                   }}
                 />
               </div>

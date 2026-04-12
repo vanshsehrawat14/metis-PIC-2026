@@ -110,14 +110,14 @@ function TemporalLineChart({ temporal, parameters }) {
 
           <Tooltip content={<CustomTooltip />} />
 
-          {/* Phase boundaries */}
+          {/* EVENT START dashed marker */}
           {arrivalEnd < totalTime && (
             <ReferenceLine
               x={Math.round(arrivalEnd)}
               yAxisId="wait"
               stroke="var(--border-active)"
               strokeDasharray="4 4"
-              label={{ value: 'EVENT', position: 'bottom', fill: 'var(--text-tertiary)', fontSize: 9 }}
+              label={{ value: 'EVENT START', position: 'bottom', fill: 'var(--text-tertiary)', fontSize: 9 }}
             />
           )}
           {egressStart < totalTime && (
@@ -130,16 +130,28 @@ function TemporalLineChart({ temporal, parameters }) {
             />
           )}
 
-          {/* Peak congestion marker */}
-          {peakCongestion && (
-            <ReferenceLine
-              x={Math.round(peakCongestion)}
-              yAxisId="wait"
-              stroke="var(--status-warn)"
-              strokeDasharray="2 4"
-              strokeOpacity={0.5}
-            />
-          )}
+          {/* Peak congestion marker with value annotation */}
+          {peakCongestion && (() => {
+            const peakPoint = chartData.find(d => d.t === Math.round(peakCongestion));
+            const peakVal = peakPoint?.wait;
+            const peakLabel = peakVal != null ? `PEAK: ${peakVal.toFixed(1)} min` : 'PEAK';
+            return (
+              <ReferenceLine
+                x={Math.round(peakCongestion)}
+                yAxisId="wait"
+                stroke="var(--status-warn)"
+                strokeWidth={1}
+                strokeOpacity={0.6}
+                label={{
+                  value: peakLabel,
+                  position: 'top',
+                  fill: 'var(--status-warn)',
+                  fontSize: 10,
+                  fontFamily: "'JetBrains Mono', monospace",
+                }}
+              />
+            );
+          })()}
 
           <Line
             yAxisId="wait"

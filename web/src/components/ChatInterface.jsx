@@ -7,6 +7,152 @@ const EXAMPLE_PROMPTS = [
   'Compare gate configurations for a concert',
 ];
 
+// ── DataChip: inline data visualization within message text ───────────────────
+function DataChip({ value, unit, status }) {
+  const borderColor = {
+    safe: 'var(--status-safe)',
+    warn: 'var(--status-warn)',
+    danger: 'var(--status-danger)',
+  }[status] || 'var(--border-active)';
+
+  return (
+    <span style={{
+      display: 'inline-flex',
+      alignItems: 'baseline',
+      gap: 3,
+      background: 'var(--bg-tertiary)',
+      border: '1px solid var(--border-subtle)',
+      borderLeft: `2px solid ${borderColor}`,
+      padding: '1px 7px 1px 6px',
+      fontFamily: "'JetBrains Mono', monospace",
+      fontSize: '0.85em',
+      verticalAlign: 'middle',
+      margin: '0 2px',
+      lineHeight: 1.4,
+    }}>
+      <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{value}</span>
+      {unit && (
+        <span style={{ color: 'var(--text-tertiary)', fontSize: '0.82em' }}>{unit}</span>
+      )}
+    </span>
+  );
+}
+
+// Parse text chunks: return array of {type:'text'|'chip', ...}
+function parseChunks(text) {
+  // Patterns to detect (in priority order)
+  // 1. "X min" or "X minutes" — wait times
+  // 2. "X/100" — scores (HES etc.)
+  // 3. "$X,XXX" or "$X.X" — dollar values
+  // 4. "X%" — percentages (when standalone)
+  const pattern = /(\$)([\d,]+\.?\d*)|([\d]+\.?\d*)\s*(min(?:utes?)?)\b|([\d]+\.?\d*)\s*\/\s*100\b|([\d]+\.?\d*)%(?=\s|$|[,.])/g;
+
+  const chunks = [];
+  let lastIdx = 0;
+  let match;
+
+  while ((match = pattern.exec(text)) !== null) {
+    // Push preceding text
+    if (match.index > lastIdx) {
+      chunks.push({ type: 'text', content: text.slice(lastIdx, match.index) });
+    }
+
+    if (match[1] === '$') {
+      // Dollar value
+      const raw = match[2];
+      const val = parseFloat(raw.replace(/,/g, ''));
+      chunks.push({ type: 'chip', value: '$' + raw, unit: '', status: val > 100000 ? 'danger' : val > 20000 ? 'warn' : null });
+    } else if (match[4]) {
+      // Wait time in minutes
+      const val = parseFloat(match[3]);
+      chunks.push({
+        type: 'chip',
+        value: match[3],
+        unit: 'min',
+        status: val >= 30 ? 'danger' : val >= 15 ? 'warn' : 'safe',
+      });
+    } else if (match[5] !== undefined) {
+      // Score /100
+      const val = parseFloat(match[5]);
+      chunks.push({
+        type: 'chip',
+        value: match[5],
+        unit: '/100',
+        status: val >= 80 ? 'safe' : val >= 60 ? null : val >= 40 ? 'warn' : 'danger',
+      });
+    } else if (match[6] !== undefined) {
+      // Percentage
+      const val = parseFloat(match[6]);
+      chunks.push({
+        type: 'chip',
+        value: match[6],
+        unit: '%',
+        status: val >= 90 ? 'danger' : val >= 70 ? 'warn' : null,
+      });
+    }
+
+    lastIdx = match.index + match[0].length;
+  }
+
+  if (lastIdx < text.length) {
+    chunks.push({ type: 'text', content: text.slice(lastIdx) });
+  }
+
+  return chunks;
+}
+
+// ── Inline text renderer (risk levels + data chips) ────────────────────────────
+function processInline(text) {
+  // First pass: risk levels
+  const riskPattern = /(LOW|MODERATE|ELEVATED|HIGH|CRITICAL)/g;
+  const riskParts = [];
+  let lastIdx = 0;
+  let match;
+
+  while ((match = riskPattern.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      riskParts.push({ type: 'text', content: text.slice(lastIdx, match.index) });
+    }
+    riskParts.push({ type: 'risk', level: match[1] });
+    lastIdx = match.index + match[0].length;
+  }
+  if (lastIdx < text.length) {
+    riskParts.push({ type: 'text', content: text.slice(lastIdx) });
+  }
+
+  // Second pass: data chips within text segments
+  const elements = [];
+  riskParts.forEach((part, pi) => {
+    if (part.type === 'risk') {
+      const color = {
+        LOW: 'var(--status-safe)', MODERATE: 'var(--status-safe)',
+        ELEVATED: 'var(--status-warn)', HIGH: 'var(--status-danger)',
+        CRITICAL: 'var(--status-danger)',
+      }[part.level] || 'var(--text-secondary)';
+      elements.push(
+        <span key={`r${pi}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span className="status-dot" style={{ background: color }} />
+          <span style={{ color }}>{part.level}</span>
+        </span>
+      );
+    } else {
+      // Parse data chips from text segment
+      const chunks = parseChunks(part.content);
+      chunks.forEach((chunk, ci) => {
+        if (chunk.type === 'chip') {
+          elements.push(
+            <DataChip key={`c${pi}-${ci}`} value={chunk.value} unit={chunk.unit} status={chunk.status} />
+          );
+        } else {
+          elements.push(<span key={`t${pi}-${ci}`}>{chunk.content}</span>);
+        }
+      });
+    }
+  });
+
+  return elements.length > 0 ? elements : text;
+}
+
 function formatMessageContent(text) {
   if (!text) return null;
 
@@ -48,39 +194,6 @@ function formatMessageContent(text) {
   return elements;
 }
 
-function processInline(text) {
-  const riskPattern = /(LOW|MODERATE|ELEVATED|HIGH|CRITICAL)/g;
-  const parts = [];
-  let lastIdx = 0;
-  let match;
-
-  while ((match = riskPattern.exec(text)) !== null) {
-    if (match.index > lastIdx) {
-      parts.push(text.slice(lastIdx, match.index));
-    }
-    const level = match[1];
-    const color = {
-      LOW: 'var(--status-safe)', MODERATE: 'var(--status-safe)',
-      ELEVATED: 'var(--status-warn)', HIGH: 'var(--status-danger)',
-      CRITICAL: 'var(--status-danger)',
-    }[level] || 'var(--text-secondary)';
-
-    parts.push(
-      <span key={match.index} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-        <span className="status-dot" style={{ background: color }} />
-        <span style={{ color }}>{level}</span>
-      </span>
-    );
-    lastIdx = match.index + match[0].length;
-  }
-
-  if (lastIdx < text.length) {
-    parts.push(text.slice(lastIdx));
-  }
-
-  return parts.length > 0 ? parts : text;
-}
-
 function ToolLabel({ text }) {
   const isSearch = text.startsWith('Searched:');
   return (
@@ -98,7 +211,7 @@ function ToolLabel({ text }) {
         display: 'inline-block',
         width: 4,
         height: 4,
-        background: isSearch ? 'var(--accent)' : 'var(--accent)',
+        background: 'var(--accent)',
         borderRadius: '50%',
         opacity: 0.6,
         flexShrink: 0,
@@ -254,55 +367,17 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
           <div style={{
             flex: 1,
             display: 'flex',
-            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 24,
           }}>
             <div style={{
               fontFamily: "'Instrument Serif', serif",
               fontSize: 32,
               color: 'var(--text-tertiary)',
               letterSpacing: '0.04em',
+              opacity: 0.6,
             }}>
               METIS
-            </div>
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              width: '100%',
-              maxWidth: 360,
-            }}>
-              {EXAMPLE_PROMPTS.map((prompt, i) => (
-                <button
-                  key={i}
-                  onClick={() => handlePromptClick(prompt)}
-                  style={{
-                    background: 'none',
-                    border: '1px solid var(--border-subtle)',
-                    color: 'var(--text-secondary)',
-                    padding: '8px 16px',
-                    fontSize: 12,
-                    fontFamily: "'JetBrains Mono', monospace",
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    transition: 'all 200ms ease',
-                  }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.background = 'var(--bg-hover)';
-                    e.currentTarget.style.borderColor = 'var(--border-active)';
-                    e.currentTarget.style.color = 'var(--text-primary)';
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.background = 'none';
-                    e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                    e.currentTarget.style.color = 'var(--text-secondary)';
-                  }}
-                >
-                  {prompt}
-                </button>
-              ))}
             </div>
           </div>
         ) : (
@@ -352,6 +427,50 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
         )}
         <div ref={messagesEndRef} />
       </div>
+
+      {/* Example prompts — whispered above input bar, only when empty */}
+      {isEmpty && (
+        <div style={{
+          padding: '8px 16px 6px',
+          borderTop: '1px solid var(--border-subtle)',
+          flexShrink: 0,
+        }}>
+          <div className="label" style={{ marginBottom: 6, fontSize: 9, opacity: 0.7, letterSpacing: '0.12em' }}>
+            TRY ASKING
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {EXAMPLE_PROMPTS.map((prompt, i) => (
+              <button
+                key={i}
+                onClick={() => handlePromptClick(prompt)}
+                style={{
+                  background: 'none',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-tertiary)',
+                  padding: '6px 12px',
+                  fontSize: 11,
+                  fontFamily: "'JetBrains Mono', monospace",
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  transition: 'all 200ms ease',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = 'var(--bg-hover)';
+                  e.currentTarget.style.borderColor = 'var(--border-active)';
+                  e.currentTarget.style.color = 'var(--text-secondary)';
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = 'none';
+                  e.currentTarget.style.borderColor = 'var(--border-subtle)';
+                  e.currentTarget.style.color = 'var(--text-tertiary)';
+                }}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Input bar */}
       <div style={{

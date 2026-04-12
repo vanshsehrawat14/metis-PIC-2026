@@ -39,9 +39,12 @@ class EngineBridge:
     """
 
     def __init__(self):
-        self.service_db = ServiceRateDatabase()
+        # Two service_db instances — operational (default) and literature (conservative)
+        self.service_db = ServiceRateDatabase(tier="operational")
+        self.service_db_literature = ServiceRateDatabase(tier="literature")
         self.venues = self._load_venues()
-        self._graph_cache: dict[str, VenueGraph] = {}
+        # Graph cache keyed by (venue_id, tier) — different tiers produce different node rates
+        self._graph_cache: dict[tuple, VenueGraph] = {}
 
     def _load_venues(self) -> dict:
         """Load all venue profiles keyed by venue_id."""
@@ -49,17 +52,19 @@ class EngineBridge:
             data = json.load(f)
         return {v["venue_id"]: v for v in data["venues"]}
 
-    def _get_graph(self, venue_id: str) -> VenueGraph:
-        """Get or build a VenueGraph for the given venue. Cache for reuse."""
-        if venue_id not in self._graph_cache:
+    def _get_graph(self, venue_id: str, tier: str = "operational") -> VenueGraph:
+        """Get or build a VenueGraph for the given venue. Cache keyed by (venue_id, tier)."""
+        cache_key = (venue_id, tier)
+        if cache_key not in self._graph_cache:
             if venue_id not in self.venues:
                 raise ValueError(
                     f"Unknown venue: {venue_id}. Available: {list(self.venues.keys())}"
                 )
-            self._graph_cache[venue_id] = VenueGraph.from_venue_profile(
-                self.venues[venue_id], self.service_db
+            sdb = self.service_db if tier == "operational" else self.service_db_literature
+            self._graph_cache[cache_key] = VenueGraph.from_venue_profile(
+                self.venues[venue_id], sdb
             )
-        return self._graph_cache[venue_id]
+        return self._graph_cache[cache_key]
 
     def _get_venue_capacity(self, venue_id: str) -> int:
         """Extract max capacity from venue profile."""
@@ -141,7 +146,8 @@ class EngineBridge:
         """Execute a full Monte Carlo simulation."""
         start = time.time()
 
-        graph = self._get_graph(req.venue_id)
+        tier = getattr(req, "service_rate_tier", "operational") or "operational"
+        graph = self._get_graph(req.venue_id, tier=tier)
         weather = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
         transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
 
@@ -187,7 +193,7 @@ class EngineBridge:
         """Execute a temporal simulation (fast or deep mode)."""
         start = time.time()
 
-        graph = self._get_graph(req.venue_id)
+        graph = self._get_graph(req.venue_id, tier="operational")
         weather = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
         transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
 
@@ -270,7 +276,7 @@ class EngineBridge:
 
         if req.graph_changes:
             # Invalidate cache for modified graph
-            graph = self._get_graph(req.venue_id)
+            graph = self._get_graph(req.venue_id, tier="operational")
             mod_graph = graph.modify(req.graph_changes)
             weather = self._resolve_weather(
                 req.modified.weather_factor, req.modified.event_date, req.modified.event_time
@@ -343,13 +349,13 @@ class EngineBridge:
                 graph_changes["disable_nodes"].append(sec_id)
 
         if "add_servers" in changes:
-            graph = self._get_graph(req.venue_id)
+            graph = self._get_graph(req.venue_id, tier="operational")
             for node_id, extra in changes["add_servers"].items():
                 current = graph.get_node(node_id).num_servers
                 graph_changes["modify_servers"][node_id] = current + extra
 
         if "reduce_staffing_pct" in changes:
-            graph = self._get_graph(req.venue_id)
+            graph = self._get_graph(req.venue_id, tier="operational")
             pct = changes["reduce_staffing_pct"]
             for nd in graph.nodes:
                 if nd.node_type in ("security", "ticketing", "concession", "restroom"):
@@ -357,14 +363,14 @@ class EngineBridge:
                     graph_changes["modify_servers"][nd.node_id] = new_s
 
         if "close_section" in changes:
-            graph = self._get_graph(req.venue_id)
+            graph = self._get_graph(req.venue_id, tier="operational")
             prefix = changes["close_section"]
             for nd in graph.nodes:
                 if nd.node_id.startswith(prefix):
                     graph_changes["disable_nodes"].append(nd.node_id)
 
         # Run modified scenario
-        graph = self._get_graph(req.venue_id)
+        graph = self._get_graph(req.venue_id, tier="operational")
         mod_graph = graph.modify(graph_changes)
         weather = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
         transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
@@ -478,7 +484,7 @@ class EngineBridge:
         base_result = self.run_simulation(base_req)
         base_hes = base_result["simulation"].get("hes_mean", 50)
 
-        graph = self._get_graph(req.venue_id)
+        graph = self._get_graph(req.venue_id, tier="operational")
         capacity = self._get_venue_capacity(req.venue_id)
 
         stress_results = {}
@@ -626,7 +632,7 @@ class EngineBridge:
         if venue_id not in self.venues:
             raise ValueError(f"Unknown venue: {venue_id}")
 
-        graph = self._get_graph(venue_id)
+        graph = self._get_graph(venue_id, tier="operational")
 
         # Count node types
         type_counts: dict[str, int] = {}

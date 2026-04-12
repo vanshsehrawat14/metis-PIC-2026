@@ -55,11 +55,13 @@ export default function App() {
           flex: 1,
           minWidth: 0,
           background: 'var(--bg-primary)',
+          position: 'relative',
         }}>
           <SimulationPanel
             simulationResults={simulationResults}
             temporalData={temporalData}
             stressTestData={stressTestData}
+            isProcessing={isProcessing}
           />
         </div>
       </div>

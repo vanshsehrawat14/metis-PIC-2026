@@ -289,8 +289,19 @@ class VenueGraph:
         gate_conf = gates_raw.get("confidence", "low") if isinstance(gates_raw, dict) else "low"
         sec_conf = sec_per_gate_raw.get("confidence", "low") if isinstance(sec_per_gate_raw, dict) else "low"
 
+        # Convention venues use badge scanning, not magnetometer security screening.
+        # CES / trade show entry is RFID badge scan at ~1500 pph vs security at ~380 pph.
+        event_types = venue_data.get("event_types", [])
+        _is_convention = any(
+            t in ("convention", "trade_show", "expo", "conference") for t in event_types
+        )
+
         # Service rate lookups
-        sec_params = service_db.get_service_rate("security", screening_level="standard")
+        if _is_convention:
+            # Use RFID/NFC badge scan rates for "security" nodes — convention registration
+            sec_params = service_db.get_service_rate("ticketing", service_type="rfid")
+        else:
+            sec_params = service_db.get_service_rate("security", screening_level="standard")
         tick_params = service_db.get_service_rate("ticketing", service_type="barcode")
         conc_params = service_db.get_service_rate("concession", service_type="full_menu")
         rest_params = service_db.get_service_rate("restroom")

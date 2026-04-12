@@ -1,6 +1,41 @@
 import { useState, useEffect } from 'react';
 import { useMetisAPI } from '../hooks/useMetisAPI';
 
+function LiveClock() {
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+  // Abbreviated timezone
+  let tz = '';
+  try {
+    tz = ' ' + now.toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop();
+  } catch {
+    tz = '';
+  }
+
+  return (
+    <div style={{
+      fontFamily: "'JetBrains Mono', monospace",
+      fontSize: 11,
+      color: 'var(--text-tertiary)',
+      letterSpacing: '0.04em',
+      marginTop: 3,
+      fontWeight: 300,
+      tabularNums: 'tabular-nums',
+    }}>
+      {dateStr} {timeStr}{tz}
+    </div>
+  );
+}
+
 export default function Header() {
   const [health, setHealth] = useState(null);
   const api = useMetisAPI();
@@ -69,6 +104,7 @@ export default function Header() {
         }}>
           {isOnline ? `Las Vegas \u00B7 ${venueCount} venues` : 'Backend not connected'}
         </div>
+        <LiveClock />
       </div>
     </header>
   );

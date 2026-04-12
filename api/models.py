@@ -51,6 +51,14 @@ class SimulationRequest(BaseModel):
     event_time: Optional[str] = Field(None, description="HH:MM 24hr for time-of-day traffic adjustment")
     gate_distribution: Optional[dict[str, float]] = Field(None, description="Custom per-gate arrival fractions")
     n_simulations: Optional[int] = Field(1000, ge=100, le=5000)
+    service_rate_tier: str = Field(
+        "operational",
+        description=(
+            "Service rate calibration tier: 'operational' (default) uses empirically "
+            "back-calibrated rates reflecting real-world venue throughput; 'literature' "
+            "uses conservative DHS/Fruin/HCM6 published values for worst-case planning."
+        ),
+    )
 
 
 class TemporalRequest(BaseModel):

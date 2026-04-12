@@ -1,12 +1,12 @@
 import { formatWait, formatHES, formatDollars, statusColor, statusLabel, riskColor } from '../utils/formatters';
 
-function MetricCard({ label, value, subtext, statusDotColor, statusText }) {
+function MetricCard({ label, value, subtext, statusDotColor, statusText, flex }) {
   return (
     <div style={{
       background: 'var(--bg-secondary)',
       border: '1px solid var(--border-subtle)',
       padding: '16px 20px',
-      flex: 1,
+      flex: flex || 1,
       minWidth: 0,
     }}>
       <div className="label" style={{ marginBottom: 8 }}>{label}</div>
@@ -63,10 +63,12 @@ export default function MetricsCards({ metrics }) {
       gap: 8,
       marginBottom: 8,
     }}>
+      {/* WAIT TIME: hero card, 40% width (flex: 2 of 5 units) */}
       <MetricCard
+        flex="2"
         label="Wait Time"
         value={formatWait(waitMean)}
-        subtext={waitP10 != null ? `P10: ${waitP10.toFixed(1)}  P90: ${waitP90.toFixed(1)}` : null}
+        subtext={waitP10 != null ? `P10: ${waitP10.toFixed(1)} min  ·  P90: ${waitP90.toFixed(1)} min` : null}
         statusDotColor={statusColor('wait', waitMean)}
         statusText={statusLabel('wait', waitMean)}
       />
