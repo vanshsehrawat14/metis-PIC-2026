@@ -1,0 +1,161 @@
+"""
+api/models.py — Pydantic request/response models for the Metis API.
+
+Build 5: All data contracts between API consumers and the simulation engines.
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Enums
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class EventType(str, Enum):
+    nfl = "nfl"
+    concert = "concert"
+    concert_large = "concert_large"
+    sports = "sports"
+    boxing_mma = "boxing_mma"
+    convention = "convention"
+    festival = "festival"
+    theater = "theater"
+
+
+class StressTestType(str, Enum):
+    gate_failure = "gate_failure"
+    extreme_heat = "extreme_heat"
+    transit_shutdown = "transit_shutdown"
+    staffing_cut = "staffing_cut"
+    mass_egress = "mass_egress"
+    compound = "compound"
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Request Models
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class SimulationRequest(BaseModel):
+    """Request for a full Monte Carlo network simulation."""
+    venue_id: str = Field(..., description="Venue identifier from vegas_venues.json")
+    attendance: int = Field(..., ge=100, le=100000)
+    event_type: EventType
+    weather_factor: Optional[float] = Field(None, ge=0, le=1)
+    transit_factor: Optional[float] = Field(None, ge=0, le=1)
+    event_date: Optional[str] = Field(None, description="ISO date YYYY-MM-DD for auto weather/traffic fetch")
+    event_time: Optional[str] = Field(None, description="HH:MM 24hr for time-of-day traffic adjustment")
+    gate_distribution: Optional[dict[str, float]] = Field(None, description="Custom per-gate arrival fractions")
+    n_simulations: Optional[int] = Field(1000, ge=100, le=5000)
+
+
+class TemporalRequest(BaseModel):
+    """Request for a time-resolved simulation across the full event lifecycle."""
+    venue_id: str
+    attendance: int = Field(..., ge=100, le=100000)
+    event_type: EventType
+    event_duration_hours: float = Field(3.0, ge=0.5, le=12)
+    weather_factor: Optional[float] = Field(None, ge=0, le=1)
+    transit_factor: Optional[float] = Field(None, ge=0, le=1)
+    event_date: Optional[str] = None
+    event_time: Optional[str] = None
+    gate_distribution: Optional[dict[str, float]] = None
+    mode: str = Field("fast", pattern="^(fast|deep)$")
+    dt_minutes: Optional[float] = Field(2.0, ge=0.5, le=10)
+
+
+class ScenarioCompareRequest(BaseModel):
+    """Request to compare two scenarios and show the delta."""
+    venue_id: str
+    base: SimulationRequest
+    modified: SimulationRequest
+    graph_changes: Optional[dict] = Field(None, description="Graph modifications for the modified scenario")
+
+
+class WhatIfRequest(BaseModel):
+    """Request to apply a perturbation to a base scenario."""
+    venue_id: str
+    attendance: int = Field(..., ge=100, le=100000)
+    event_type: EventType
+    weather_factor: Optional[float] = Field(None, ge=0, le=1)
+    transit_factor: Optional[float] = Field(None, ge=0, le=1)
+    event_date: Optional[str] = None
+    event_time: Optional[str] = None
+    changes: dict = Field(..., description="Changes: disable_gates, add_servers, reduce_staffing_pct, close_section")
+
+
+class StressTestRequest(BaseModel):
+    """Request to run predefined stress scenarios."""
+    venue_id: str
+    attendance: int = Field(..., ge=100, le=100000)
+    event_type: EventType
+    weather_factor: Optional[float] = Field(None, ge=0, le=1)
+    transit_factor: Optional[float] = Field(None, ge=0, le=1)
+    event_date: Optional[str] = None
+    tests: Optional[list[StressTestType]] = Field(None, description="Specific tests to run. If omitted, runs all.")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Response Models
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class SimulationResponse(BaseModel):
+    success: bool
+    venue_id: str
+    venue_name: str
+    parameters: dict
+    simulation: dict
+    metrics: dict
+    computation_time_ms: float
+    engine_version: str
+
+
+class TemporalResponse(BaseModel):
+    success: bool
+    venue_id: str
+    venue_name: str
+    parameters: dict
+    mode: str
+    temporal: dict
+    metrics: dict
+    computation_time_ms: float
+
+
+class CompareResponse(BaseModel):
+    success: bool
+    base: SimulationResponse
+    modified: SimulationResponse
+    delta: dict
+    improved_nodes: list[str]
+    degraded_nodes: list[str]
+    summary: str
+
+
+class StressTestResponse(BaseModel):
+    success: bool
+    venue_id: str
+    venue_name: str
+    base_scenario: dict
+    stress_results: dict
+    most_vulnerable: str
+    resilience_score: float
+
+
+class VenueListResponse(BaseModel):
+    success: bool
+    venues: list[dict]
+
+
+class VenueDetailResponse(BaseModel):
+    success: bool
+    venue: dict
+    graph_summary: dict
+
+
+class SpecsResponse(BaseModel):
+    success: bool
+    engine: dict

@@ -1,0 +1,391 @@
+"""
+tests/test_intelligence.py — Tests for the Metis Intelligence Interface.
+
+Build 6: Tests the LLM orchestration layer without requiring an API key.
+Tool routing tests call _execute_tool directly (hits real EngineBridge).
+Chat loop tests mock _call_anthropic to simulate the Anthropic API.
+"""
+
+import asyncio
+import json
+
+import pytest
+
+from api.intelligence import MetisIntelligence, TOOLS, SYSTEM_PROMPT
+
+
+@pytest.fixture
+def mi():
+    """MetisIntelligence instance with dummy API key."""
+    return MetisIntelligence(api_key="test-key-not-real")
+
+
+def run_async(coro):
+    """Helper to run async coroutines in sync tests (Python 3.14 compatible)."""
+    return asyncio.run(coro)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Tool Execution — routes through real EngineBridge
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class TestToolExecution:
+    """Test that tools route correctly to EngineBridge methods."""
+
+    def test_run_simulation_tool(self, mi):
+        """run_simulation tool should call bridge.run_simulation."""
+        result = mi._execute_tool("run_simulation", {
+            "venue_id": "allegiant_stadium",
+            "attendance": 45000,
+            "event_type": "nfl",
+            "weather_factor": 0.3,
+            "transit_factor": 0.5,
+            "n_simulations": 200,
+        })
+        parsed = json.loads(result)
+        assert parsed["success"] is True
+        assert parsed["venue_id"] == "allegiant_stadium"
+        assert "metrics" in parsed
+
+    def test_run_temporal_tool(self, mi):
+        """run_temporal_simulation tool should call bridge.run_temporal."""
+        result = mi._execute_tool("run_temporal_simulation", {
+            "venue_id": "t_mobile_arena",
+            "attendance": 18000,
+            "event_type": "boxing_mma",
+            "event_duration_hours": 4.0,
+            "weather_factor": 0.2,
+            "transit_factor": 0.6,
+            "mode": "fast",
+        })
+        parsed = json.loads(result)
+        assert parsed["success"] is True
+
+    def test_get_venue_info_list(self, mi):
+        """get_venue_info with 'list' should return all venues."""
+        result = mi._execute_tool("get_venue_info", {"venue_id": "list"})
+        parsed = json.loads(result)
+        assert parsed["success"] is True
+        assert len(parsed["venues"]) >= 15
+
+    def test_get_venue_info_specific(self, mi):
+        """get_venue_info with a venue_id should return that venue's details."""
+        result = mi._execute_tool("get_venue_info", {"venue_id": "sphere_las_vegas"})
+        parsed = json.loads(result)
+        assert parsed["success"] is True
+
+    def test_get_engine_specs(self, mi):
+        """get_engine_specs should return technical specifications."""
+        result = mi._execute_tool("get_engine_specs", {})
+        parsed = json.loads(result)
+        assert parsed["success"] is True
+        assert "limitations" in parsed["engine"]
+
+    def test_unknown_venue_returns_error(self, mi):
+        """Unknown venue should return helpful error, not crash."""
+        result = mi._execute_tool("run_simulation", {
+            "venue_id": "madison_square_garden",
+            "attendance": 20000,
+            "event_type": "concert",
+        })
+        parsed = json.loads(result)
+        assert parsed["success"] is False
+        assert "error" in parsed
+        assert "madison_square_garden" in parsed["error"]
+
+    def test_stress_test_tool(self, mi):
+        """run_stress_tests should execute and return resilience score."""
+        result = mi._execute_tool("run_stress_tests", {
+            "venue_id": "allegiant_stadium",
+            "attendance": 50000,
+            "event_type": "nfl",
+            "weather_factor": 0.3,
+            "transit_factor": 0.5,
+            "tests": ["gate_failure", "extreme_heat"],
+        })
+        parsed = json.loads(result)
+        assert parsed["success"] is True
+        assert "resilience_score" in parsed
+
+    def test_what_if_tool(self, mi):
+        """run_what_if should execute and return comparison."""
+        result = mi._execute_tool("run_what_if", {
+            "venue_id": "allegiant_stadium",
+            "attendance": 45000,
+            "event_type": "nfl",
+            "changes": {"reduce_staffing_pct": 0.3},
+        })
+        parsed = json.loads(result)
+        assert parsed["success"] is True
+
+    def test_unknown_tool_returns_error(self, mi):
+        """Unknown tool name should return error, not crash."""
+        result = mi._execute_tool("nonexistent_tool", {})
+        parsed = json.loads(result)
+        assert parsed["success"] is False
+        assert "Unknown tool" in parsed["error"]
+
+    def test_simulation_with_minimal_params(self, mi):
+        """Tool should work with only required parameters."""
+        result = mi._execute_tool("run_simulation", {
+            "venue_id": "sphere_las_vegas",
+            "attendance": 15000,
+            "event_type": "concert",
+        })
+        parsed = json.loads(result)
+        assert parsed["success"] is True
+        assert parsed["venue_id"] == "sphere_las_vegas"
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Result Trimming
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class TestResultTrimming:
+    """Test that simulation results are trimmed for LLM context."""
+
+    def test_trim_keeps_aggregate_metrics(self, mi):
+        """Trimmed result should retain all top-level metrics."""
+        from api.models import SimulationRequest
+        raw = mi.bridge.run_simulation(SimulationRequest(
+            venue_id="allegiant_stadium",
+            attendance=45000,
+            event_type="nfl",
+            weather_factor=0.3,
+            transit_factor=0.5,
+            n_simulations=200,
+        ))
+        trimmed = mi._trim_simulation_result(raw)
+        assert "metrics" in trimmed
+        assert trimmed["metrics"]["operational"]["wait_time"]["mean"] > 0
+
+    def test_trim_limits_node_count(self, mi):
+        """Trimmed result should have at most 5 node details."""
+        from api.models import SimulationRequest
+        raw = mi.bridge.run_simulation(SimulationRequest(
+            venue_id="allegiant_stadium",
+            attendance=45000,
+            event_type="nfl",
+            weather_factor=0.3,
+            transit_factor=0.5,
+            n_simulations=200,
+        ))
+        trimmed = mi._trim_simulation_result(raw)
+        if "node_metrics" in trimmed.get("simulation", {}):
+            assert len(trimmed["simulation"]["node_metrics"]) <= 5
+
+    def test_trim_preserves_success_flag(self, mi):
+        """Trimming should not remove top-level result keys."""
+        from api.models import SimulationRequest
+        raw = mi.bridge.run_simulation(SimulationRequest(
+            venue_id="t_mobile_arena",
+            attendance=18000,
+            event_type="concert",
+            weather_factor=0.2,
+            transit_factor=0.6,
+            n_simulations=200,
+        ))
+        trimmed = mi._trim_simulation_result(raw)
+        assert trimmed["success"] is True
+        assert trimmed["venue_id"] == "t_mobile_arena"
+        assert "computation_time_ms" in trimmed
+
+    def test_trim_marks_trimmed_flag(self, mi):
+        """Trimmed results should indicate they were trimmed."""
+        from api.models import SimulationRequest
+        raw = mi.bridge.run_simulation(SimulationRequest(
+            venue_id="allegiant_stadium",
+            attendance=45000,
+            event_type="nfl",
+            weather_factor=0.3,
+            transit_factor=0.5,
+            n_simulations=200,
+        ))
+        trimmed = mi._trim_simulation_result(raw)
+        sim = trimmed.get("simulation", {})
+        # Allegiant has 39 nodes — should be trimmed
+        if sim.get("_node_metrics_trimmed"):
+            assert sim["_total_nodes"] > 5
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Conversation History Management
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class TestConversationHistory:
+    """Test conversation state management."""
+
+    def test_reset_clears_history(self, mi):
+        mi.conversation_history = [{"role": "user", "content": "test"}]
+        mi.reset_conversation()
+        assert len(mi.conversation_history) == 0
+
+    def test_system_prompt_exists(self):
+        """System prompt should be non-empty and contain key directives."""
+        assert len(SYSTEM_PROMPT) > 100
+        assert "simulate" in SYSTEM_PROMPT.lower()
+        assert "venue" in SYSTEM_PROMPT.lower()
+
+    def test_tools_defined(self):
+        """All required tools should be defined."""
+        tool_names = {t["name"] for t in TOOLS}
+        assert "run_simulation" in tool_names
+        assert "run_temporal_simulation" in tool_names
+        assert "run_what_if" in tool_names
+        assert "run_stress_tests" in tool_names
+        assert "get_venue_info" in tool_names
+        assert "get_engine_specs" in tool_names
+
+    def test_tool_count(self):
+        """Should have exactly 6 simulation tools."""
+        assert len(TOOLS) == 6
+
+    def test_conversation_summary_empty(self, mi):
+        """Empty conversation should report zero messages."""
+        summary = mi.get_conversation_summary()
+        assert summary["message_count"] == 0
+        assert summary["tools_used"] == []
+
+    def test_conversation_summary_tracks_history(self, mi):
+        """Summary should reflect conversation state."""
+        mi.conversation_history = [
+            {"role": "user", "content": "hello"},
+            {"role": "assistant", "content": [
+                {"type": "tool_use", "name": "run_simulation", "id": "t1", "input": {}},
+            ]},
+        ]
+        summary = mi.get_conversation_summary()
+        assert summary["message_count"] == 2
+        assert "run_simulation" in summary["tools_used"]
+
+    def test_no_api_key_raises(self, mi):
+        """chat() should raise ValueError when no API key is set."""
+        mi.api_key = ""
+        with pytest.raises(ValueError, match="API key"):
+            run_async(mi.chat("test"))
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Chat Loop — mocked Anthropic API
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class TestChatLoop:
+    """Test the chat loop with mocked API responses."""
+
+    def test_simple_text_response(self, mi):
+        """Chat should return text when API responds with text only."""
+        from unittest.mock import patch
+
+        mock_response = {
+            "stop_reason": "end_turn",
+            "content": [
+                {"type": "text", "text": "Allegiant Stadium can hold 65,000 for NFL."}
+            ],
+        }
+
+        with patch.object(mi, "_call_anthropic", return_value=mock_response):
+            result = run_async(mi.chat("Tell me about Allegiant Stadium"))
+
+        assert "Allegiant" in result["response"]
+        assert result["tool_calls_made"] == []
+        assert result["simulation_results"] is None
+
+    def test_tool_use_then_text(self, mi):
+        """Chat should execute tools and return final text."""
+        from unittest.mock import patch
+
+        # First API call: Claude wants to use a tool
+        tool_response = {
+            "stop_reason": "tool_use",
+            "content": [
+                {"type": "text", "text": "Let me run that simulation."},
+                {
+                    "type": "tool_use",
+                    "id": "toolu_01",
+                    "name": "get_venue_info",
+                    "input": {"venue_id": "list"},
+                },
+            ],
+        }
+        # Second API call: Claude responds with text
+        final_response = {
+            "stop_reason": "end_turn",
+            "content": [
+                {"type": "text", "text": "There are 16 venues available."}
+            ],
+        }
+
+        with patch.object(mi, "_call_anthropic", side_effect=[tool_response, final_response]):
+            result = run_async(mi.chat("What venues do you have?"))
+
+        assert "16 venues" in result["response"]
+        assert "get_venue_info" in result["tool_calls_made"]
+
+    def test_max_iterations_cap(self, mi):
+        """Chat should stop after max iterations even if tools keep being called."""
+        from unittest.mock import patch
+
+        # Always return tool_use — should cap at 5
+        looping_response = {
+            "stop_reason": "tool_use",
+            "content": [
+                {
+                    "type": "tool_use",
+                    "id": "toolu_loop",
+                    "name": "get_engine_specs",
+                    "input": {},
+                },
+            ],
+        }
+
+        call_count = 0
+
+        def counting_call(*args, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            return looping_response
+
+        with patch.object(mi, "_call_anthropic", side_effect=counting_call):
+            result = run_async(mi.chat("infinite loop test"))
+
+        assert call_count <= 5
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  /chat API Endpoint
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class TestChatEndpoint:
+    """Test the /chat API endpoint (mocked LLM)."""
+
+    def test_chat_endpoint_exists(self):
+        from fastapi.testclient import TestClient
+        from api.main import app
+        client = TestClient(app)
+        # Will fail with 500 (no API key) but should not 404
+        r = client.post("/chat", json={"message": "test"})
+        assert r.status_code != 404
+
+    def test_chat_returns_500_without_key(self):
+        from fastapi.testclient import TestClient
+        from api.main import app
+        client = TestClient(app)
+        r = client.post("/chat", json={"message": "test"})
+        assert r.status_code == 500
+        assert "API key" in r.json()["detail"]
+
+    def test_delete_conversation(self):
+        from fastapi.testclient import TestClient
+        from api.main import app
+        client = TestClient(app)
+        r = client.delete("/chat/nonexistent-id")
+        assert r.status_code == 200
+        assert r.json()["status"] == "cleared"
+
+    def test_chat_request_validation(self):
+        from fastapi.testclient import TestClient
+        from api.main import app
+        client = TestClient(app)
+        # Missing required 'message' field
+        r = client.post("/chat", json={})
+        assert r.status_code == 422

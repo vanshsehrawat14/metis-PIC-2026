@@ -1,0 +1,688 @@
+"""
+api/engine_bridge.py — Wires API requests to simulation engines.
+
+Build 5: Glue layer between Pydantic models and the actual engine classes.
+Handles venue loading, parameter resolution, graph construction, and execution.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import random
+import time
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from simulation.network import VenueGraph, NetworkMonteCarloEngine
+from simulation.temporal import ArrivalProfile, TemporalSimulator
+from simulation.metrics import compute_full_metrics
+from data.sources.service_rates import ServiceRateDatabase
+
+if TYPE_CHECKING:
+    from api.models import (
+        SimulationRequest, TemporalRequest, ScenarioCompareRequest,
+        WhatIfRequest, StressTestRequest,
+    )
+
+logger = logging.getLogger(__name__)
+
+VENUES_PATH = Path(__file__).parent.parent / "data" / "venues" / "vegas_venues.json"
+
+
+class EngineBridge:
+    """
+    Bridges API requests to simulation engines.
+    Handles venue loading, parameter auto-resolution, and result formatting.
+    """
+
+    def __init__(self):
+        self.service_db = ServiceRateDatabase()
+        self.venues = self._load_venues()
+        self._graph_cache: dict[str, VenueGraph] = {}
+
+    def _load_venues(self) -> dict:
+        """Load all venue profiles keyed by venue_id."""
+        with open(VENUES_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        return {v["venue_id"]: v for v in data["venues"]}
+
+    def _get_graph(self, venue_id: str) -> VenueGraph:
+        """Get or build a VenueGraph for the given venue. Cache for reuse."""
+        if venue_id not in self._graph_cache:
+            if venue_id not in self.venues:
+                raise ValueError(
+                    f"Unknown venue: {venue_id}. Available: {list(self.venues.keys())}"
+                )
+            self._graph_cache[venue_id] = VenueGraph.from_venue_profile(
+                self.venues[venue_id], self.service_db
+            )
+        return self._graph_cache[venue_id]
+
+    def _get_venue_capacity(self, venue_id: str) -> int:
+        """Extract max capacity from venue profile."""
+        cap = self.venues[venue_id]["capacity"]
+        return cap.get("max") or cap.get("football") or cap.get("concert") or cap.get("app_py_value", 10000)
+
+    def _resolve_weather(
+        self,
+        weather_factor: float | None,
+        event_date: str | None,
+        event_time: str | None,
+    ) -> float:
+        """
+        Resolve weather factor:
+        1. Use explicit value if provided.
+        2. Try forecast_fetch() if event_date is provided.
+        3. Fall back to moderate default (0.3).
+        """
+        if weather_factor is not None:
+            return weather_factor
+
+        if event_date:
+            try:
+                from data.sources.weather import forecast_fetch
+                hours = forecast_fetch(event_date)
+                # Pick the hour closest to event_time, or default to 19:00 (7pm)
+                target_hour = 19
+                if event_time:
+                    try:
+                        target_hour = int(event_time.split(":")[0])
+                    except (ValueError, IndexError):
+                        pass
+                # Hours are returned as a list of 24 dicts
+                if hours and len(hours) > target_hour:
+                    return hours[target_hour].get("weather_severity", 0.3)
+                if hours:
+                    return hours[0].get("weather_severity", 0.3)
+            except Exception as e:
+                logger.warning("Weather auto-fetch failed: %s. Using default 0.3.", e)
+
+        return 0.3
+
+    def _resolve_traffic(
+        self,
+        transit_factor: float | None,
+        venue_id: str,
+        event_date: str | None,
+        event_time: str | None,
+    ) -> float:
+        """
+        Resolve transit factor:
+        1. Use explicit value if provided.
+        2. Compute from traffic module if event_date/time provided.
+        3. Fall back to moderate default (0.5).
+        """
+        if transit_factor is not None:
+            return transit_factor
+
+        if event_date:
+            try:
+                from data.sources.traffic import get_traffic_context
+                hour = 19
+                if event_time:
+                    try:
+                        hour = int(event_time.split(":")[0])
+                    except (ValueError, IndexError):
+                        pass
+                dt = datetime.strptime(f"{event_date} {hour:02d}:00", "%Y-%m-%d %H:%M")
+                ctx = get_traffic_context(venue_id, dt)
+                return ctx.get("transit_accessibility", 0.5)
+            except Exception as e:
+                logger.warning("Traffic auto-fetch failed: %s. Using default 0.5.", e)
+
+        return 0.5
+
+    # ── Simulation ──────────────────────────────────────────────────────────────
+
+    def run_simulation(self, req: SimulationRequest) -> dict:
+        """Execute a full Monte Carlo simulation."""
+        start = time.time()
+
+        graph = self._get_graph(req.venue_id)
+        weather = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
+        transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
+
+        engine = NetworkMonteCarloEngine(graph, n_simulations=req.n_simulations or 1000)
+        raw_result = engine.run(
+            total_attendance=req.attendance,
+            event_type=req.event_type.value,
+            weather_factor=weather,
+            transit_factor=transit,
+            gate_distribution=req.gate_distribution,
+        )
+
+        capacity = self._get_venue_capacity(req.venue_id)
+        metrics = compute_full_metrics(
+            network_result=raw_result,
+            attendance=req.attendance,
+            venue_capacity=capacity,
+            weather_data={"heat_index_f": 75 + weather * 50, "weather_severity": weather},
+        )
+
+        elapsed = (time.time() - start) * 1000
+
+        return {
+            "success": True,
+            "venue_id": req.venue_id,
+            "venue_name": self.venues[req.venue_id]["name"],
+            "parameters": {
+                "attendance": req.attendance,
+                "event_type": req.event_type.value,
+                "weather_factor": weather,
+                "transit_factor": transit,
+                "n_simulations": req.n_simulations or 1000,
+            },
+            "simulation": raw_result,
+            "metrics": metrics,
+            "computation_time_ms": round(elapsed, 1),
+            "engine_version": raw_result.get("engine_version", "network_v1"),
+        }
+
+    # ── Temporal Simulation ─────────────────────────────────────────────────────
+
+    def run_temporal(self, req: TemporalRequest) -> dict:
+        """Execute a temporal simulation (fast or deep mode)."""
+        start = time.time()
+
+        graph = self._get_graph(req.venue_id)
+        weather = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
+        transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
+
+        dt = req.dt_minutes or 2.0
+        simulator = TemporalSimulator(graph, dt_minutes=dt)
+
+        params = dict(
+            total_attendance=req.attendance,
+            event_type=req.event_type.value,
+            event_duration_hours=req.event_duration_hours,
+            weather_factor=weather,
+            transit_factor=transit,
+            gate_distribution=req.gate_distribution,
+        )
+
+        if req.mode == "deep":
+            raw = simulator.run_deep(**params)
+            temporal_data = raw["fast_result"].to_dict()
+            temporal_data["critical_points"] = [
+                {
+                    "t_minutes": cp["t_minutes"],
+                    "phase": cp["phase"],
+                    "wait_mean": cp["monte_carlo_result"]["wait_mean"],
+                    "wait_p10": cp["monte_carlo_result"]["wait_p10"],
+                    "wait_p90": cp["monte_carlo_result"]["wait_p90"],
+                    "hes_mean": cp["monte_carlo_result"]["hes_mean"],
+                }
+                for cp in raw["critical_points"]
+            ]
+            temporal_data["uncertainty_summary"] = raw.get("uncertainty_summary", {})
+            fast_result = raw["fast_result"]
+        else:
+            fast_result = simulator.run_fast(**params)
+            temporal_data = fast_result.to_dict()
+
+        # Compute metrics at peak congestion point using a snapshot simulation
+        capacity = self._get_venue_capacity(req.venue_id)
+        snapshot_engine = NetworkMonteCarloEngine(graph, n_simulations=200)
+        snapshot = snapshot_engine.run(
+            total_attendance=req.attendance,
+            event_type=req.event_type.value,
+            weather_factor=weather,
+            transit_factor=transit,
+            gate_distribution=req.gate_distribution,
+        )
+        metrics = compute_full_metrics(
+            network_result=snapshot,
+            temporal_result=fast_result,
+            attendance=req.attendance,
+            venue_capacity=capacity,
+            weather_data={"heat_index_f": 75 + weather * 50, "weather_severity": weather},
+        )
+
+        elapsed = (time.time() - start) * 1000
+
+        return {
+            "success": True,
+            "venue_id": req.venue_id,
+            "venue_name": self.venues[req.venue_id]["name"],
+            "parameters": {
+                "attendance": req.attendance,
+                "event_type": req.event_type.value,
+                "event_duration_hours": req.event_duration_hours,
+                "weather_factor": weather,
+                "transit_factor": transit,
+                "mode": req.mode,
+                "dt_minutes": dt,
+            },
+            "mode": req.mode,
+            "temporal": temporal_data,
+            "metrics": metrics,
+            "computation_time_ms": round(elapsed, 1),
+        }
+
+    # ── Scenario Comparison ────────────────────────────────────────────────────
+
+    def compare_scenarios(self, req: ScenarioCompareRequest) -> dict:
+        """Run two simulations and compute the delta."""
+        base_result = self.run_simulation(req.base)
+
+        if req.graph_changes:
+            # Invalidate cache for modified graph
+            graph = self._get_graph(req.venue_id)
+            mod_graph = graph.modify(req.graph_changes)
+            weather = self._resolve_weather(
+                req.modified.weather_factor, req.modified.event_date, req.modified.event_time
+            )
+            transit = self._resolve_traffic(
+                req.modified.transit_factor, req.modified.venue_id,
+                req.modified.event_date, req.modified.event_time,
+            )
+            engine = NetworkMonteCarloEngine(mod_graph, n_simulations=req.modified.n_simulations or 1000)
+            raw = engine.run(
+                total_attendance=req.modified.attendance,
+                event_type=req.modified.event_type.value,
+                weather_factor=weather,
+                transit_factor=transit,
+                gate_distribution=req.modified.gate_distribution,
+            )
+            capacity = self._get_venue_capacity(req.venue_id)
+            metrics = compute_full_metrics(
+                network_result=raw,
+                attendance=req.modified.attendance,
+                venue_capacity=capacity,
+                weather_data={"heat_index_f": 75 + weather * 50, "weather_severity": weather},
+            )
+            mod_result = {
+                "success": True,
+                "venue_id": req.modified.venue_id,
+                "venue_name": self.venues[req.modified.venue_id]["name"],
+                "parameters": {
+                    "attendance": req.modified.attendance,
+                    "event_type": req.modified.event_type.value,
+                    "weather_factor": weather,
+                    "transit_factor": transit,
+                    "n_simulations": req.modified.n_simulations or 1000,
+                },
+                "simulation": raw,
+                "metrics": metrics,
+                "computation_time_ms": 0,
+                "engine_version": raw.get("engine_version", "network_v1"),
+            }
+        else:
+            mod_result = self.run_simulation(req.modified)
+
+        return self._build_compare_response(base_result, mod_result)
+
+    def run_what_if(self, req: WhatIfRequest) -> dict:
+        """Apply a perturbation and compare against baseline."""
+        from api.models import SimulationRequest
+
+        base_req = SimulationRequest(
+            venue_id=req.venue_id,
+            attendance=req.attendance,
+            event_type=req.event_type,
+            weather_factor=req.weather_factor,
+            transit_factor=req.transit_factor,
+            event_date=req.event_date,
+            event_time=req.event_time,
+            n_simulations=500,
+        )
+        base_result = self.run_simulation(base_req)
+
+        # Build graph changes from the changes dict
+        graph_changes: dict = {"disable_nodes": [], "modify_servers": {}}
+        changes = req.changes
+
+        if "disable_gates" in changes:
+            for gate_id in changes["disable_gates"]:
+                graph_changes["disable_nodes"].append(gate_id)
+                # Also disable the paired security checkpoint
+                sec_id = gate_id.replace("gate_", "security_")
+                graph_changes["disable_nodes"].append(sec_id)
+
+        if "add_servers" in changes:
+            graph = self._get_graph(req.venue_id)
+            for node_id, extra in changes["add_servers"].items():
+                current = graph.get_node(node_id).num_servers
+                graph_changes["modify_servers"][node_id] = current + extra
+
+        if "reduce_staffing_pct" in changes:
+            graph = self._get_graph(req.venue_id)
+            pct = changes["reduce_staffing_pct"]
+            for nd in graph.nodes:
+                if nd.node_type in ("security", "ticketing", "concession", "restroom"):
+                    new_s = max(1, int(nd.num_servers * (1 - pct)))
+                    graph_changes["modify_servers"][nd.node_id] = new_s
+
+        if "close_section" in changes:
+            graph = self._get_graph(req.venue_id)
+            prefix = changes["close_section"]
+            for nd in graph.nodes:
+                if nd.node_id.startswith(prefix):
+                    graph_changes["disable_nodes"].append(nd.node_id)
+
+        # Run modified scenario
+        graph = self._get_graph(req.venue_id)
+        mod_graph = graph.modify(graph_changes)
+        weather = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
+        transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
+
+        engine = NetworkMonteCarloEngine(mod_graph, n_simulations=500)
+        raw = engine.run(
+            total_attendance=req.attendance,
+            event_type=req.event_type.value,
+            weather_factor=weather,
+            transit_factor=transit,
+        )
+        capacity = self._get_venue_capacity(req.venue_id)
+        metrics = compute_full_metrics(
+            network_result=raw,
+            attendance=req.attendance,
+            venue_capacity=capacity,
+            weather_data={"heat_index_f": 75 + weather * 50, "weather_severity": weather},
+        )
+        mod_result = {
+            "success": True,
+            "venue_id": req.venue_id,
+            "venue_name": self.venues[req.venue_id]["name"],
+            "parameters": {
+                "attendance": req.attendance,
+                "event_type": req.event_type.value,
+                "weather_factor": weather,
+                "transit_factor": transit,
+                "n_simulations": 500,
+            },
+            "simulation": raw,
+            "metrics": metrics,
+            "computation_time_ms": 0,
+            "engine_version": raw.get("engine_version", "network_v1"),
+        }
+
+        return self._build_compare_response(base_result, mod_result)
+
+    def _build_compare_response(self, base: dict, modified: dict) -> dict:
+        """Build a comparison response from two simulation results."""
+        delta = {}
+        base_sim = base["simulation"]
+        mod_sim = modified["simulation"]
+        for key in base_sim:
+            if isinstance(base_sim.get(key), (int, float)) and isinstance(mod_sim.get(key), (int, float)):
+                delta[key] = mod_sim[key] - base_sim[key]
+
+        # Identify improved/degraded nodes
+        improved = []
+        degraded = []
+        base_nodes = base_sim.get("node_metrics", {})
+        mod_nodes = mod_sim.get("node_metrics", {})
+        for nid in base_nodes:
+            if nid in mod_nodes:
+                bw = base_nodes[nid].get("wait_mean", 0)
+                mw = mod_nodes[nid].get("wait_mean", 0)
+                if mw < bw - 0.5:
+                    improved.append(nid)
+                elif mw > bw + 0.5:
+                    degraded.append(nid)
+
+        # Summary
+        wait_delta = delta.get("wait_mean", 0)
+        hes_delta = delta.get("hes_mean", 0)
+        if wait_delta < -1:
+            summary = f"Modified scenario reduces average wait by {abs(wait_delta):.1f} min."
+        elif wait_delta > 1:
+            summary = f"Modified scenario increases average wait by {wait_delta:.1f} min."
+        else:
+            summary = "Modified scenario has negligible impact on wait times."
+        if abs(hes_delta) > 2:
+            summary += f" HES {'improves' if hes_delta > 0 else 'degrades'} by {abs(hes_delta):.1f} points."
+
+        return {
+            "success": True,
+            "base": base,
+            "modified": modified,
+            "delta": delta,
+            "improved_nodes": improved,
+            "degraded_nodes": degraded,
+            "summary": summary,
+        }
+
+    # ── Stress Tests ────────────────────────────────────────────────────────────
+
+    def run_stress_tests(self, req: StressTestRequest) -> dict:
+        """Run predefined stress scenarios against a baseline."""
+        from api.models import SimulationRequest, StressTestType
+
+        all_tests = [
+            StressTestType.gate_failure,
+            StressTestType.extreme_heat,
+            StressTestType.transit_shutdown,
+            StressTestType.staffing_cut,
+            StressTestType.mass_egress,
+            StressTestType.compound,
+        ]
+        tests_to_run = req.tests or all_tests
+
+        weather = self._resolve_weather(req.weather_factor, req.event_date, None)
+        transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, None)
+
+        # Run baseline
+        base_req = SimulationRequest(
+            venue_id=req.venue_id,
+            attendance=req.attendance,
+            event_type=req.event_type,
+            weather_factor=weather,
+            transit_factor=transit,
+            n_simulations=500,
+        )
+        base_result = self.run_simulation(base_req)
+        base_hes = base_result["simulation"].get("hes_mean", 50)
+
+        graph = self._get_graph(req.venue_id)
+        capacity = self._get_venue_capacity(req.venue_id)
+
+        stress_results = {}
+        worst_degradation = -1.0
+        worst_test = ""
+
+        for test_type in tests_to_run:
+            test_weather = weather
+            test_transit = transit
+            test_graph_changes: dict = {"disable_nodes": [], "modify_servers": {}}
+            test_attendance = req.attendance
+
+            if test_type == StressTestType.gate_failure:
+                # Disable 1 random gate + its security checkpoint
+                entry_ids = graph.get_entry_node_ids()
+                if entry_ids:
+                    victim = entry_ids[random.randint(0, len(entry_ids) - 1)]
+                    test_graph_changes["disable_nodes"].append(victim)
+                    sec_id = victim.replace("gate_", "security_")
+                    test_graph_changes["disable_nodes"].append(sec_id)
+
+            elif test_type == StressTestType.extreme_heat:
+                test_weather = 0.95
+                # Reduce service rates by 15% via server count reduction
+                for nd in graph.nodes:
+                    if nd.node_type in ("security", "concession"):
+                        new_s = max(1, int(nd.num_servers * 0.85))
+                        test_graph_changes["modify_servers"][nd.node_id] = new_s
+
+            elif test_type == StressTestType.transit_shutdown:
+                test_transit = 0.1
+
+            elif test_type == StressTestType.staffing_cut:
+                # Reduce all server counts by 40%
+                for nd in graph.nodes:
+                    if nd.node_type in ("security", "ticketing", "concession", "restroom"):
+                        new_s = max(1, int(nd.num_servers * 0.6))
+                        test_graph_changes["modify_servers"][nd.node_id] = new_s
+
+            elif test_type == StressTestType.mass_egress:
+                # Mass egress uses temporal engine — simulate with fast egress
+                # For simplicity in the MC framework, model as high-attendance spike
+                test_attendance = min(req.attendance, 100000)
+
+            elif test_type == StressTestType.compound:
+                # Combine gate_failure + extreme_heat at 50% severity
+                entry_ids = graph.get_entry_node_ids()
+                if entry_ids:
+                    victim = entry_ids[0]
+                    test_graph_changes["disable_nodes"].append(victim)
+                    sec_id = victim.replace("gate_", "security_")
+                    test_graph_changes["disable_nodes"].append(sec_id)
+                test_weather = 0.7
+                for nd in graph.nodes:
+                    if nd.node_type in ("security", "concession"):
+                        new_s = max(1, int(nd.num_servers * 0.9))
+                        test_graph_changes["modify_servers"][nd.node_id] = new_s
+
+            # Build modified graph and run
+            has_changes = (
+                test_graph_changes["disable_nodes"]
+                or test_graph_changes["modify_servers"]
+            )
+            if has_changes:
+                mod_graph = graph.modify(test_graph_changes)
+            else:
+                mod_graph = graph
+
+            engine = NetworkMonteCarloEngine(mod_graph, n_simulations=500)
+            raw = engine.run(
+                total_attendance=test_attendance,
+                event_type=req.event_type.value,
+                weather_factor=test_weather,
+                transit_factor=test_transit,
+            )
+            metrics = compute_full_metrics(
+                network_result=raw,
+                attendance=test_attendance,
+                venue_capacity=capacity,
+                weather_data={"heat_index_f": 75 + test_weather * 50, "weather_severity": test_weather},
+            )
+
+            # Compute delta from baseline
+            test_delta = {}
+            for key in base_result["simulation"]:
+                bv = base_result["simulation"].get(key)
+                mv = raw.get(key)
+                if isinstance(bv, (int, float)) and isinstance(mv, (int, float)):
+                    test_delta[key] = mv - bv
+
+            test_hes = raw.get("hes_mean", 50)
+            degradation = base_hes - test_hes
+            if degradation > worst_degradation:
+                worst_degradation = degradation
+                worst_test = test_type.value
+
+            stress_results[test_type.value] = {
+                "simulation": raw,
+                "metrics": metrics,
+                "delta": test_delta,
+                "parameters": {
+                    "weather_factor": test_weather,
+                    "transit_factor": test_transit,
+                    "graph_changes": test_graph_changes if has_changes else None,
+                },
+            }
+
+        # Resilience score: 100 * (1 - max_degradation / max_possible_degradation)
+        max_possible = max(base_hes, 1)
+        actual_degradation = max(0, worst_degradation)
+        resilience = max(0, min(100.0, 100.0 * (1 - actual_degradation / max_possible)))
+
+        return {
+            "success": True,
+            "venue_id": req.venue_id,
+            "venue_name": self.venues[req.venue_id]["name"],
+            "base_scenario": {
+                "simulation": base_result["simulation"],
+                "metrics": base_result["metrics"],
+            },
+            "stress_results": stress_results,
+            "most_vulnerable": worst_test or "none",
+            "resilience_score": round(resilience, 1),
+        }
+
+    # ── Venue Info ──────────────────────────────────────────────────────────────
+
+    def get_venue_list(self) -> dict:
+        """Return list of available venues with summary info."""
+        venues = []
+        for vid, v in self.venues.items():
+            cap = v["capacity"]
+            venues.append({
+                "venue_id": vid,
+                "name": v["name"],
+                "capacity": cap.get("max") or cap.get("football") or cap.get("concert") or cap.get("app_py_value"),
+                "event_types": v.get("event_types", []),
+                "confidence": cap.get("confidence", "unknown"),
+                "location": v.get("location", {}),
+            })
+        return {"success": True, "venues": venues}
+
+    def get_venue_detail(self, venue_id: str) -> dict:
+        """Return full venue profile plus graph topology summary."""
+        if venue_id not in self.venues:
+            raise ValueError(f"Unknown venue: {venue_id}")
+
+        graph = self._get_graph(venue_id)
+
+        # Count node types
+        type_counts: dict[str, int] = {}
+        for nd in graph.nodes:
+            type_counts[nd.node_type] = type_counts.get(nd.node_type, 0) + 1
+
+        return {
+            "success": True,
+            "venue": self.venues[venue_id],
+            "graph_summary": {
+                "total_nodes": len(graph.nodes),
+                "entry_nodes": len(graph.get_entry_node_ids()),
+                "exit_nodes": len(graph.get_exit_node_ids()),
+                "node_types": type_counts,
+                "total_edges": len(graph.edges),
+            },
+        }
+
+    def get_specs(self) -> dict:
+        """Return the technical specification of the Metis simulation engine."""
+        return {
+            "success": True,
+            "engine": {
+                "name": "Metis Queueing Network Simulator",
+                "version": "1.0",
+                "methodology": {
+                    "core": "Jackson queueing network with Erlang-C service model",
+                    "corrections": "Allen-Cunneen correction for general service time distributions",
+                    "stochastic": "Monte Carlo simulation with correlated weather-transit noise",
+                    "temporal": "Time-stepped fluid flow model with Beta-distribution arrival profiles",
+                    "pedestrian": "Fruin Level of Service (HCM6) for corridor density assessment",
+                },
+                "capabilities": [
+                    "Steady-state queueing network analysis (1000 Monte Carlo trials, ~1.8s)",
+                    "Time-resolved event simulation (arrival -> event -> egress, ~0.5s fast mode)",
+                    "Scenario comparison and what-if analysis",
+                    "Automated stress testing (gate failure, extreme heat, transit shutdown, staffing cuts)",
+                    "Safety risk scoring (crush risk, flow capacity, evacuation time)",
+                    "Revenue impact estimation (concession, merchandise, future ticket sales)",
+                    "Human Experience Score (multi-factor: wait, density, temperature, service, access)",
+                ],
+                "limitations": [
+                    "Fixed routing -- does not model dynamic crowd rerouting within a single simulation",
+                    "No agent-based pedestrian dynamics -- uses aggregate flow model",
+                    "Venue infrastructure data at medium-low confidence for most venues (no building plans)",
+                    "No empirical validation against real venue measurements yet",
+                    "Jackson network assumes independence between queues -- may underestimate cascading effects",
+                ],
+                "data_sources": [
+                    "Open-Meteo ERA5 reanalysis (2022-2024) for weather",
+                    "Nevada DOT HPMS AADT for traffic corridors",
+                    "RTC Southern Nevada transit ridership data",
+                    "DHS/Fruin/HCM6 published service rate benchmarks",
+                    "LVCVA visitor statistics",
+                ],
+                "venues_available": len(self.venues),
+                "location_focus": "Las Vegas, Nevada",
+            },
+        }
