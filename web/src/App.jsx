@@ -12,6 +12,7 @@ export default function App() {
     temporalData,
     stressTestData,
     sendMessage,
+    reset,
   } = useChat();
 
   return (
@@ -45,6 +46,7 @@ export default function App() {
             isProcessing={isProcessing}
             activeTools={activeTools}
             onSendMessage={sendMessage}
+            onReset={reset}
           />
         </div>
 

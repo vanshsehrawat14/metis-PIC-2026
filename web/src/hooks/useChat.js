@@ -66,10 +66,15 @@ export function useChat() {
         }
       }
 
+      // Web searches done by Metis
+      const searchLabels = (response.web_searches || []).map(q =>
+        `Searched: ${typeof q === 'string' ? q : q?.query || 'web'}`
+      );
+
       const metisMsg = {
         role: 'assistant',
         content: response.response,
-        tools: toolLabels,
+        tools: [...toolLabels, ...searchLabels],
         timestamp: Date.now(),
       };
       setMessages(prev => [...prev, metisMsg]);

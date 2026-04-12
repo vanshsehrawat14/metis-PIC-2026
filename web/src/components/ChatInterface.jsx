@@ -10,14 +10,11 @@ const EXAMPLE_PROMPTS = [
 function formatMessageContent(text) {
   if (!text) return null;
 
-  // Split into lines and process
   const lines = text.split('\n');
   const elements = [];
 
   for (let i = 0; i < lines.length; i++) {
-    let line = lines[i];
-
-    // Bold: **text**
+    const line = lines[i];
     const parts = [];
     let remaining = line;
     let key = 0;
@@ -52,7 +49,6 @@ function formatMessageContent(text) {
 }
 
 function processInline(text) {
-  // Highlight risk levels with colored dots
   const riskPattern = /(LOW|MODERATE|ELEVATED|HIGH|CRITICAL)/g;
   const parts = [];
   let lastIdx = 0;
@@ -86,37 +82,89 @@ function processInline(text) {
 }
 
 function ToolLabel({ text }) {
+  const isSearch = text.startsWith('Searched:');
   return (
     <div style={{
       fontSize: 11,
       fontStyle: 'italic',
-      color: 'var(--text-tertiary)',
-      padding: '4px 0',
+      color: isSearch ? 'var(--accent)' : 'var(--text-tertiary)',
+      padding: '3px 0',
       display: 'flex',
       alignItems: 'center',
       gap: 6,
+      opacity: isSearch ? 0.7 : 1,
     }}>
       <span style={{
         display: 'inline-block',
         width: 4,
         height: 4,
-        background: 'var(--accent)',
+        background: isSearch ? 'var(--accent)' : 'var(--accent)',
         borderRadius: '50%',
         opacity: 0.6,
+        flexShrink: 0,
       }} />
       {text}
     </div>
   );
 }
 
-export default function ChatInterface({ messages, isProcessing, activeTools, onSendMessage }) {
+function ThinkingIndicator() {
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <div style={{
+        color: 'var(--text-tertiary)',
+        fontSize: 11,
+        fontStyle: 'italic',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+      }}>
+        <span style={{ letterSpacing: '0.1em' }}>Metis is thinking</span>
+        <ThinkingDots />
+      </div>
+    </div>
+  );
+}
+
+function ThinkingDots() {
+  return (
+    <span style={{ display: 'inline-flex', gap: 3, alignItems: 'center' }}>
+      {[0, 1, 2].map(i => (
+        <span
+          key={i}
+          style={{
+            display: 'inline-block',
+            width: 3,
+            height: 3,
+            borderRadius: '50%',
+            background: 'var(--text-tertiary)',
+            animation: `thinking-dot 1.2s ease-in-out ${i * 0.2}s infinite`,
+          }}
+        />
+      ))}
+      <style>{`
+        @keyframes thinking-dot {
+          0%, 80%, 100% { opacity: 0.2; transform: translateY(0); }
+          40% { opacity: 1; transform: translateY(-2px); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          @keyframes thinking-dot {
+            0%, 100% { opacity: 0.5; }
+          }
+        }
+      `}</style>
+    </span>
+  );
+}
+
+export default function ChatInterface({ messages, isProcessing, activeTools, onSendMessage, onReset }) {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, activeTools]);
+  }, [messages, isProcessing]);
 
   const handleSubmit = useCallback(() => {
     const text = input.trim();
@@ -148,6 +196,51 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
     }}>
       {/* Processing pulse bar */}
       {isProcessing && <div className="processing-bar" />}
+
+      {/* Conversation header — only when there are messages */}
+      {!isEmpty && (
+        <div style={{
+          padding: '8px 20px',
+          borderBottom: '1px solid var(--border-subtle)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexShrink: 0,
+        }}>
+          <span className="label">Conversation</span>
+          <button
+            onClick={onReset}
+            disabled={isProcessing}
+            aria-label="Start a new session"
+            style={{
+              background: 'none',
+              border: '1px solid var(--border-subtle)',
+              color: 'var(--text-tertiary)',
+              fontSize: 10,
+              fontFamily: "'JetBrains Mono', monospace",
+              fontWeight: 500,
+              letterSpacing: '0.10em',
+              textTransform: 'uppercase',
+              padding: '4px 10px',
+              cursor: isProcessing ? 'not-allowed' : 'pointer',
+              opacity: isProcessing ? 0.4 : 1,
+              transition: 'all 200ms ease',
+            }}
+            onMouseEnter={e => {
+              if (!isProcessing) {
+                e.currentTarget.style.borderColor = 'var(--border-active)';
+                e.currentTarget.style.color = 'var(--text-secondary)';
+              }
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.borderColor = 'var(--border-subtle)';
+              e.currentTarget.style.color = 'var(--text-tertiary)';
+            }}
+          >
+            New Session
+          </button>
+        </div>
+      )}
 
       {/* Messages area */}
       <div style={{
@@ -199,10 +292,12 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
                   onMouseEnter={e => {
                     e.currentTarget.style.background = 'var(--bg-hover)';
                     e.currentTarget.style.borderColor = 'var(--border-active)';
+                    e.currentTarget.style.color = 'var(--text-primary)';
                   }}
                   onMouseLeave={e => {
                     e.currentTarget.style.background = 'none';
                     e.currentTarget.style.borderColor = 'var(--border-subtle)';
+                    e.currentTarget.style.color = 'var(--text-secondary)';
                   }}
                 >
                   {prompt}
@@ -215,10 +310,7 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
             {messages.map((msg, i) => (
               <div key={i} style={{ marginBottom: 16 }}>
                 {msg.role === 'user' ? (
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                  }}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     <div style={{
                       background: 'var(--bg-tertiary)',
                       border: '1px solid var(--border-subtle)',
@@ -232,7 +324,6 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
                   </div>
                 ) : (
                   <div>
-                    {/* Tool audit trail */}
                     {msg.tools?.map((tool, j) => (
                       <ToolLabel key={j} text={tool} />
                     ))}
@@ -241,6 +332,7 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
                       fontSize: 13,
                       lineHeight: 1.6,
                       opacity: msg.isError ? 0.8 : 1,
+                      marginTop: msg.tools?.length ? 6 : 0,
                     }}>
                       {formatMessageContent(msg.content)}
                     </div>
@@ -250,9 +342,12 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
             ))}
 
             {/* Active tool indicators while processing */}
-            {isProcessing && activeTools.map((tool, i) => (
+            {isProcessing && activeTools.length > 0 && activeTools.map((tool, i) => (
               <ToolLabel key={i} text={tool} />
             ))}
+
+            {/* Thinking indicator */}
+            {isProcessing && <ThinkingIndicator />}
           </>
         )}
         <div ref={messagesEndRef} />
@@ -266,6 +361,7 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
         display: 'flex',
         gap: 8,
         alignItems: 'flex-end',
+        flexShrink: 0,
       }}>
         <textarea
           ref={inputRef}
@@ -275,6 +371,7 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
           placeholder="Ask Metis..."
           disabled={isProcessing}
           rows={1}
+          aria-label="Message input"
           style={{
             flex: 1,
             background: 'transparent',
@@ -296,6 +393,7 @@ export default function ChatInterface({ messages, isProcessing, activeTools, onS
         <button
           onClick={handleSubmit}
           disabled={isProcessing || !input.trim()}
+          aria-label="Send message"
           style={{
             width: 36,
             height: 36,
