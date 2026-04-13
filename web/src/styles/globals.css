@@ -29,14 +29,16 @@
   --status-danger: #E74C3C;
   --status-info: #4A7BF7;
 
-  /* Spacing */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-12: 48px;
+  /* Glassmorphism */
+  --glass-bg: rgba(12, 13, 30, 0.6);
+  --glass-border: rgba(74, 144, 217, 0.08);
+  --glass-blur: 12px;
+
+  /* Typography */
+  --font-data: 'IBM Plex Mono', 'JetBrains Mono', monospace;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-label: 'Inter', sans-serif;
+  --font-editorial: 'Instrument Serif', serif;
 }
 
 *,
@@ -52,8 +54,21 @@ html, body, #root {
   overflow: hidden;
 }
 
+/* SVG Noise Overlay — subtle grain texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+
 body {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 400;
   font-size: 13px;
   line-height: 1.6;
@@ -65,9 +80,48 @@ body {
 }
 
 h1, h2, .editorial {
-  font-family: 'Instrument Serif', serif;
+  font-family: var(--font-editorial);
   font-weight: 400;
   letter-spacing: -0.02em;
+}
+
+/* ─── Typography Scale ─── */
+
+/* Primary data values: 2rem IBM Plex Mono 600 */
+.data-value {
+  font-family: var(--font-data);
+  font-weight: 600;
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Labels: Inter 500 0.65rem uppercase */
+.data-label {
+  font-family: var(--font-label);
+  font-weight: 500;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+/* Sub-values: IBM Plex Mono 400 0.85rem */
+.data-sub {
+  font-family: var(--font-data);
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--text-tertiary);
+  opacity: 0.45;
+}
+
+/* Status badges: IBM Plex Mono 600 0.7rem */
+.data-badge {
+  font-family: var(--font-data);
+  font-weight: 600;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
 }
 
 /* Tabular numbers for data alignment */
@@ -75,9 +129,9 @@ h1, h2, .editorial {
   font-variant-numeric: tabular-nums;
 }
 
-/* Uppercase label style */
+/* Uppercase label style (legacy compat) */
 .label {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-weight: 500;
   font-size: 10px;
   letter-spacing: 0.12em;
@@ -85,7 +139,15 @@ h1, h2, .editorial {
   color: var(--text-tertiary);
 }
 
-/* Scrollbar */
+/* ─── Glassmorphism Panel ─── */
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--glass-border);
+}
+
+/* ─── Scrollbar ─── */
 ::-webkit-scrollbar {
   width: 6px;
 }
@@ -102,7 +164,7 @@ h1, h2, .editorial {
   background: var(--border-active);
 }
 
-/* Processing pulse bar */
+/* ─── Processing Pulse Bar ─── */
 @keyframes pulse-line {
   0%, 100% { opacity: 0.2; }
   50% { opacity: 1; }
@@ -114,7 +176,37 @@ h1, h2, .editorial {
   animation: pulse-line 1.5s ease-in-out infinite;
 }
 
-/* Status dot */
+/* ─── Scanning Animation ─── */
+@keyframes scan-sweep {
+  0% { top: 0; }
+  100% { top: 100%; }
+}
+
+.scanning-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.scanning-overlay::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 40px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(74, 123, 247, 0.08) 50%,
+    transparent 100%
+  );
+  filter: blur(4px);
+  animation: scan-sweep 2s linear infinite;
+}
+
+/* ─── Status Dot ─── */
 .status-dot {
   display: inline-block;
   width: 6px;
@@ -124,27 +216,42 @@ h1, h2, .editorial {
   flex-shrink: 0;
 }
 
-/* Focus ring — keyboard navigation */
+/* ─── Focus Ring — Keyboard Navigation ─── */
 :focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* Remove focus ring for mouse users, keep for keyboard */
 :focus:not(:focus-visible) {
   outline: none;
 }
 
-/* Selection */
+/* ─── Selection ─── */
 ::selection {
   background: var(--accent-dim);
   color: var(--text-primary);
 }
 
-/* Respect system motion preferences */
+/* ─── Metric Row Hover ─── */
+.metric-row {
+  transition: background 150ms ease, border-left-color 150ms ease;
+  border-left: 2px solid transparent;
+  cursor: pointer;
+}
+
+.metric-row:hover {
+  background: rgba(74, 144, 217, 0.03);
+  border-left-color: rgba(74, 144, 217, 0.4);
+}
+
+/* ─── Reduced Motion ─── */
 @media (prefers-reduced-motion: reduce) {
   .processing-bar {
     animation: none;
     opacity: 0.5;
+  }
+  .scanning-overlay::after {
+    animation: none;
+    opacity: 0;
   }
 }

@@ -1,17 +1,19 @@
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  ReferenceLine, BarChart, Bar, Cell,
+  ReferenceLine, BarChart, Bar, Cell, Area, CartesianGrid,
 } from 'recharts';
 
 function CustomTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
     <div style={{
-      background: 'var(--bg-tertiary)',
-      border: '1px solid var(--border-subtle)',
-      padding: '8px 12px',
+      background: 'rgba(8, 9, 26, 0.95)',
+      backdropFilter: 'blur(16px)',
+      WebkitBackdropFilter: 'blur(16px)',
+      border: '1px solid rgba(74, 123, 247, 0.15)',
+      padding: '8px 16px',
       fontSize: 11,
-      fontFamily: "'JetBrains Mono', monospace",
+      fontFamily: "var(--font-data)",
     }}>
       <div style={{ color: 'var(--text-secondary)', marginBottom: 4 }}>t = {label} min</div>
       {payload.map((p, i) => (
@@ -71,30 +73,46 @@ function TemporalLineChart({ temporal, parameters }) {
 
   const labelStyle = {
     fontSize: 9,
-    fontFamily: "'JetBrains Mono', monospace",
-    letterSpacing: '0.08em',
+    fontFamily: "var(--font-label)",
+    letterSpacing: '0.12em',
+    textTransform: 'uppercase',
   };
 
   return (
-    <div>
+    <div className="glass-panel" style={{ padding: 24 }}>
       <div style={{
-        fontSize: 9,
+        fontFamily: 'var(--font-label)',
+        fontSize: '0.65rem',
         fontWeight: 500,
         letterSpacing: '0.12em',
         textTransform: 'uppercase',
         color: 'var(--text-tertiary)',
-        fontFamily: "'JetBrains Mono', monospace',",
-        marginBottom: 12,
+        marginBottom: 16,
       }}>
         Timeline
       </div>
 
       <ResponsiveContainer width="100%" height={240}>
-        <LineChart data={chartData} margin={{ top: 12, right: 8, bottom: 20, left: 4 }}>
+        <LineChart data={chartData} margin={{ top: 16, right: 8, bottom: 24, left: 4 }}>
+          {/* Gradient fill for wait curve */}
+          <defs>
+            <linearGradient id="waitGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--status-warn)" stopOpacity={0.08} />
+              <stop offset="100%" stopColor="var(--status-warn)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+
+          <CartesianGrid
+            strokeDasharray="3 3"
+            stroke="var(--border-subtle)"
+            strokeOpacity={0.25}
+            vertical={false}
+          />
+
           <XAxis
             dataKey="t"
             stroke="none"
-            tick={{ fill: 'var(--text-tertiary)', fontSize: 9, fontFamily: "'JetBrains Mono', monospace" }}
+            tick={{ fill: 'var(--text-tertiary)', fontSize: 9, fontFamily: "var(--font-mono)" }}
             tickLine={false}
             axisLine={false}
             label={{ value: 'min', position: 'insideBottomRight', offset: 0, fill: 'var(--text-tertiary)', fontSize: 9 }}
@@ -102,7 +120,7 @@ function TemporalLineChart({ temporal, parameters }) {
           <YAxis
             yAxisId="wait"
             stroke="none"
-            tick={{ fill: 'var(--text-tertiary)', fontSize: 9, fontFamily: "'JetBrains Mono', monospace" }}
+            tick={{ fill: 'var(--text-tertiary)', fontSize: 9, fontFamily: "var(--font-mono)" }}
             tickLine={false}
             axisLine={false}
             width={32}
@@ -111,7 +129,7 @@ function TemporalLineChart({ temporal, parameters }) {
             yAxisId="util"
             orientation="right"
             stroke="none"
-            tick={{ fill: 'var(--text-tertiary)', fontSize: 9, fontFamily: "'JetBrains Mono', monospace" }}
+            tick={{ fill: 'var(--text-tertiary)', fontSize: 9, fontFamily: "var(--font-mono)" }}
             tickLine={false}
             axisLine={false}
             domain={[0, 1]}
@@ -127,7 +145,15 @@ function TemporalLineChart({ temporal, parameters }) {
               yAxisId="wait"
               stroke="var(--border-active)"
               strokeDasharray="3 3"
-              label={{ value: 'ARRIVAL', position: 'insideBottomLeft', fill: 'var(--text-tertiary)', ...labelStyle }}
+              label={{
+                value: 'ARRIVAL',
+                position: 'insideBottomLeft',
+                fill: 'var(--text-tertiary)',
+                fontSize: 9,
+                fontFamily: "var(--font-label)",
+                letterSpacing: '0.12em',
+                opacity: 0.3,
+              }}
             />
           )}
           {egressStart < totalTime && (
@@ -136,26 +162,47 @@ function TemporalLineChart({ temporal, parameters }) {
               yAxisId="wait"
               stroke="var(--border-active)"
               strokeDasharray="3 3"
-              label={{ value: 'EGRESS', position: 'insideBottomLeft', fill: 'var(--text-tertiary)', ...labelStyle }}
+              label={{
+                value: 'EGRESS',
+                position: 'insideBottomLeft',
+                fill: 'var(--text-tertiary)',
+                fontSize: 9,
+                fontFamily: "var(--font-label)",
+                letterSpacing: '0.12em',
+                opacity: 0.3,
+              }}
             />
           )}
 
-          {/* Peak annotation */}
+          {/* Peak annotation — dashed vertical line */}
           {peakCongestion != null && (
             <ReferenceLine
               x={Math.round(peakCongestion)}
               yAxisId="wait"
               stroke="var(--status-warn)"
               strokeWidth={1}
+              strokeDasharray="4 4"
               strokeOpacity={0.5}
               label={{
                 value: peakLabel,
                 position: 'top',
                 fill: 'var(--status-warn)',
-                ...labelStyle,
+                fontSize: 10,
+                fontFamily: "var(--font-data)",
+                fontWeight: 600,
               }}
             />
           )}
+
+          {/* Gradient area under wait curve */}
+          <Area
+            yAxisId="wait"
+            type="monotone"
+            dataKey="wait"
+            fill="url(#waitGradient)"
+            stroke="none"
+            animationDuration={400}
+          />
 
           <Line
             yAxisId="wait"
@@ -182,13 +229,13 @@ function TemporalLineChart({ temporal, parameters }) {
       </ResponsiveContainer>
 
       {/* Legend */}
-      <div style={{ display: 'flex', gap: 20, fontSize: 10, color: 'var(--text-tertiary)', fontFamily: "'JetBrains Mono', monospace" }}>
+      <div style={{ display: 'flex', gap: 24, fontSize: '0.7rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-data)', marginTop: 8 }}>
         <span>
-          <span style={{ display: 'inline-block', width: 14, height: 2, background: 'var(--status-warn)', marginRight: 5, verticalAlign: 'middle' }} />
+          <span style={{ display: 'inline-block', width: 14, height: 2, background: 'var(--status-warn)', marginRight: 6, verticalAlign: 'middle' }} />
           Wait
         </span>
         <span>
-          <span style={{ display: 'inline-block', width: 14, height: 2, background: 'var(--text-secondary)', opacity: 0.35, marginRight: 5, verticalAlign: 'middle' }} />
+          <span style={{ display: 'inline-block', width: 14, height: 2, background: 'var(--text-secondary)', opacity: 0.35, marginRight: 6, verticalAlign: 'middle' }} />
           Utilization
         </span>
       </div>
@@ -206,15 +253,15 @@ function UtilizationBarChart({ simulation }) {
   if (entries.length === 0) return null;
 
   return (
-    <div>
+    <div className="glass-panel" style={{ padding: 24 }}>
       <div style={{
-        fontSize: 9,
+        fontFamily: 'var(--font-label)',
+        fontSize: '0.65rem',
         fontWeight: 500,
         letterSpacing: '0.12em',
         textTransform: 'uppercase',
         color: 'var(--text-tertiary)',
-        fontFamily: "'JetBrains Mono', monospace",
-        marginBottom: 12,
+        marginBottom: 16,
       }}>
         Node Utilization
       </div>
@@ -225,7 +272,7 @@ function UtilizationBarChart({ simulation }) {
             type="number"
             domain={[0, 1]}
             stroke="none"
-            tick={{ fill: 'var(--text-tertiary)', fontSize: 9, fontFamily: "'JetBrains Mono', monospace" }}
+            tick={{ fill: 'var(--text-tertiary)', fontSize: 9, fontFamily: "var(--font-mono)" }}
             tickLine={false}
             axisLine={false}
           />
@@ -233,7 +280,7 @@ function UtilizationBarChart({ simulation }) {
             type="category"
             dataKey="id"
             stroke="none"
-            tick={{ fill: 'var(--text-secondary)', fontSize: 9, fontFamily: "'JetBrains Mono', monospace" }}
+            tick={{ fill: 'var(--text-secondary)', fontSize: 9, fontFamily: "var(--font-mono)" }}
             tickLine={false}
             axisLine={false}
             width={86}
@@ -241,10 +288,11 @@ function UtilizationBarChart({ simulation }) {
           <Tooltip
             formatter={(v) => [(v * 100).toFixed(1) + '%', 'Utilization']}
             contentStyle={{
-              background: 'var(--bg-tertiary)',
-              border: '1px solid var(--border-subtle)',
+              background: 'rgba(8, 9, 26, 0.95)',
+              backdropFilter: 'blur(16px)',
+              border: '1px solid rgba(74, 123, 247, 0.15)',
               fontSize: 11,
-              fontFamily: "'JetBrains Mono', monospace",
+              fontFamily: "var(--font-data)",
             }}
           />
           <Bar dataKey="util" animationDuration={400} maxBarSize={14}>

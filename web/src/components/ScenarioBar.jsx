@@ -13,19 +13,26 @@ const EVENT_TYPES = [
   { value: 'esports', label: 'Esports' },
 ];
 
+/* Today's date as YYYY-MM-DD */
+function todayStr() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 const FIELD = {
   display: 'flex',
   flexDirection: 'column',
-  gap: 3,
+  gap: 4,
 };
 
 const LABEL = {
-  fontSize: 9,
+  fontFamily: 'var(--font-label)',
+  fontSize: '0.6rem',
   fontWeight: 500,
   letterSpacing: '0.12em',
   textTransform: 'uppercase',
   color: 'var(--text-tertiary)',
-  fontFamily: "'JetBrains Mono', monospace",
   userSelect: 'none',
 };
 
@@ -35,10 +42,23 @@ const INPUT_BASE = {
   borderBottom: '1px solid var(--border-subtle)',
   color: 'var(--text-primary)',
   fontSize: 13,
-  fontFamily: "'JetBrains Mono', monospace",
+  fontFamily: 'var(--font-mono)',
   padding: '2px 0',
   outline: 'none',
 };
+
+/* Vertical separator between fields */
+function Sep() {
+  return (
+    <div style={{
+      width: 1,
+      alignSelf: 'stretch',
+      background: 'var(--border-subtle)',
+      opacity: 0.5,
+      margin: '4px 0',
+    }} />
+  );
+}
 
 function AutoFactorField({ label, value, onChange, isManual, onToggle, disabled }) {
   return (
@@ -56,7 +76,7 @@ function AutoFactorField({ label, value, onChange, isManual, onToggle, disabled 
             disabled={disabled}
             style={{ width: 64, cursor: disabled ? 'not-allowed' : 'pointer', accentColor: 'var(--accent)' }}
           />
-          <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontFamily: "'JetBrains Mono', monospace", width: 32 }}>
+          <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', width: 32 }}>
             {Number(value).toFixed(2)}
           </span>
           <button
@@ -68,7 +88,7 @@ function AutoFactorField({ label, value, onChange, isManual, onToggle, disabled 
               color: 'var(--text-tertiary)',
               cursor: disabled ? 'not-allowed' : 'pointer',
               fontSize: 9,
-              fontFamily: "'JetBrains Mono', monospace",
+              fontFamily: 'var(--font-mono)',
               letterSpacing: '0.06em',
               padding: 0,
               textDecoration: 'underline',
@@ -101,7 +121,7 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
   const [venueId, setVenueId] = useState('allegiant_stadium');
   const [eventType, setEventType] = useState('nfl');
   const [attendance, setAttendance] = useState(62000);
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(todayStr());
   const [time, setTime] = useState('18:00');
   const [weatherManual, setWeatherManual] = useState(false);
   const [weatherFactor, setWeatherFactor] = useState(0.3);
@@ -179,7 +199,7 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
       padding: '8px 24px',
       display: 'flex',
       alignItems: 'center',
-      gap: 20,
+      gap: 16,
       flexWrap: 'wrap',
       flexShrink: 0,
       minHeight: 56,
@@ -203,6 +223,8 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
         </select>
       </div>
 
+      <Sep />
+
       {/* EVENT TYPE */}
       <div style={FIELD}>
         <span style={LABEL}>Event</span>
@@ -217,6 +239,8 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
           ))}
         </select>
       </div>
+
+      <Sep />
 
       {/* ATTENDANCE */}
       <div style={FIELD}>
@@ -235,6 +259,8 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
         />
       </div>
 
+      <Sep />
+
       {/* DATE */}
       <div style={FIELD}>
         <span style={LABEL}>Date</span>
@@ -251,6 +277,8 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
           }}
         />
       </div>
+
+      <Sep />
 
       {/* TIME */}
       <div style={FIELD}>
@@ -269,6 +297,8 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
         />
       </div>
 
+      <Sep />
+
       {/* WEATHER */}
       <AutoFactorField
         label="Weather"
@@ -278,6 +308,8 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
         onToggle={() => setWeatherManual(m => !m)}
         disabled={isProcessing}
       />
+
+      <Sep />
 
       {/* TRANSIT */}
       <AutoFactorField
@@ -291,39 +323,39 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
 
       <div style={{ flex: 1 }} />
 
-      {/* STRESS TEST */}
+      {/* STRESS TEST — ghost style with accent border */}
       <button
         onClick={handleStressTest}
         disabled={isProcessing}
         style={{
           background: 'none',
-          border: '1px solid var(--border-active)',
+          border: '1px solid var(--accent-dim)',
           color: 'var(--text-secondary)',
-          fontFamily: "'JetBrains Mono', monospace",
+          fontFamily: 'var(--font-data)',
           fontWeight: 500,
           fontSize: 11,
           letterSpacing: '0.1em',
           textTransform: 'uppercase',
-          padding: '6px 14px',
+          padding: '6px 16px',
           cursor: isProcessing ? 'not-allowed' : 'pointer',
           opacity: isProcessing ? 0.4 : 1,
           transition: 'all 200ms ease',
         }}
         onMouseEnter={e => {
           if (!isProcessing) {
-            e.currentTarget.style.borderColor = 'var(--text-tertiary)';
+            e.currentTarget.style.borderColor = 'var(--accent)';
             e.currentTarget.style.color = 'var(--text-primary)';
           }
         }}
         onMouseLeave={e => {
-          e.currentTarget.style.borderColor = 'var(--border-active)';
+          e.currentTarget.style.borderColor = 'var(--accent-dim)';
           e.currentTarget.style.color = 'var(--text-secondary)';
         }}
       >
         Stress Test
       </button>
 
-      {/* SIMULATE */}
+      {/* SIMULATE — solid accent fill with glow */}
       <button
         onClick={handleSimulate}
         disabled={isProcessing}
@@ -331,15 +363,16 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
           background: isProcessing ? 'var(--accent-dim)' : 'var(--accent)',
           border: 'none',
           color: '#fff',
-          fontFamily: "'JetBrains Mono', monospace",
-          fontWeight: 500,
+          fontFamily: 'var(--font-data)',
+          fontWeight: 600,
           fontSize: 11,
           letterSpacing: '0.1em',
           textTransform: 'uppercase',
-          padding: '6px 20px',
+          padding: '6px 24px',
           cursor: isProcessing ? 'not-allowed' : 'pointer',
-          transition: 'background 200ms ease',
+          transition: 'all 200ms ease',
           animation: isProcessing ? 'pulse-line 1.5s ease-in-out infinite' : 'none',
+          boxShadow: isProcessing ? 'none' : '0 0 20px rgba(74, 123, 247, 0.3)',
         }}
         onMouseEnter={e => {
           if (!isProcessing) e.currentTarget.style.filter = 'brightness(1.15)';

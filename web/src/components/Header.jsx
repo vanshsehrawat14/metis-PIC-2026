@@ -13,7 +13,6 @@ function LiveClock() {
   const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 
-  // Abbreviated timezone
   let tz = '';
   try {
     tz = ' ' + now.toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop();
@@ -23,13 +22,13 @@ function LiveClock() {
 
   return (
     <div style={{
-      fontFamily: "'JetBrains Mono', monospace",
+      fontFamily: 'var(--font-mono)',
       fontSize: 11,
       color: 'var(--text-tertiary)',
       letterSpacing: '0.04em',
-      marginTop: 3,
+      marginTop: 4,
       fontWeight: 300,
-      tabularNums: 'tabular-nums',
+      fontVariantNumeric: 'tabular-nums',
     }}>
       {dateStr} {timeStr}{tz}
     </div>
@@ -60,18 +59,48 @@ export default function Header() {
       background: 'var(--bg-secondary)',
       flexShrink: 0,
     }}>
-      <div>
-        <div style={{
-          fontFamily: "'Instrument Serif', serif",
-          fontSize: 18,
-          color: 'var(--text-primary)',
-          letterSpacing: '0.08em',
-          lineHeight: 1.2,
-        }}>
-          METIS INDUSTRIES
+      <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+        <div>
+          <div style={{
+            fontFamily: 'var(--font-editorial)',
+            fontSize: 18,
+            color: 'var(--text-primary)',
+            letterSpacing: '0.08em',
+            lineHeight: 1.2,
+          }}>
+            METIS INDUSTRIES
+          </div>
+          <div className="label" style={{ marginTop: 2 }}>
+            Decision Intelligence Engine
+          </div>
         </div>
-        <div className="label" style={{ marginTop: 2 }}>
-          Decision Intelligence Engine
+
+        {/* Model confidence badge */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '4px 10px',
+          border: '1px solid rgba(243, 156, 18, 0.2)',
+          background: 'rgba(243, 156, 18, 0.04)',
+        }}>
+          <span style={{
+            width: 5,
+            height: 5,
+            borderRadius: '50%',
+            background: 'var(--status-warn)',
+            flexShrink: 0,
+          }} />
+          <span style={{
+            fontFamily: 'var(--font-data)',
+            fontSize: 9,
+            fontWeight: 600,
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            color: 'var(--status-warn)',
+          }}>
+            Model Confidence: Low
+          </span>
         </div>
       </div>
 

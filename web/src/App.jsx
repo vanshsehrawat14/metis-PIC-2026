@@ -1,3 +1,4 @@
+import { useState, useCallback } from 'react';
 import { useSimulation } from './hooks/useSimulation';
 import Header from './components/Header';
 import ScenarioBar from './components/ScenarioBar';
@@ -8,9 +9,19 @@ import Recommendations from './components/Recommendations';
 import CommandInput from './components/CommandInput';
 import LogPanel from './components/LogPanel';
 import StressTestView from './components/StressTestView';
+import DerivationDrawer from './components/DerivationDrawer';
 
 export default function App() {
   const sim = useSimulation();
+  const [drawerMetric, setDrawerMetric] = useState(null);
+
+  const handleMetricClick = useCallback((metricKey) => {
+    setDrawerMetric(metricKey);
+  }, []);
+
+  const closeDrawer = useCallback(() => {
+    setDrawerMetric(null);
+  }, []);
 
   return (
     <div style={{
@@ -37,18 +48,22 @@ export default function App() {
         flex: 1,
         overflowY: 'auto',
         minHeight: 0,
+        position: 'relative',
       }}>
+        {/* Scanning overlay during processing */}
+        {sim.isProcessing && sim.hasResults && <div className="scanning-overlay" />}
+
         {!sim.hasResults && sim.log.length === 0 ? (
           /* Empty state */
-          <div style={{ padding: '24px', lineHeight: 1.6 }}>
+          <div style={{ padding: 24, lineHeight: 1.6 }}>
             <span style={{
               color: 'var(--accent)',
-              fontFamily: "'JetBrains Mono', monospace",
+              fontFamily: 'var(--font-mono)',
               fontSize: 13,
             }}>{'>'}</span>
             <span style={{
               color: 'var(--text-tertiary)',
-              fontFamily: "'JetBrains Mono', monospace",
+              fontFamily: 'var(--font-mono)',
               fontSize: 13,
               marginLeft: 8,
             }}>
@@ -63,7 +78,7 @@ export default function App() {
                 display: 'grid',
                 gridTemplateColumns: '55fr 45fr',
                 gap: 24,
-                padding: '24px 24px 16px',
+                padding: 24,
                 alignItems: 'start',
               }}>
                 {/* Left: Readout / ComparisonView / StressTestView */}
@@ -73,7 +88,7 @@ export default function App() {
                   ) : sim.baselineResults ? (
                     <ComparisonView baseline={sim.baselineResults} modified={sim.simResults} />
                   ) : (
-                    <Readout results={sim.simResults} />
+                    <Readout results={sim.simResults} onMetricClick={handleMetricClick} />
                   )}
                 </div>
 
@@ -108,6 +123,13 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {/* Derivation Drawer — app-level positioned */}
+      <DerivationDrawer
+        metricKey={drawerMetric}
+        results={sim.simResults}
+        onClose={closeDrawer}
+      />
     </div>
   );
 }
