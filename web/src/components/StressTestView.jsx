@@ -1,4 +1,4 @@
-import { motion, useMotionValue, useTransform, animate } from 'framer-motion';
+import { motion, useMotionValue, animate } from 'framer-motion';
 import { useEffect, useRef } from 'react';
 
 const TEST_LABELS = {
@@ -36,32 +36,22 @@ function riskLevel(sev) {
   return { label: 'MOD', color: 'var(--status-safe)' };
 }
 
-// Interpolate color from safe→warn→danger based on severity 0→1
 function sevColor(sev) {
   if (sev >= 0.7) return 'var(--status-danger)';
   if (sev >= 0.4) return 'var(--status-warn)';
   return 'var(--status-safe)';
 }
 
-// Count-up animation for resilience score
 function CountUpScore({ target }) {
   const motionVal = useMotionValue(0);
   const displayRef = useRef(null);
 
   useEffect(() => {
-    const controls = animate(motionVal, target, {
-      duration: 0.8,
-      ease: 'easeOut',
-    });
+    const controls = animate(motionVal, target, { duration: 0.8, ease: 'easeOut' });
     const unsub = motionVal.on('change', v => {
-      if (displayRef.current) {
-        displayRef.current.textContent = Math.round(v);
-      }
+      if (displayRef.current) displayRef.current.textContent = Math.round(v);
     });
-    return () => {
-      controls.stop();
-      unsub();
-    };
+    return () => { controls.stop(); unsub(); };
   }, [target]);
 
   return (
@@ -71,8 +61,10 @@ function CountUpScore({ target }) {
       style={{
         fontSize: 22,
         fontWeight: 300,
-        color: target >= 70 ? 'var(--status-safe)' :
-               target >= 40 ? 'var(--status-warn)' : 'var(--status-danger)',
+        fontFamily: "'JetBrains Mono', monospace",
+        color: target >= 70 ? 'var(--status-safe)'
+             : target >= 40 ? 'var(--status-warn)'
+             : 'var(--status-danger)',
       }}
     >
       0
@@ -80,7 +72,7 @@ function CountUpScore({ target }) {
   );
 }
 
-export default function StressTestView({ data }) {
+export default function StressTestView({ data, onBack }) {
   if (!data?.stress_results) return null;
 
   const results = data.stress_results;
@@ -88,26 +80,54 @@ export default function StressTestView({ data }) {
   const tests = Object.entries(results);
 
   return (
-    <div style={{
-      background: 'var(--bg-secondary)',
-      border: '1px solid var(--border-subtle)',
-      padding: '16px 20px',
-      marginBottom: 8,
-    }}>
+    <div style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+      {/* Header with BACK link */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'baseline',
         marginBottom: 16,
+        paddingBottom: 10,
+        borderBottom: '1px solid var(--border-subtle)',
       }}>
-        <div className="label">Resilience Profile</div>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-          <span className="label">Score:</span>
-          <CountUpScore target={resilience ?? 0} />
-          <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>/ 100</span>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+          <span style={{
+            fontSize: 9,
+            fontWeight: 500,
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            color: 'var(--text-tertiary)',
+          }}>
+            Stress Resilience
+          </span>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+            <CountUpScore target={resilience ?? 0} />
+            <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>/ 100</span>
+          </div>
         </div>
+
+        {onBack && (
+          <button
+            onClick={onBack}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--accent)',
+              fontSize: 10,
+              fontFamily: "'JetBrains Mono', monospace",
+              cursor: 'pointer',
+              letterSpacing: '0.08em',
+              padding: 0,
+            }}
+            onMouseEnter={e => { e.currentTarget.style.opacity = '0.7'; }}
+            onMouseLeave={e => { e.currentTarget.style.opacity = '1'; }}
+          >
+            ← Back to Results
+          </button>
+        )}
       </div>
 
+      {/* Stress test rows */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {tests.map(([testName, testData], i) => {
           const sev = severity(testData.delta);
@@ -119,11 +139,12 @@ export default function StressTestView({ data }) {
             <div key={testName} style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 12,
+              gap: 10,
               fontSize: 11,
             }}>
+              {/* Label */}
               <div style={{
-                width: 120,
+                width: 110,
                 flexShrink: 0,
                 color: 'var(--text-secondary)',
                 textTransform: 'uppercase',
@@ -134,14 +155,14 @@ export default function StressTestView({ data }) {
                 {TEST_LABELS[testName] || testName}
               </div>
 
+              {/* Animated bar */}
               <div style={{
                 flex: 1,
-                height: 12,
+                height: 10,
                 background: 'var(--bg-primary)',
                 position: 'relative',
                 overflow: 'hidden',
               }}>
-                {/* Bar fills left-to-right over 400ms, color transitions safe→danger */}
                 <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${sev * 100}%` }}
@@ -149,26 +170,24 @@ export default function StressTestView({ data }) {
                   style={{
                     height: '100%',
                     background: barColor,
-                    opacity: 0.75,
+                    opacity: 0.72,
                   }}
                 />
               </div>
 
+              {/* Impact text */}
               <div className="tabular-nums" style={{
-                width: 130,
+                width: 120,
                 flexShrink: 0,
                 color: 'var(--text-secondary)',
                 textAlign: 'right',
+                fontSize: 11,
               }}>
                 {impact}
               </div>
 
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                width: 50,
-                flexShrink: 0,
-              }}>
+              {/* Risk badge */}
+              <div style={{ display: 'flex', alignItems: 'center', width: 48, flexShrink: 0 }}>
                 <span className="status-dot" style={{ background: risk.color }} />
                 <span style={{ color: risk.color, fontSize: 10, fontWeight: 500 }}>
                   {risk.label}
