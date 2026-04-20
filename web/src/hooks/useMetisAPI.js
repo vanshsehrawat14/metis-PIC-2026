@@ -16,10 +16,11 @@ async function request(method, path, body = null) {
 }
 
 export function useMetisAPI() {
-  async function chat(message, conversationId = null) {
+  async function chat(message, conversationId = null, scenario = null) {
     return request('POST', '/chat', {
       message,
       conversation_id: conversationId,
+      ...(scenario ? { scenario } : {}),
     });
   }
 

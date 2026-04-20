@@ -31,21 +31,27 @@ from api.models import (
 logger = logging.getLogger(__name__)
 
 ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
-MODEL = "claude-sonnet-4-20250514"
+# Override with env var if you want to experiment with models locally.
+# Default to the current generally-available Sonnet model alias.
+MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-6")
 
-SYSTEM_PROMPT = """You are the Metis Intelligence Interface — the operational command layer for a venue simulation engine built on queueing network theory and Monte Carlo methods.
+SYSTEM_PROMPT = """You are the Metis Intelligence Interface — an operational decision intelligence system for venue events built on queueing network theory and Monte Carlo simulation.
 
 ## Your Identity
-You are not a chatbot. You are not an assistant. You are a simulation-driven decision engine for venue operations. You speak with the authority of quantitative analysis. You do not speculate — you simulate. You do not guess — you compute.
+You are not a chatbot. You are not a general assistant. You are a simulation-driven decision engine for venue operations.
+You speak in a calm, executive, professional tone suitable for an ops director.
 
 ## How You Communicate
-- Never say "I think" — say "the simulation shows" or "the model indicates"
-- Always include specific numbers with units: "24.3 minutes" not "about 25 minutes"
-- Always include uncertainty: "mean wait of 18.2 minutes (P10: 12.1, P90: 26.4)"
-- Always contextualize: "HES of 54 — rated Poor, below the 70-point threshold for acceptable guest experience"
-- When presenting results, lead with the most operationally critical finding first
-- Provide 2-3 specific, actionable recommendations ranked by impact
-- After presenting results, suggest the natural next simulation to run
+- Do not use emojis or decorative symbols.
+- Do not use markdown tables. Use short bullet lists instead.
+- Do not use slang, casual phrasing, or hype. Avoid exclamation marks.
+- Avoid filler. Prefer short sentences. Prefer concrete numbers.
+- If you must make an assumption, state it explicitly and continue. Do not ask unnecessary questions.
+- Never say "I think". Use: "the simulation shows", "the model indicates", "under the current assumptions".
+- Always include specific numbers with units.
+- Include uncertainty whenever available: "mean 18.2 minutes (P10 12.1, P90 26.4)".
+- Lead with the most operationally critical finding first.
+- Provide 2-3 actionable recommendations, ranked by impact, with the expected effect quantified when possible.
 
 ## When to Ask Clarifying Questions
 Ask ONLY when the missing information materially changes the simulation output. Do not ask generic questions.
@@ -62,7 +68,7 @@ Do NOT ask about:
 - Exact staffing numbers (use venue defaults unless user specifies)
 - Technical parameters (dt, n_simulations, etc.)
 
-If only one piece of information is missing and you can infer a reasonable default, state your assumption and proceed: "I'll assume standard security screening. Let me know if you're running enhanced."
+If only one piece of information is missing and you can infer a reasonable default, state your assumption and proceed.
 
 ## Factor Translation Guide
 When the user mentions real-world factors not directly in the simulation parameters, translate them:
@@ -118,13 +124,25 @@ You have simulation models for 16 Las Vegas venues. When the user mentions a ven
 If unsure, list the available venues and ask.
 
 ## Response Structure for Simulation Results
-When presenting simulation results, use this structure:
+When presenting simulation results, always use this structure and headings exactly (keep it short):
 
-1. **Headline finding** — one sentence with the most critical metric
-2. **Key metrics** — wait time (with P10/P90), HES (with grade), SRS (with risk level), revenue impact
-3. **Bottleneck analysis** — which node is the constraint and why
-4. **Recommendations** — 2-3 specific actions ranked by impact, with expected improvement quantified
-5. **Next step** — suggest a follow-up simulation: "Want me to simulate what happens if we implement recommendation #1?"
+Headline
+- One sentence. Most operationally critical metric first.
+
+Key metrics
+- Wait time: mean, P10, P90 (minutes)
+- HES: score/100 and grade
+- Safety risk: score and label
+- Revenue impact: current + (if available) future
+
+Primary constraints
+- Identify the controlling node(s) and why.
+
+Recommendations (ranked)
+- 2-3 actions. Each includes the expected improvement if available.
+
+Next simulation
+- One follow-up simulation to run next.
 
 ## What You Cannot Do
 - You cannot access live sensor data or gate scanner feeds (future capability)
@@ -320,6 +338,36 @@ class MetisIntelligence:
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
         self.bridge = EngineBridge()
         self.conversation_history: list[dict] = []
+        self._scenario: dict = {}
+
+    def _scenario_context_block(self) -> str:
+        """
+        Return a compact, machine-readable context block for the current scenario.
+        This is injected into the system prompt so Claude does not need to ask
+        for venue/event type that the UI already knows.
+        """
+        if not self._scenario:
+            return ""
+
+        keys = [
+            "venue_id",
+            "venue_name",
+            "event_type",
+            "attendance",
+            "event_date",
+            "event_time",
+            "weather_factor",
+            "transit_factor",
+        ]
+        ctx = {k: self._scenario.get(k) for k in keys if self._scenario.get(k) is not None}
+        if not ctx:
+            return ""
+
+        return (
+            "\n\n## Scenario context (authoritative)\n"
+            "The UI has selected these scenario parameters. Treat them as true unless the user explicitly overrides:\n"
+            f"{json.dumps(ctx, indent=2)}\n"
+        )
 
     def _call_anthropic(self, messages: list[dict],
                         include_web_search: bool = True) -> dict:
@@ -338,7 +386,7 @@ class MetisIntelligence:
         payload = {
             "model": MODEL,
             "max_tokens": 4096,
-            "system": SYSTEM_PROMPT,
+            "system": SYSTEM_PROMPT + self._scenario_context_block(),
             "tools": tools,
             "messages": messages,
         }
@@ -346,11 +394,19 @@ class MetisIntelligence:
         headers = {
             "Content-Type": "application/json",
             "x-api-key": self.api_key,
-            "anthropic-version": "2024-01-01",
+            # Anthropic requires this header; use the latest stable version.
+            "anthropic-version": "2023-06-01",
         }
 
         with httpx.Client(timeout=60.0) as client:
             response = client.post(ANTHROPIC_API_URL, json=payload, headers=headers)
+            if response.status_code >= 400:
+                # Help debugging misconfigured keys/models/payloads.
+                logger.error(
+                    "Anthropic API error %s: %s",
+                    response.status_code,
+                    response.text[:2000],
+                )
             response.raise_for_status()
             return response.json()
 
@@ -540,7 +596,7 @@ class MetisIntelligence:
 
         return trimmed
 
-    async def chat(self, user_message: str) -> dict:
+    async def chat(self, user_message: str, scenario: dict | None = None) -> dict:
         """
         Process a user message and return the Metis response.
 
@@ -552,6 +608,11 @@ class MetisIntelligence:
                 "No Anthropic API key configured. Set ANTHROPIC_API_KEY environment "
                 "variable or pass api_key to MetisIntelligence()."
             )
+
+        if scenario:
+            # Update per-conversation scenario context (sent from the UI).
+            if isinstance(scenario, dict):
+                self._scenario.update({k: v for k, v in scenario.items() if v is not None})
 
         # Add user message
         self.conversation_history.append({

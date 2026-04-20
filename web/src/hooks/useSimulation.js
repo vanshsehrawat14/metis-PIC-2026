@@ -23,6 +23,7 @@ export function useSimulation() {
   const [baselineResults, setBaselineResults] = useState(null);
   const [temporalData, setTemporalData] = useState(null);
   const [stressData, setStressData] = useState(null);
+  const [lastScenario, setLastScenario] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [viewMode, setViewMode] = useState('results'); // 'results' | 'stress'
   const [conversationId, setConversationId] = useState(null);
@@ -45,6 +46,7 @@ export function useSimulation() {
     abortRef.current = false;
     setIsProcessing(true);
     setBaselineResults(null);
+    setLastScenario(params);
 
     const venueLabel = params.venue_name || params.venue_id;
     const dateStr = params.event_date ? ` · ${params.event_date}${params.event_time ? ` ${params.event_time}` : ''}` : '';
@@ -104,7 +106,18 @@ export function useSimulation() {
     }
 
     try {
-      const response = await api.chat(text, conversationId);
+      const scenario = lastScenario ? {
+        venue_id: lastScenario.venue_id,
+        venue_name: lastScenario.venue_name,
+        event_type: lastScenario.event_type,
+        attendance: lastScenario.attendance,
+        event_date: lastScenario.event_date,
+        event_time: lastScenario.event_time,
+        weather_factor: lastScenario.weather_factor,
+        transit_factor: lastScenario.transit_factor,
+      } : null;
+
+      const response = await api.chat(text, conversationId, scenario);
       if (abortRef.current) return;
 
       setConversationId(response.conversation_id);
@@ -154,6 +167,7 @@ export function useSimulation() {
     if (isProcessing) return;
     abortRef.current = false;
     setIsProcessing(true);
+    setLastScenario(params);
 
     const venueLabel = params.venue_name || params.venue_id;
     addLog('→', `Stress test: ${venueLabel} · ${(params.event_type || '').toUpperCase()}`, 'user');
@@ -190,6 +204,7 @@ export function useSimulation() {
     setBaselineResults(null);
     setTemporalData(null);
     setStressData(null);
+    setLastScenario(null);
     setIsProcessing(false);
     setViewMode('results');
     setConversationId(null);
