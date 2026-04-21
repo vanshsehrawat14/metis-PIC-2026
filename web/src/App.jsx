@@ -16,6 +16,7 @@ import {
   stressTest,
   whatIf,
 } from "./utils/api";
+import { userFacingMessage, sanitizeForTicker } from "./utils/errors.js";
 
 const EVENT_OPTIONS = [
   { id: "nfl", name: "NFL Game", desc: "Stadium arrival peak" },
@@ -192,16 +193,6 @@ export default function App() {
   useEffect(() => {
     let isActive = true;
 
-    function formatBootstrapError(err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (/Failed to fetch|Load failed|NetworkError/i.test(msg) || (err instanceof TypeError && /fetch/.test(String(err)))) {
-        return (
-          `${msg} — Cannot reach the API. Confirm VITE_API_URL in the Vercel build matches your Railway URL, and set Railway CORS to include this origin (e.g. https://metis-industries.vercel.app).`
-        );
-      }
-      return msg;
-    }
-
     async function bootstrap() {
       setBootLoading(true);
       setErrorMessage("");
@@ -215,7 +206,7 @@ export default function App() {
           venuesResponse = await getVenues();
         } catch (err) {
           if (isActive) {
-            setErrorMessage(formatBootstrapError(err));
+            setErrorMessage(userFacingMessage(err));
           }
           return;
         }
@@ -281,12 +272,12 @@ export default function App() {
           setErrorMessage(
             (prev) =>
               prev ||
-              `Loaded venues; optional data failed: ${formatBootstrapError(/** @type {Error} */ (first.reason))}`,
+              `Loaded venues; optional data failed: ${userFacingMessage(/** @type {Error} */ (first.reason))}`,
           );
         }
       } catch (error) {
         if (isActive) {
-          setErrorMessage(formatBootstrapError(error));
+          setErrorMessage(userFacingMessage(error));
         }
       } finally {
         if (isActive) {
@@ -575,13 +566,7 @@ export default function App() {
         mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
       });
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      const hint =
-        /Failed to fetch|Load failed|NetworkError/i.test(msg) ||
-        (error instanceof TypeError && msg.includes("fetch"))
-          ? " Check that the API is up, Railway is not cold-starting, and CORS on Railway includes this site’s origin (e.g. https://metis-industries.vercel.app)."
-          : "";
-      setErrorMessage((msg || "Simulation failed") + hint);
+      setErrorMessage(userFacingMessage(error) || "Simulation failed");
       setPhase("setup");
     }
   }
@@ -757,7 +742,7 @@ export default function App() {
   if (bootLoading) {
     return (
       <div className="app">
-        <Header onNav={handleNav} health={health} />
+        <Header onNav={handleNav} health={health} bootComplete={!bootLoading} />
         <div className="loading-screen">
           <div className="loading-card">
             <div className="t-label accent">Boot Sequence</div>
@@ -771,7 +756,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Header onNav={handleNav} health={health} />
+      <Header onNav={handleNav} health={health} bootComplete={!bootLoading} />
       {errorMessage ? <ErrorStrip message={errorMessage} onDismiss={() => setErrorMessage("")} /> : null}
 
       {phase === "setup" ? (
@@ -1009,7 +994,7 @@ export default function App() {
   );
 }
 
-function Header({ onNav, health }) {
+function Header({ onNav, health, bootComplete }) {
   const [timestamp, setTimestamp] = useState(() => formatUtcClock(new Date()));
 
   useEffect(() => {
@@ -1021,6 +1006,19 @@ function Header({ onNav, health }) {
       window.clearInterval(timer);
     };
   }, []);
+
+  const engineLine = (() => {
+    if (!bootComplete) {
+      return "Loading engine…";
+    }
+    if (health?.status === "operational") {
+      return "Engine Online";
+    }
+    if (health) {
+      return "Engine Syncing";
+    }
+    return "API offline (fix CORS + VITE_API_URL)";
+  })();
 
   return (
     <header className="header">
@@ -1040,7 +1038,7 @@ function Header({ onNav, health }) {
       <div className="header-status">
         <div className="s-item">
           <span className="dot acc" />
-          <span>{health?.status === "operational" ? "Engine Online" : "Engine Syncing"}</span>
+          <span>{engineLine}</span>
         </div>
         <div className="s-item sep">|</div>
         <div className="s-item">{timestamp}</div>
@@ -1070,7 +1068,7 @@ function ErrorStrip({ message, onDismiss }) {
   return (
     <div className="error-strip">
       <span className="dot danger" />
-      <span>{message}</span>
+      <span>{userFacingMessage(message)}</span>
       <button className="error-dismiss" onClick={onDismiss}>
         Dismiss
       </button>
@@ -3099,12 +3097,20 @@ function buildTickerItems(runConfig, simulationResult, stressResult, health) {
     });
   }
 
+  const n =
+    health && typeof health === "object" && typeof health.venues_loaded === "number"
+      ? health.venues_loaded
+      : "—";
   items.push({
-    label: `${health?.venues_loaded || "—"} venue models online`,
+    label: `${n} venue models online`,
     tone: "acc",
   });
 
-  return items.length ? items : [{ label: "Metis command center ready", tone: "acc" }];
+  const out = items.length ? items : [{ label: "Metis command center ready", tone: "acc" }];
+  return out.map((item) => ({
+    ...item,
+    label: sanitizeForTicker(item.label),
+  }));
 }
 
 function buildStressRows(stressResult) {
