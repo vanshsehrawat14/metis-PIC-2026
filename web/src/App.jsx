@@ -435,41 +435,43 @@ export default function App() {
 
   async function handleRunSimulation() {
     if (!selectedVenueId) {
+      setErrorMessage("Select a venue before running a simulation.");
       return;
     }
 
-    const scenarioPayload = buildScenarioPayload(selectedVenueId, form);
-    const scenarioDescriptor = {
-      ...scenarioPayload,
-      venue_name: selectedVenueName,
-      factorMode: form.factorMode,
-      weather_display: form.weather,
-      transit_display: form.transit,
-      event_duration_hours: 3,
-      service_rate_tier: form.serviceRateTier,
-    };
-
-    const scenarioKey = buildScenarioKey(scenarioDescriptor);
-    activeScenarioKeyRef.current = scenarioKey;
-    autoStressKeyRef.current = "";
-
     setErrorMessage("");
-    setPhase("running");
-    setRunConfig(scenarioDescriptor);
-    setSimulationResult(null);
-    setTemporalResult(null);
-    setStressResult(null);
-    setWhatIfResult(null);
-    setCompareResult(null);
-    setAnalysisMode("perturb");
-    setSheetKey(null);
-    setLastRunId(null);
-    setShareStatus("idle");
-    setWhatIfForm(buildInitialWhatIfForm(selectedVenueDetail));
-    setCompareForm(buildInitialCompareForm(scenarioDescriptor));
-    resetChatState(selectedVenueName, setChatMessages, setConversationId, conversationId);
 
     try {
+      const scenarioPayload = buildScenarioPayload(selectedVenueId, form);
+      const scenarioDescriptor = {
+        ...scenarioPayload,
+        venue_name: selectedVenueName,
+        factorMode: form.factorMode,
+        weather_display: form.weather,
+        transit_display: form.transit,
+        event_duration_hours: 3,
+        service_rate_tier: form.serviceRateTier,
+      };
+
+      const scenarioKey = buildScenarioKey(scenarioDescriptor);
+      activeScenarioKeyRef.current = scenarioKey;
+      autoStressKeyRef.current = "";
+
+      setPhase("running");
+      setRunConfig(scenarioDescriptor);
+      setSimulationResult(null);
+      setTemporalResult(null);
+      setStressResult(null);
+      setWhatIfResult(null);
+      setCompareResult(null);
+      setAnalysisMode("perturb");
+      setSheetKey(null);
+      setLastRunId(null);
+      setShareStatus("idle");
+      setWhatIfForm(buildInitialWhatIfForm(selectedVenueDetail));
+      setCompareForm(buildInitialCompareForm(scenarioDescriptor));
+      resetChatState(selectedVenueName, setChatMessages, setConversationId, conversationId);
+
       const [simulationResponse, temporalResponse] = await Promise.all([
         simulate(scenarioPayload),
         simulateTemporal({ ...scenarioPayload, mode: "fast" }),
@@ -520,7 +522,13 @@ export default function App() {
         mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
       });
     } catch (error) {
-      setErrorMessage(error.message);
+      const msg = error instanceof Error ? error.message : String(error);
+      const hint =
+        /Failed to fetch|Load failed|NetworkError/i.test(msg) ||
+        (error instanceof TypeError && msg.includes("fetch"))
+          ? " Check that the API is up, Railway is not cold-starting, and CORS on Railway includes this site’s origin (e.g. https://metis-industries.vercel.app)."
+          : "";
+      setErrorMessage((msg || "Simulation failed") + hint);
       setPhase("setup");
     }
   }
@@ -1309,7 +1317,7 @@ function SetupScreen({
           </div>
         </div>
 
-        <button className="run-btn" onClick={onRun}>
+        <button type="button" className="run-btn" onClick={onRun}>
           <span>▸ Run simulation</span>
           <span className="run-meta">Monte Carlo · temporal · chat-ready</span>
         </button>
