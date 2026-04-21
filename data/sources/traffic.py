@@ -37,13 +37,30 @@ with open(_SRC_DIR / "ndot_counts.json", "r", encoding="utf-8") as _f:
 with open(_SRC_DIR / "rtc_transit.json", "r", encoding="utf-8") as _f:
     _RTC = json.load(_f)
 
-# Index NDOT corridors by venue for quick lookup
+# Index NDOT corridors by venue for quick lookup.
+# The schema stores venue association in one of four places:
+#   top-level     nearest_venue  : "allegiant_stadium"
+#   top-level     venues_served  : ["...", "..."]
+#   location      nearest_venue  : "allegiant_stadium"
+#   location      nearest_venues : ["...", "..."]
+# (historical drift — we accept all of them so the AADT actually reaches the engine.)
 _CORRIDOR_BY_VENUE: dict[str, list[dict]] = {}
 for _c in _NDOT["corridors"]:
-    _venues = _c.get("venues_served") or []
-    if isinstance(_c.get("nearest_venue"), str):
-        _venues = _venues + [_c["nearest_venue"]]
-    for _v in _venues:
+    _venues: list[str] = []
+    _top_served = _c.get("venues_served")
+    if isinstance(_top_served, list):
+        _venues.extend([v for v in _top_served if isinstance(v, str)])
+    _top_nearest = _c.get("nearest_venue")
+    if isinstance(_top_nearest, str):
+        _venues.append(_top_nearest)
+    _loc = _c.get("location") or {}
+    _loc_nearest = _loc.get("nearest_venue")
+    if isinstance(_loc_nearest, str):
+        _venues.append(_loc_nearest)
+    _loc_served = _loc.get("nearest_venues")
+    if isinstance(_loc_served, list):
+        _venues.extend([v for v in _loc_served if isinstance(v, str)])
+    for _v in dict.fromkeys(_venues):  # dedupe while preserving order
         _CORRIDOR_BY_VENUE.setdefault(_v, []).append(_c)
 
 # Transit accessibility scores — derived from proximity, frequency, and coverage.
@@ -71,44 +88,15 @@ _TRANSIT_SCORES: dict[str, float] = {
     "orleans_arena"              : 0.35,   # Route 201 (Tropicana) + hotel shuttle; west of Strip
 }
 
-# Major Las Vegas events calendar (partial; extend as needed)
-# Format: set of date strings "YYYY-MM-DD"
-# Source: CES website, NASCAR schedule, NFR schedule, F1 Las Vegas schedule
-_MAJOR_EVENT_DATES: set[str] = {
-    # CES 2024 (Jan 9-12)
-    "2024-01-09", "2024-01-10", "2024-01-11", "2024-01-12",
-    # CES 2025 (Jan 7-10)
-    "2025-01-07", "2025-01-08", "2025-01-09", "2025-01-10",
-    # CES 2026 (Jan 6-9)
-    "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09",
-    # EDC 2024 (May 17-19)
-    "2024-05-17", "2024-05-18", "2024-05-19",
-    # EDC 2025 (May 16-18)
-    "2025-05-16", "2025-05-17", "2025-05-18",
-    # NFR 2023 (Dec 7-16)
-    *[f"2023-12-{d:02d}" for d in range(7, 17)],
-    # NFR 2024 (Dec 5-14)
-    *[f"2024-12-{d:02d}" for d in range(5, 15)],
-    # F1 Las Vegas GP 2023 (Nov 16-19)
-    "2023-11-16", "2023-11-17", "2023-11-18", "2023-11-19",
-    # F1 Las Vegas GP 2024 (Nov 21-24)
-    "2024-11-21", "2024-11-22", "2024-11-23", "2024-11-24",
-    # F1 Las Vegas GP 2025 (Nov 20-23)
-    "2025-11-20", "2025-11-21", "2025-11-22", "2025-11-23",
-    # Super Bowl weekend 2024 (Feb 11)
-    "2024-02-11",
-    # Super Bowl weekend 2026 (Feb 8 — Super Bowl LX at Allegiant)
-    "2026-02-06", "2026-02-07", "2026-02-08",
-    # SEMA 2024 (Nov 5-8)
-    "2024-11-05", "2024-11-06", "2024-11-07", "2024-11-08",
-}
-
-_HOLIDAYS: set[str] = {
-    "2023-01-01", "2023-07-04", "2023-09-04", "2023-11-23", "2023-12-25",
-    "2024-01-01", "2024-07-04", "2024-09-02", "2024-11-28", "2024-12-25",
-    "2025-01-01", "2025-07-04", "2025-09-01", "2025-11-27", "2025-12-25",
-    "2026-01-01", "2026-07-04", "2026-09-07", "2026-11-26", "2026-12-25",
-}
+# ── Event calendar + holidays ─────────────────────────────────────────────────
+# Previous versions of this module hardcoded _MAJOR_EVENT_DATES and _HOLIDAYS.
+# Those hardcoded sets have been REPLACED by live API calls:
+#   - holidays_live.is_holiday()       → Nager.Date (free, no key, CC0)
+#   - events_live.is_major_event_date() → Ticketmaster Discovery API (needs key)
+# If Ticketmaster is unavailable (no API key), event-day detection degrades to
+# False and the caller sees provenance["available"]=False in the response.
+from data.sources.holidays_live import is_holiday as _live_is_holiday
+from data.sources.events_live import is_major_event_date as _live_is_major_event
 
 
 # ── Diurnal load profile ───────────────────────────────────────────────────────
@@ -144,15 +132,19 @@ def _diurnal_load(hour: int, is_weekend: bool) -> float:
     return base
 
 
-def _event_overlay(date_str: str, hour: int) -> float:
+def _event_overlay(date_str: str, hour: int) -> tuple[float, dict]:
     """
     Event-day traffic multiplier.
 
-    Returns a multiplier ≥ 1.0.
+    Returns (multiplier, provenance). Provenance dict includes the live-data
+    sources consulted for holiday and major-event lookups, so the caller can
+    surface whether the overlay came from live APIs or degraded fallbacks.
+
     Source: Las Vegas Stadium Authority EIS; Clark County RTP event traffic analysis.
     """
-    is_major = date_str in _MAJOR_EVENT_DATES
-    is_holiday = date_str in _HOLIDAYS
+    is_holiday, holiday_prov = _live_is_holiday(date_str)
+    is_major, event_prov = _live_is_major_event(date_str)
+
     dt = datetime.fromisoformat(f"{date_str}T{hour:02d}:00")
     is_weekend = dt.weekday() >= 5
 
@@ -163,7 +155,13 @@ def _event_overlay(date_str: str, hour: int) -> float:
         multiplier *= 1.20
     if is_weekend and hour >= 18:
         multiplier *= 1.12
-    return min(multiplier, 2.0)
+
+    provenance = {
+        "holidays": {"is_holiday": is_holiday, **holiday_prov},
+        "events":   {"is_major_event_date": is_major, **event_prov},
+        "weekend":  is_weekend,
+    }
+    return min(multiplier, 2.0), provenance
 
 
 def get_traffic_context(
@@ -196,8 +194,8 @@ def get_traffic_context(
     # Base load from diurnal profile
     base_load = _diurnal_load(hour, is_weekend)
 
-    # Event overlay
-    overlay = _event_overlay(date_str, hour)
+    # Event overlay — returns (multiplier, provenance dict)
+    overlay, overlay_prov = _event_overlay(date_str, hour)
 
     # Transit accessibility
     transit_score = _TRANSIT_SCORES.get(venue_id, 0.50)
@@ -242,9 +240,10 @@ def get_traffic_context(
         "traffic_factor"        : traffic_factor,
         "corridor_aadt"         : aadt,
         "corridor_id"           : corridor_id,
-        "is_major_event_date"   : date_str in _MAJOR_EVENT_DATES,
-        "is_holiday"            : date_str in _HOLIDAYS,
+        "is_major_event_date"   : overlay_prov["events"]["is_major_event_date"],
+        "is_holiday"            : overlay_prov["holidays"]["is_holiday"],
         "sources"               : sources,
+        "provenance"            : overlay_prov,
     }
 
 

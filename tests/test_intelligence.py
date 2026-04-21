@@ -366,12 +366,13 @@ class TestChatEndpoint:
         r = client.post("/chat", json={"message": "test"})
         assert r.status_code != 404
 
-    def test_chat_returns_500_without_key(self):
+    def test_chat_returns_503_without_key(self):
         from fastapi.testclient import TestClient
         from api.main import app
         client = TestClient(app)
         r = client.post("/chat", json={"message": "test"})
-        assert r.status_code == 500
+        # 503 Service Unavailable lets the UI render a "configure intelligence" hint
+        assert r.status_code == 503
         assert "API key" in r.json()["detail"]
 
     def test_delete_conversation(self):

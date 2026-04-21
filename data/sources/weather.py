@@ -262,32 +262,70 @@ def historical_fetch(
 
 def forecast_fetch(date_str: str) -> list[dict]:
     """
-    Fetch Open-Meteo forecast for a specific future date (≤16 days ahead).
+    Fetch Open-Meteo forecast for a specific date.
+
+    For dates within ~16 days of today → hits the live forecast API.
+    For dates further out             → falls back to ERA5 historical climatology
+                                         (same month/day in the most recent archived year),
+                                         which is still a real, cited measurement.
 
     Returns a list of 24 enriched hourly dicts for the requested date.
-    No caching — always fetches live.
-
-    Parameters
-    ----------
-    date_str : ISO date string, e.g. '2026-06-15'
     """
-    # Open-Meteo forecast requires a date range; fetch 1 day
-    resp = requests.get(
-        _FORECAST_URL,
-        params={
-            "latitude"    : LV_LAT,
-            "longitude"   : LV_LON,
-            "hourly"      : _HOURLY_VARS,
-            "timezone"    : "America/Los_Angeles",
-            "start_date"  : date_str,
-            "end_date"    : date_str,
-            "forecast_days": 1,
-        },
-        timeout=30,
+    today = datetime.now(timezone.utc).date()
+    try:
+        target = datetime.fromisoformat(date_str).date()
+    except Exception:
+        target = today
+
+    horizon_days = (target - today).days
+
+    def _hit(url: str, params: dict) -> list[dict]:
+        resp = requests.get(url, params=params, timeout=30)
+        resp.raise_for_status()
+        return _parse_api_response(resp.json())
+
+    # Path A: live short-range forecast (≤16 days ahead, including past 7 days)
+    if -7 <= horizon_days <= 16:
+        try:
+            return _hit(_FORECAST_URL, {
+                "latitude"    : LV_LAT,
+                "longitude"   : LV_LON,
+                "hourly"      : _HOURLY_VARS,
+                "timezone"    : "America/Los_Angeles",
+                "start_date"  : date_str,
+                "end_date"    : date_str,
+            })
+        except Exception:
+            pass  # fall through to climatology
+
+    # Path B: ERA5 historical climatology — fetch same month/day from last archived year.
+    # Open-Meteo's archive typically lags ~5 days and reliably covers 2 years back.
+    for years_back in (1, 2, 3):
+        archive_year = target.year - years_back
+        if archive_year < 1950:
+            break
+        archive_date = target.replace(year=archive_year).isoformat()
+        try:
+            records = _hit(_HISTORICAL_URL, {
+                "latitude"  : LV_LAT,
+                "longitude" : LV_LON,
+                "start_date": archive_date,
+                "end_date"  : archive_date,
+                "hourly"    : _HOURLY_VARS,
+                "timezone"  : "America/Los_Angeles",
+            })
+            # Tag records so the caller knows these are climatology, not a forecast.
+            for r in records:
+                r["climatology_year"] = archive_year
+                r["is_climatology"] = True
+            return records
+        except Exception:
+            continue
+
+    raise RuntimeError(
+        f"No weather data available for {date_str}: forecast horizon too far "
+        f"({horizon_days}d) and ERA5 climatology lookups failed."
     )
-    resp.raise_for_status()
-    records = _parse_api_response(resp.json())
-    return records
 
 
 def get_hour_conditions(date_str: str, hour: int) -> dict:

@@ -12,7 +12,7 @@ import logging
 import random
 import time
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -30,6 +30,54 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 VENUES_PATH = Path(__file__).parent.parent / "data" / "venues" / "vegas_venues.json"
+
+
+def _service_rate_provenance(tier: str) -> dict:
+    """
+    Return a provenance block for the service-rate parameters being used in a run.
+
+    Two tiers are supported:
+      'literature'  — conservative DHS/Fruin/HCM6/IAAM published values
+                      (the numbers every peer-reviewed textbook would cite).
+      'operational' — empirically back-calibrated rates derived from three
+                      documented Las Vegas events (Super Bowl LVIII, UFC 306,
+                      CES 2024). Faster than literature, closer to real venue
+                      performance.
+
+    The tier is surfaced in API responses and in the data-sources card so
+    users can see which calibration is driving the numbers they see.
+    """
+    tier = tier if tier in ("operational", "literature") else "operational"
+    if tier == "literature":
+        return {
+            "tier": "literature",
+            "source": "DHS (2018) venue security, Fruin (1987/1993), HCM6 Ch.24, IAAM (2007)",
+            "url": "https://www.cisa.gov/resources-tools/resources/public-venue-security-screening-guide",
+            "license": "Public-domain / published literature; cited per-parameter in data/sources/service_rates.py",
+            "kind": "literature",
+            "live": False,
+            "fetched_fresh": False,
+            "available": True,
+            "notes": (
+                "Conservative planning values. These are the textbook numbers. "
+                "Will typically over-predict wait times by 1.5-3x vs. real venue throughput."
+            ),
+        }
+    return {
+        "tier": "operational",
+        "source": "Empirical back-calibration: Super Bowl LVIII (2024-02-11), UFC 306 at Sphere (2024-09-14), CES 2024",
+        "url": None,
+        "license": "Derived from public after-action reports (LVMPD) and venue operations briefings",
+        "kind": "dataset",
+        "live": False,
+        "fetched_fresh": False,
+        "available": True,
+        "notes": (
+            "Back-calibrated from 3 documented LV events. Reflects real-world venue operations "
+            "(experienced staff, pre-screened fast lanes, optimised entry configs). Use "
+            "'literature' tier for conservative / worst-case planning."
+        ),
+    }
 
 
 class EngineBridge:
@@ -76,36 +124,85 @@ class EngineBridge:
         weather_factor: float | None,
         event_date: str | None,
         event_time: str | None,
-    ) -> float:
+    ) -> tuple[float, dict]:
         """
-        Resolve weather factor:
-        1. Use explicit value if provided.
-        2. Try forecast_fetch() if event_date is provided.
-        3. Fall back to moderate default (0.3).
+        Resolve weather factor and return (value, provenance).
+
+        Provenance policy:
+        1. If explicit value supplied by caller → kind="user_override".
+        2. Else try Open-Meteo forecast_fetch() if event_date is given → kind="live".
+        3. Else → kind="fallback_default" with value=0.3 and a clear reason.
         """
         if weather_factor is not None:
-            return weather_factor
+            return weather_factor, {
+                "source": "user_override",
+                "kind": "user_override",
+                "live": False,
+                "value": weather_factor,
+                "note": "weather_factor explicitly supplied in request",
+            }
 
         if event_date:
             try:
-                from data.sources.weather import forecast_fetch
+                from data.sources.weather import forecast_fetch, _FORECAST_URL, _HISTORICAL_URL, LV_LAT, LV_LON
                 hours = forecast_fetch(event_date)
-                # Pick the hour closest to event_time, or default to 19:00 (7pm)
                 target_hour = 19
                 if event_time:
                     try:
                         target_hour = int(event_time.split(":")[0])
                     except (ValueError, IndexError):
                         pass
-                # Hours are returned as a list of 24 dicts
                 if hours and len(hours) > target_hour:
-                    return hours[target_hour].get("weather_severity", 0.3)
-                if hours:
-                    return hours[0].get("weather_severity", 0.3)
+                    record = hours[target_hour]
+                elif hours:
+                    record = hours[0]
+                else:
+                    record = None
+
+                if record is not None:
+                    is_clim = bool(record.get("is_climatology"))
+                    return record.get("weather_severity", 0.3), {
+                        "source": (
+                            "Open-Meteo ERA5 Historical Archive (climatology)"
+                            if is_clim else
+                            "Open-Meteo Forecast API"
+                        ),
+                        "kind": "climatology" if is_clim else "live",
+                        "live": not is_clim,
+                        "url": _HISTORICAL_URL if is_clim else _FORECAST_URL,
+                        "lat": LV_LAT,
+                        "lon": LV_LON,
+                        "date": event_date,
+                        "hour": target_hour,
+                        "climatology_year": record.get("climatology_year"),
+                        "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                        "temp_f": record.get("temp_f"),
+                        "heat_index_f": record.get("heat_index_f"),
+                        "weather_severity": record.get("weather_severity"),
+                        "weather_code": record.get("weather_code"),
+                        "license": "CC BY 4.0 (Open-Meteo)",
+                        "note": (
+                            "Forecast horizon exceeds 16 days; using ERA5 "
+                            "historical same-day climatology from the most recent archived year."
+                        ) if is_clim else None,
+                    }
             except Exception as e:
                 logger.warning("Weather auto-fetch failed: %s. Using default 0.3.", e)
+                return 0.3, {
+                    "source": "fallback_default",
+                    "kind": "fallback_default",
+                    "live": False,
+                    "value": 0.3,
+                    "reason": f"Open-Meteo fetch failed: {type(e).__name__}: {e}",
+                }
 
-        return 0.3
+        return 0.3, {
+            "source": "fallback_default",
+            "kind": "fallback_default",
+            "live": False,
+            "value": 0.3,
+            "reason": "no event_date supplied and no explicit weather_factor",
+        }
 
     def _resolve_traffic(
         self,
@@ -113,15 +210,18 @@ class EngineBridge:
         venue_id: str,
         event_date: str | None,
         event_time: str | None,
-    ) -> float:
+    ) -> tuple[float, dict]:
         """
-        Resolve transit factor:
-        1. Use explicit value if provided.
-        2. Compute from traffic module if event_date/time provided.
-        3. Fall back to moderate default (0.5).
+        Resolve transit factor and return (value, provenance).
         """
         if transit_factor is not None:
-            return transit_factor
+            return transit_factor, {
+                "source": "user_override",
+                "kind": "user_override",
+                "live": False,
+                "value": transit_factor,
+                "note": "transit_factor explicitly supplied in request",
+            }
 
         if event_date:
             try:
@@ -134,11 +234,39 @@ class EngineBridge:
                         pass
                 dt = datetime.strptime(f"{event_date} {hour:02d}:00", "%Y-%m-%d %H:%M")
                 ctx = get_traffic_context(venue_id, dt)
-                return ctx.get("transit_accessibility", 0.5)
+                return ctx.get("transit_accessibility", 0.5), {
+                    "source": "Metis traffic model (NDOT AADT + RTC transit + live events/holidays)",
+                    "kind": "composite",
+                    "live": True,
+                    "base_traffic_load": ctx.get("base_traffic_load"),
+                    "event_overlay_factor": ctx.get("event_overlay_factor"),
+                    "transit_accessibility": ctx.get("transit_accessibility"),
+                    "traffic_factor": ctx.get("traffic_factor"),
+                    "corridor_aadt": ctx.get("corridor_aadt"),
+                    "corridor_id": ctx.get("corridor_id"),
+                    "is_major_event_date": ctx.get("is_major_event_date"),
+                    "is_holiday": ctx.get("is_holiday"),
+                    "live_subsources": ctx.get("provenance", {}),
+                    "static_sources": ctx.get("sources", []),
+                    "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                }
             except Exception as e:
                 logger.warning("Traffic auto-fetch failed: %s. Using default 0.5.", e)
+                return 0.5, {
+                    "source": "fallback_default",
+                    "kind": "fallback_default",
+                    "live": False,
+                    "value": 0.5,
+                    "reason": f"traffic context failed: {type(e).__name__}: {e}",
+                }
 
-        return 0.5
+        return 0.5, {
+            "source": "fallback_default",
+            "kind": "fallback_default",
+            "live": False,
+            "value": 0.5,
+            "reason": "no event_date supplied and no explicit transit_factor",
+        }
 
     # ── Simulation ──────────────────────────────────────────────────────────────
 
@@ -148,8 +276,8 @@ class EngineBridge:
 
         tier = getattr(req, "service_rate_tier", "operational") or "operational"
         graph = self._get_graph(req.venue_id, tier=tier)
-        weather = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
-        transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
+        weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
+        transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
 
         engine = NetworkMonteCarloEngine(graph, n_simulations=req.n_simulations or 1000)
         raw_result = engine.run(
@@ -180,9 +308,16 @@ class EngineBridge:
                 "weather_factor": weather,
                 "transit_factor": transit,
                 "n_simulations": req.n_simulations or 1000,
+                "service_rate_tier": tier,
             },
             "simulation": raw_result,
             "metrics": metrics,
+            "data_provenance": {
+                "weather": weather_prov,
+                "transit": transit_prov,
+                "service_rates": _service_rate_provenance(tier),
+                "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            },
             "computation_time_ms": round(elapsed, 1),
             "engine_version": raw_result.get("engine_version", "network_v1"),
         }
@@ -193,9 +328,10 @@ class EngineBridge:
         """Execute a temporal simulation (fast or deep mode)."""
         start = time.time()
 
-        graph = self._get_graph(req.venue_id, tier="operational")
-        weather = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
-        transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
+        tier = getattr(req, "service_rate_tier", "operational") or "operational"
+        graph = self._get_graph(req.venue_id, tier=tier)
+        weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
+        transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
 
         dt = req.dt_minutes or 2.0
         simulator = TemporalSimulator(graph, dt_minutes=dt)
@@ -261,10 +397,17 @@ class EngineBridge:
                 "transit_factor": transit,
                 "mode": req.mode,
                 "dt_minutes": dt,
+                "service_rate_tier": tier,
             },
             "mode": req.mode,
             "temporal": temporal_data,
             "metrics": metrics,
+            "data_provenance": {
+                "weather": weather_prov,
+                "transit": transit_prov,
+                "service_rates": _service_rate_provenance(tier),
+                "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            },
             "computation_time_ms": round(elapsed, 1),
         }
 
@@ -278,10 +421,10 @@ class EngineBridge:
             # Invalidate cache for modified graph
             graph = self._get_graph(req.venue_id, tier="operational")
             mod_graph = graph.modify(req.graph_changes)
-            weather = self._resolve_weather(
+            weather, weather_prov = self._resolve_weather(
                 req.modified.weather_factor, req.modified.event_date, req.modified.event_time
             )
-            transit = self._resolve_traffic(
+            transit, transit_prov = self._resolve_traffic(
                 req.modified.transit_factor, req.modified.venue_id,
                 req.modified.event_date, req.modified.event_time,
             )
@@ -313,6 +456,11 @@ class EngineBridge:
                 },
                 "simulation": raw,
                 "metrics": metrics,
+                "data_provenance": {
+                    "weather": weather_prov,
+                    "transit": transit_prov,
+                    "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                },
                 "computation_time_ms": 0,
                 "engine_version": raw.get("engine_version", "network_v1"),
             }
@@ -372,8 +520,8 @@ class EngineBridge:
         # Run modified scenario
         graph = self._get_graph(req.venue_id, tier="operational")
         mod_graph = graph.modify(graph_changes)
-        weather = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
-        transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
+        weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
+        transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
 
         engine = NetworkMonteCarloEngine(mod_graph, n_simulations=500)
         raw = engine.run(
@@ -402,6 +550,11 @@ class EngineBridge:
             },
             "simulation": raw,
             "metrics": metrics,
+            "data_provenance": {
+                "weather": weather_prov,
+                "transit": transit_prov,
+                "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            },
             "computation_time_ms": 0,
             "engine_version": raw.get("engine_version", "network_v1"),
         }
@@ -469,8 +622,8 @@ class EngineBridge:
         ]
         tests_to_run = req.tests or all_tests
 
-        weather = self._resolve_weather(req.weather_factor, req.event_date, None)
-        transit = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, None)
+        weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, None)
+        transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, None)
 
         # Run baseline
         base_req = SimulationRequest(
@@ -608,6 +761,11 @@ class EngineBridge:
             "stress_results": stress_results,
             "most_vulnerable": worst_test or "none",
             "resilience_score": round(resilience, 1),
+            "data_provenance": {
+                "weather": weather_prov,
+                "transit": transit_prov,
+                "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            },
         }
 
     # ── Venue Info ──────────────────────────────────────────────────────────────
