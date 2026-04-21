@@ -80,6 +80,13 @@ All components have free tiers sufficient for the pitch window.
    - **Build command**: `npm run build`
    - **Build output directory**: `dist`
    - **Root directory**: `web`
+   - **Deploy command**: **leave empty** (do not set `npx wrangler deploy`).
+     Git-connected Pages uploads `dist` for you after the build. Running
+     `wrangler deploy` targets **Workers** and fails with “Missing entry-point”
+     for this SPA. Optional `web/wrangler.toml` is for metadata/vars only.
+
+   If your project already has a deploy command set, open **Settings → Builds &
+   deployments** and **clear** the deploy command field, then redeploy.
 3. Environment variables (build & runtime):
    - `VITE_API_URL` → `https://metis-api-production.up.railway.app`
    - `VITE_SENTRY_DSN` (optional)
