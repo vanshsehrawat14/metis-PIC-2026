@@ -1,16 +1,42 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useMetisAPI } from './useMetisAPI';
+
+const CHAT_ID_KEY = 'metis.conversation_id';
+
+function readStoredConversationId() {
+  try {
+    return window.localStorage.getItem(CHAT_ID_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredConversationId(id) {
+  try {
+    if (id) window.localStorage.setItem(CHAT_ID_KEY, id);
+    else window.localStorage.removeItem(CHAT_ID_KEY);
+  } catch {
+    // swallow — private-mode browsers block localStorage; chat still works in-memory.
+  }
+}
 
 export function useChat() {
   const [messages, setMessages] = useState([]);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [conversationId, setConversationId] = useState(null);
+  const [conversationId, setConversationId] = useState(readStoredConversationId);
   const [simulationResults, setSimulationResults] = useState(null);
   const [temporalData, setTemporalData] = useState(null);
   const [stressTestData, setStressTestData] = useState(null);
   const [activeTools, setActiveTools] = useState([]);
   const api = useMetisAPI();
   const abortRef = useRef(false);
+
+  // Persist the conversation id so chat survives page refresh / device-switch
+  // when the backend is wired to Supabase (write-through cache rehydrates
+  // the Anthropic message history server-side).
+  useEffect(() => {
+    writeStoredConversationId(conversationId);
+  }, [conversationId]);
 
   const sendMessage = useCallback(async (text) => {
     if (!text.trim() || isProcessing) return;
@@ -79,9 +105,14 @@ export function useChat() {
       };
       setMessages(prev => [...prev, metisMsg]);
     } catch (err) {
+      const raw = String(err?.message || err || '');
+      const isNoKey = /Anthropic API key/i.test(raw);
+      const content = isNoKey
+        ? 'The chat requires an Anthropic API key. Copy `.env.example` to `.env` at the project root, paste your key after `ANTHROPIC_API_KEY=`, then restart the backend. The key stays on your machine and is git-ignored.'
+        : `System error: ${raw}. Verify the FastAPI backend is running at http://127.0.0.1:8000.`;
       const errorMsg = {
         role: 'assistant',
-        content: `System error: ${err.message}. Ensure the FastAPI backend is running on localhost:8000 and ANTHROPIC_API_KEY is set.`,
+        content,
         isError: true,
         timestamp: Date.now(),
       };
@@ -100,6 +131,7 @@ export function useChat() {
     setMessages([]);
     setIsProcessing(false);
     setConversationId(null);
+    writeStoredConversationId(null);
     setSimulationResults(null);
     setTemporalData(null);
     setStressTestData(null);

@@ -1,0 +1,19 @@
+# ─── Cloudflare Pages configuration ────────────────────────────────────────
+# Cloudflare Pages reads this when the Pages project uses the wrangler
+# workflow (either via `wrangler pages deploy` or the dashboard detecting
+# this file). Projects created via the dashboard can alternatively set
+# these values under "Build settings".
+
+name = "metis"
+compatibility_date = "2025-04-01"
+pages_build_output_dir = "dist"
+
+# Build command: `npm run build` (produces ./dist)
+# Root directory:   `web`
+# Output directory: `dist`
+
+# Environment variables (set in the dashboard, not here):
+#   VITE_API_URL                  = https://metis-api.up.railway.app
+#   VITE_SENTRY_DSN               (optional)
+#   VITE_SENTRY_ENVIRONMENT       (optional, default "production")
+#   VITE_SENTRY_TRACES_SAMPLE_RATE (optional, default 0.1)

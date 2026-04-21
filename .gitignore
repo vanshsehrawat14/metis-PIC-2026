@@ -27,3 +27,19 @@ data/cache/
 # Node / Frontend
 web/node_modules/
 web/dist/
+
+# Local scratch / process output (never committed)
+_audit_report.json
+_uvicorn.out
+_uvicorn.err
+_vite.out
+_chat_test.json
+_sim.json
+_audit_probe.py
+_audit_deep.py
+_audit_final.py
+_erlang_verify.py
+
+# Docker / deploy local scratch
+.env.local
+.env.production

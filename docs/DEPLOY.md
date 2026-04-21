@@ -1,0 +1,135 @@
+# Metis — Deploying to Production
+
+This document walks through the one-time setup for hosting Metis publicly with
+persistence, shareable run URLs, and error tracking.
+
+Stack:
+
+```
+  Cloudflare Pages (React SPA)
+          │
+          ▼  /api/*
+  Railway (FastAPI)
+          │
+          ▼
+  Supabase (Postgres + Storage)
+          │
+          ▼
+  Sentry (errors)
+```
+
+All components have free tiers sufficient for the pitch window.
+
+---
+
+## 1. Supabase — persistence
+
+1. Create a project at [supabase.com/dashboard](https://supabase.com/dashboard).
+2. Open the SQL editor and paste the contents of
+   [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql).
+   Run it. You should see three tables (`runs`, `conversations`,
+   `scenario_library`) plus one storage bucket (`exports`).
+3. From the project settings, copy:
+   - **Project URL** → `SUPABASE_URL`
+   - **`service_role` secret** (Settings → API) → `SUPABASE_SERVICE_KEY`
+   > Important: use the `service_role` key, not the `anon` key. The backend
+   > is the only caller and this key bypasses RLS so we don't need per-row
+   > policies for the pitch deploy.
+4. Seed the scenario library locally:
+   ```bash
+   # requires SUPABASE_URL + SUPABASE_SERVICE_KEY in .env
+   python supabase/seed.py
+   ```
+   You should see five scenarios upserted: Super Bowl LVIII, UFC 306,
+   CES 2026, F1 Las Vegas GP, Raiders Sunday.
+
+---
+
+## 2. Railway — FastAPI backend
+
+1. Create a new project at [railway.app/new](https://railway.app/new) and
+   connect this GitHub repo.
+2. Railway will auto-detect the [`Dockerfile`](../Dockerfile) and
+   [`railway.toml`](../railway.toml). Confirm the build uses the Dockerfile.
+3. In the Railway service settings, add environment variables:
+   - `ANTHROPIC_API_KEY` (required for `/chat`)
+   - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (required for persistence)
+   - `CORS_ALLOWED_ORIGINS` — pin this to your Cloudflare Pages URL once you
+     have it, e.g. `https://metis.pages.dev`
+   - `SENTRY_DSN` (optional)
+   - `TICKETMASTER_API_KEY` (optional)
+4. Deploy. The healthcheck should go green within ~60s.
+5. Note the generated URL (looks like `metis-api-production.up.railway.app`).
+   This is your `VITE_API_URL`.
+
+> Local docker test:
+> ```bash
+> docker build -t metis-api .
+> docker run -p 8000:8000 --env-file .env metis-api
+> curl http://localhost:8000/health
+> ```
+
+---
+
+## 3. Cloudflare Pages — React SPA
+
+1. Create a Pages project at [dash.cloudflare.com](https://dash.cloudflare.com) →
+   Workers & Pages → Create → Pages.
+2. Connect the repo. Build settings:
+   - **Framework preset**: `None` (Vite)
+   - **Build command**: `npm run build`
+   - **Build output directory**: `dist`
+   - **Root directory**: `web`
+3. Environment variables (build & runtime):
+   - `VITE_API_URL` → `https://metis-api-production.up.railway.app`
+   - `VITE_SENTRY_DSN` (optional)
+4. Deploy. First build takes ~3 minutes.
+5. Verify at `https://<project>.pages.dev`:
+   - landing page shows the canonical scenario strip (means Supabase is reachable)
+   - click one, press Run, confirm a Share button appears with a `/runs/<uuid>` URL
+   - open that URL in an incognito window — should render the same result
+
+SPA routing is handled by [`web/public/_redirects`](../web/public/_redirects)
+so deep links like `/runs/abc-123` resolve correctly on refresh.
+
+Once Pages is live, go back to Railway and pin `CORS_ALLOWED_ORIGINS` to the
+Pages URL.
+
+---
+
+## 4. Sentry (optional but recommended)
+
+1. Create a project at [sentry.io](https://sentry.io). Pick "Python / FastAPI"
+   for the backend project and "React" for the frontend project.
+2. Copy each project's DSN.
+3. In Railway, set `SENTRY_DSN` to the backend DSN.
+4. In Cloudflare Pages, set `VITE_SENTRY_DSN` to the frontend DSN.
+5. Redeploy both.
+
+To force a test error and confirm both sides are wired, visit
+`/__sentry-test` (not implemented by default — you can add a throw in a dev
+build if you want to see it catch).
+
+---
+
+## 5. Custom domain (optional)
+
+- Cloudflare Pages: Project → Custom domains → add `metis.yourdomain.com`.
+  DNS is automatic if your domain is already on Cloudflare.
+- Railway: Service → Settings → Custom domain → add
+  `api.metis.yourdomain.com`. Update `VITE_API_URL` on Cloudflare to match.
+
+---
+
+## Verification checklist
+
+After all four steps:
+
+1. `GET https://metis-api.../health` returns `persistence.configured: true`,
+   `persistence.reachable: true`, and `intelligence.available: true`.
+2. From the SPA, running a simulation produces a `/runs/<uuid>` URL.
+3. Opening that URL in an incognito window renders the same scenario.
+4. Chat survives a full page refresh (localStorage carries the
+   `conversation_id`; backend rehydrates from Supabase).
+5. Sentry receives a forced error (if configured).
+6. The landing page shows all five canonical scenarios from the seed.

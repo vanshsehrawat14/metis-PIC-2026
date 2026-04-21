@@ -60,8 +60,21 @@ export function useMetisAPI() {
     return request('DELETE', `/chat/${conversationId}`);
   }
 
+  async function getRun(runId) {
+    return request('GET', `/runs/${runId}`);
+  }
+
+  async function listScenarios() {
+    return request('GET', '/scenarios');
+  }
+
+  async function getScenario(slug) {
+    return request('GET', `/scenarios/${slug}`);
+  }
+
   return {
     chat, simulate, simulateTemporal, stressTest, whatIf,
     getVenues, getVenue, getSpecs, getHealth, deleteConversation,
+    getRun, listScenarios, getScenario,
   };
 }

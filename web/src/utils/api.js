@@ -38,6 +38,10 @@ export function getSpecs() {
   return request("GET", "/specs");
 }
 
+export function getDataSources() {
+  return request("GET", "/data/sources");
+}
+
 export function simulate(payload) {
   return request("POST", "/simulate", payload);
 }
@@ -64,4 +68,16 @@ export function chat(payload) {
 
 export function clearConversation(conversationId) {
   return request("DELETE", `/chat/${conversationId}`);
+}
+
+export function getRun(runId) {
+  return request("GET", `/runs/${runId}`);
+}
+
+export function listScenarios() {
+  return request("GET", "/scenarios");
+}
+
+export function getScenario(slug) {
+  return request("GET", `/scenarios/${slug}`);
 }

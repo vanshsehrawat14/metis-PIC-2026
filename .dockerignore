@@ -1,0 +1,38 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Frontend build artifacts — deployed separately on Cloudflare Pages.
+web/node_modules
+web/dist
+
+# Local agent / planning / IDE scratch
+.cursor
+.vscode
+.idea
+agent-transcripts
+terminals
+plans
+
+# Editor backups / OS junk
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Streamlit cache
+.streamlit
+
+# Pitch / documentation extras that don't belong in the image
+*.pdf

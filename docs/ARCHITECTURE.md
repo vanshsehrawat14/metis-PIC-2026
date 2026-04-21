@@ -1,0 +1,233 @@
+# Metis — System Architecture
+
+Concise technical reference for engineers reading the codebase for the first
+time. For runtime / deploy details see [`DEPLOY.md`](./DEPLOY.md); for data
+provenance see [`data_sources.md`](./data_sources.md).
+
+---
+
+## 1. High-level topology
+
+```
+┌─────────────────────────┐     ┌────────────────────────────┐
+│  Cloudflare Pages       │     │  Railway (Docker)          │
+│  React 18 + Vite SPA    │ ──▶ │  FastAPI (uvicorn)         │
+│  MONOLITH design system │ /api│  ├─ api/main.py            │
+└───────────┬─────────────┘     │  ├─ api/intelligence.py    │
+            │                   │  ├─ api/engine_bridge.py   │
+            │ localStorage      │  ├─ api/persistence.py     │
+            │ (conversation_id) │  └─ simulation/*           │
+            ▼                   └─────────┬──────────────────┘
+      Share URL /runs/:id                 │
+                                          ├──▶ Supabase Postgres
+                                          │     (runs, conversations,
+                                          │      scenario_library, exports)
+                                          ├──▶ Anthropic Claude Sonnet
+                                          │     (tool-use LLM)
+                                          ├──▶ Open-Meteo  (weather)
+                                          ├──▶ Nager.Date  (US holidays)
+                                          ├──▶ Ticketmaster Discovery
+                                          │     (live event calendar)
+                                          └──▶ Sentry (optional)
+```
+
+Single-process FastAPI. No message queue, no Redis, no worker pool — every
+request is CPU-bound Monte Carlo that finishes inside the HTTP timeout (FAST
+mode ≈ 450ms, DEEP mode ≈ 8s).
+
+---
+
+## 2. Request lifecycle
+
+### 2a. `POST /simulate` (and its variants)
+
+```
+Client → FastAPI router → api.models.SimulationRequest
+  → api.engine_bridge.EngineBridge.run_simulation()
+    → resolve venue profile + graph from data/venues/
+    → fetch live context (weather, holidays, events, traffic)
+    → simulation.network.QueueingNetworkSolver
+        (Erlang-C log-space, Allen-Cunneen, Whitt QNA variance)
+    → simulation.metrics.compute_full_metrics
+        (Fruin LOS, HES, SRS, revenue, recommendations)
+  → SimulationResponse(...)
+  → if req.save == true: api.persistence.save_run(...)
+  → return run_id back to client, which sets /runs/:id in the URL
+```
+
+### 2b. `POST /chat`
+
+```
+Client → FastAPI → api.intelligence.MetisIntelligence.chat()
+  → Anthropic messages.create(tools=[
+        run_simulation, run_temporal_simulation, run_what_if,
+        run_stress_tests, get_venue_info, get_engine_specs,
+        web_search
+     ])
+  → tool_use loop — Claude chooses tools, FastAPI executes them against
+    engine_bridge, results trimmed to top-5 bottleneck nodes, sent back
+  → final assistant text
+  → persist conversation via api.persistence.save_conversation(id, msgs)
+```
+
+An in-memory `MetisIntelligence` instance acts as a write-through cache so
+latency doesn't pay for Supabase on every turn.
+
+### 2c. `GET /runs/:id`
+
+Read-only fetch from Supabase `runs` table. Frontend hydrates the same UI
+as a fresh run — the "Fork this scenario" button lets a viewer edit and
+re-run.
+
+---
+
+## 3. Simulation engine detail
+
+The core math lives under `simulation/`:
+
+| File | Responsibility |
+|---|---|
+| `network.py` | `QueueingNetworkSolver` — 39-node G/G/s graph per venue. Erlang-C in log-space (log-sum-exp over iterative `log(a^k/k!)`). Allen-Cunneen correction `(c_a² + c_s²)/2`. Whitt QNA fixed-point iteration to propagate variance across routing matrix. |
+| `temporal.py` | `TemporalSimulator` — Beta-distribution arrival profiles per event type (NFL, concert, convention, …). Exponential egress with early-leaver trickle. FAST vs DEEP mode. |
+| `metrics.py` | `compute_full_metrics` — Fruin HCM6 LOS A–F, Safety Risk (crush sigmoid + flow capacity + evacuation time), Revenue Impact (concession/merch/future-ticket with NAC benchmarks), Enhanced HES (multiplicative Human Experience Score). Generates prioritized recommendations. |
+| `engine.py` | Legacy single-node Kingman — kept for unit-testing the math primitives. Not on the hot path. |
+
+Service rates come from two tiers, each with explicit provenance:
+
+- **Literature** — DHS / HCM6 / Fruin published values (conservative,
+  citable).
+- **Operational** — back-calibrated from Las Vegas event post-mortems where
+  available (Super Bowl LVIII, UFC 306, CES, F1, Raiders Sunday).
+
+The tier is a request parameter and is echoed back in `data_provenance`
+so every number in the UI carries its own lineage.
+
+---
+
+## 4. Persistence schema (Supabase)
+
+Three tables, one storage bucket. Migration file:
+[`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql).
+
+| Table | Purpose |
+|---|---|
+| `runs` | Every saved simulation — full request + response JSON, indexed headline metrics (`hes`, `srs`, `wait_mean`) for list views. Powers `/runs/:id`. |
+| `conversations` | Persistent LLM chat history, keyed by `conversation_id`. Frontend bootstraps this ID from `localStorage`. |
+| `scenario_library` | Curated canonical scenarios (Super Bowl LVIII, UFC 306, CES, F1, Raiders). Powers the landing-page scenario strip and `/scenarios`. |
+| `exports` (storage) | Reserved for PDF / CSV exports. Not yet wired. |
+
+RLS is intentionally disabled — anonymous read/write is fine without auth.
+The server holds the `service_role` key; the browser never sees it. When
+auth is added, RLS can be re-enabled with minimal schema change.
+
+Everything on the backend is **optional** — `api/persistence.py` no-ops
+gracefully when `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` are unset, so local
+dev is zero-config.
+
+---
+
+## 5. Live data sources
+
+All implemented under `data/sources/`, each exposing a uniform
+`source_status()` dict (`{source, kind, url, last_fetched, ...}`) so the
+`/data/sources` endpoint can surface freshness in the UI.
+
+| Module | What it fetches | Failure mode |
+|---|---|---|
+| `weather.py` | Open-Meteo ERA5 (history) + forecast (≤16 days). | Climatology fallback (NOAA normals) for far-future dates. |
+| `holidays_live.py` | Nager.Date public holidays. | Cached last-good + static fallback list. |
+| `events_live.py` | Ticketmaster Discovery concurrent Las Vegas events. | Returns `available=false`; no fabrication. |
+| `traffic.py` | NDOT AADT + RTC transit baselines. | Static registry fallback with confidence flags. |
+| `service_rates.py` | Literature + operational service rates. | N/A — bundled with repo. |
+
+Every piece of data shown in the UI carries a `provenance` block. No
+hidden defaults.
+
+---
+
+## 6. Frontend
+
+React 18 + Vite. Single-page app, three routes, zero framework bloat:
+
+| Route | Component |
+|---|---|
+| `/` | Setup + run UI. Fetches `/scenarios` on mount and renders `ScenarioLibraryStrip`. |
+| `/runs/:id` | Hydrates a saved run via `GET /runs/:id`. Same presentation as a fresh run, with "Fork this scenario" CTA. |
+
+Design system: **MONOLITH**.
+
+- `#07080E` near-black blue-shifted canvas, 1px borders, no radii.
+- JetBrains Mono for data, Instrument Serif for the wordmark.
+- 6px colored status dots, 2px pulse on processing, 200ms opacity fades.
+- No skeuomorphism, no gradients as decoration. Data is the hero.
+
+Key custom hooks:
+
+| Hook | Purpose |
+|---|---|
+| `useSimulation` | Form state, live-data fetch, `POST /simulate` with `save:true`, stashes `run_id`, exposes `loadRun(id)` for route hydration. |
+| `useChat` | `POST /chat`, bootstraps `conversation_id` from `localStorage`, maintains it across refreshes. |
+| `useMetisAPI` | Thin wrappers for `getRun`, `listScenarios`, `getScenario`, `getVenues`, etc. |
+
+Sentry (`@sentry/react`) is DSN-gated via `VITE_SENTRY_DSN` so local dev
+is silent.
+
+---
+
+## 7. Testing
+
+```
+tests/
+├── test_network.py            Erlang-C + QNA variance math
+├── test_temporal.py           Beta arrivals, egress, HES/SRS
+├── test_metrics.py            Fruin LOS, revenue, recommendations
+├── test_engine_bridge.py      Parameter resolution, graph caching
+├── test_api.py                FastAPI endpoints (TestClient)
+└── test_intelligence.py       LLM tool-use loop, error paths
+```
+
+Run the full suite:
+
+```bash
+pytest tests/ -q
+# → 164 passed
+```
+
+The intelligence tests expect `ANTHROPIC_API_KEY` to be **unset** — they
+verify the 503 path. If you run them in a shell that's already got a key
+loaded, one test will flip to 200. Unset it first:
+
+```bash
+# Windows PowerShell
+Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+# macOS/Linux
+unset ANTHROPIC_API_KEY
+```
+
+---
+
+## 8. Adding a venue / scenario / data source
+
+1. **New venue** — append to `data/venues/vegas_venues.json` with
+   `confidence`, capacity, gate counts, corridor references. Regenerate
+   graph via `EngineBridge._graph_cache` (automatic on next request).
+2. **New canonical scenario** — edit `supabase/seed.py`, re-run
+   `python supabase/seed.py`. The `upsert` is keyed on `slug`.
+3. **New live data source** — create `data/sources/<name>.py` implementing
+   `fetch(...)` + `source_status()`. Register it in
+   `data/sources/registry.py` with `kind ∈ {live, cached, climatology,
+   dataset, literature, fallback, user_override}`.
+
+---
+
+## 9. Non-goals (for now)
+
+These are explicitly out of scope for the pitch build. Each is a
+one-afternoon follow-up when needed:
+
+- User accounts / Supabase Auth / RLS
+- Redis / dedicated cache layer
+- Multi-instance horizontal scaling (current `EngineBridge._graph_cache`
+  is in-process)
+- Admin dashboard / usage analytics
+- PDF / CSV export pipeline (bucket exists, wiring pending)

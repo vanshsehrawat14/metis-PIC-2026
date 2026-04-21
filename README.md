@@ -105,17 +105,52 @@ Claude translates real-world factors (concurrent events, road closures, demograp
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/chat` | Natural language → simulation → natural language |
-| POST | `/simulate` | Monte Carlo network simulation |
+| POST | `/simulate` | Monte Carlo network simulation (set `save: true` for a shareable `run_id`) |
 | POST | `/simulate/temporal` | Time-resolved event lifecycle |
 | POST | `/scenario/compare` | Compare two scenario configurations |
 | POST | `/scenario/what-if` | Apply perturbation, compare to baseline |
 | POST | `/stress-test` | 6 predefined stress scenarios + resilience score |
+| GET | `/runs/{run_id}` | Fetch a persisted run (shareable URL backend) |
+| GET | `/scenarios` | Curated canonical scenario library |
+| GET | `/scenarios/{slug}` | Single scenario preset |
 | GET | `/venues` | All 16 Las Vegas venue profiles |
 | GET | `/venues/{venue_id}` | Venue detail + graph topology |
 | GET | `/specs` | Engine technical specification |
-| GET | `/health` | System health check |
+| GET | `/data/sources` | Full data-source registry with freshness + provenance |
+| GET | `/health` | System health check (intelligence, persistence, data-source summary) |
 
 Interactive docs at **http://localhost:8000/docs**.
+
+---
+
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — topology, request
+  lifecycles, simulation math, persistence schema, frontend structure.
+- [`docs/DEPLOY.md`](docs/DEPLOY.md) — end-to-end hosting walkthrough
+  (Cloudflare Pages + Railway + Supabase + Sentry), ~1 hour to live URL.
+- [`docs/data_sources.md`](docs/data_sources.md) — every external data
+  source with license, coverage, and which module consumes it.
+- [`docs/competitive.md`](docs/competitive.md) — positioning vs. existing
+  crowd-simulation tools.
+
+## Hosting & Persistence
+
+Metis ships publicly as:
+
+- **Cloudflare Pages** — React SPA
+- **Railway** — FastAPI (Dockerfile at repo root)
+- **Supabase** — Postgres for runs / chat / scenario library
+- **Sentry** — error tracking (optional)
+
+Setup is ~1 hour end-to-end. See [`docs/DEPLOY.md`](docs/DEPLOY.md) for the
+full walkthrough including environment-variable wiring and the verification
+checklist.
+
+Every simulation is persisted with a `run_id` when Supabase is configured.
+The SPA reflects this in the URL as `/runs/<uuid>` — copy that URL to share
+a scenario with anyone; they'll see the exact same result page with a
+"Fork this scenario" option.
 
 ---
 

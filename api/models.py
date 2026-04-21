@@ -43,7 +43,7 @@ class StressTestType(str, Enum):
 class SimulationRequest(BaseModel):
     """Request for a full Monte Carlo network simulation."""
     venue_id: str = Field(..., description="Venue identifier from vegas_venues.json")
-    attendance: int = Field(..., ge=100, le=100000)
+    attendance: int = Field(..., ge=100, le=250000)  # Convention-scale events (CES ≈ 130k)
     event_type: EventType
     weather_factor: Optional[float] = Field(None, ge=0, le=1)
     transit_factor: Optional[float] = Field(None, ge=0, le=1)
@@ -59,12 +59,20 @@ class SimulationRequest(BaseModel):
             "uses conservative DHS/Fruin/HCM6 published values for worst-case planning."
         ),
     )
+    save: bool = Field(
+        False,
+        description=(
+            "When True and persistence is configured, the run is written to the "
+            "`runs` table and the response includes `run_id` for share-by-URL. "
+            "No-ops silently when SUPABASE_URL / SUPABASE_SERVICE_KEY are unset."
+        ),
+    )
 
 
 class TemporalRequest(BaseModel):
     """Request for a time-resolved simulation across the full event lifecycle."""
     venue_id: str
-    attendance: int = Field(..., ge=100, le=100000)
+    attendance: int = Field(..., ge=100, le=250000)
     event_type: EventType
     event_duration_hours: float = Field(3.0, ge=0.5, le=12)
     weather_factor: Optional[float] = Field(None, ge=0, le=1)
@@ -74,6 +82,14 @@ class TemporalRequest(BaseModel):
     gate_distribution: Optional[dict[str, float]] = None
     mode: str = Field("fast", pattern="^(fast|deep)$")
     dt_minutes: Optional[float] = Field(2.0, ge=0.5, le=10)
+    service_rate_tier: str = Field(
+        "operational",
+        description=(
+            "Service rate calibration tier: 'operational' (default) uses empirically "
+            "back-calibrated rates reflecting real-world venue throughput; 'literature' "
+            "uses conservative DHS/Fruin/HCM6 published values for worst-case planning."
+        ),
+    )
 
 
 class ScenarioCompareRequest(BaseModel):
@@ -87,7 +103,7 @@ class ScenarioCompareRequest(BaseModel):
 class WhatIfRequest(BaseModel):
     """Request to apply a perturbation to a base scenario."""
     venue_id: str
-    attendance: int = Field(..., ge=100, le=100000)
+    attendance: int = Field(..., ge=100, le=250000)
     event_type: EventType
     weather_factor: Optional[float] = Field(None, ge=0, le=1)
     transit_factor: Optional[float] = Field(None, ge=0, le=1)
@@ -99,7 +115,7 @@ class WhatIfRequest(BaseModel):
 class StressTestRequest(BaseModel):
     """Request to run predefined stress scenarios."""
     venue_id: str
-    attendance: int = Field(..., ge=100, le=100000)
+    attendance: int = Field(..., ge=100, le=250000)
     event_type: EventType
     weather_factor: Optional[float] = Field(None, ge=0, le=1)
     transit_factor: Optional[float] = Field(None, ge=0, le=1)
@@ -120,6 +136,11 @@ class SimulationResponse(BaseModel):
     metrics: dict
     computation_time_ms: float
     engine_version: str
+    data_provenance: Optional[dict] = None
+    run_id: Optional[str] = Field(
+        None,
+        description="Set when `save=True` on the request and persistence is reachable. Use /runs/{run_id} to fetch later.",
+    )
 
 
 class TemporalResponse(BaseModel):
@@ -131,6 +152,7 @@ class TemporalResponse(BaseModel):
     temporal: dict
     metrics: dict
     computation_time_ms: float
+    data_provenance: Optional[dict] = None
 
 
 class CompareResponse(BaseModel):
@@ -151,6 +173,7 @@ class StressTestResponse(BaseModel):
     stress_results: dict
     most_vulnerable: str
     resilience_score: float
+    data_provenance: Optional[dict] = None
 
 
 class VenueListResponse(BaseModel):

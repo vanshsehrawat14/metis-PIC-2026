@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import {
   chat as chatRequest,
   clearConversation,
   compareScenarios,
+  getDataSources,
   getHealth,
+  getRun,
   getSpecs,
   getVenue,
   getVenues,
+  listScenarios,
   simulate,
   simulateTemporal,
   stressTest,
@@ -97,6 +101,7 @@ export default function App() {
   const [venueDetails, setVenueDetails] = useState({});
   const [specs, setSpecs] = useState(null);
   const [health, setHealth] = useState(null);
+  const [dataSources, setDataSources] = useState(null);
   const [selectedVenueId, setSelectedVenueId] = useState("");
   const [form, setForm] = useState(INITIAL_FORM);
   const [phase, setPhase] = useState("setup");
@@ -133,6 +138,14 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState(() => initialChatMessages(""));
   const [chatInput, setChatInput] = useState("");
   const [chatThinking, setChatThinking] = useState(false);
+
+  // Persistence-backed features: scenario library, shareable run URLs.
+  const [scenarioLibrary, setScenarioLibrary] = useState([]);
+  const [lastRunId, setLastRunId] = useState(null);
+  const [shareStatus, setShareStatus] = useState("idle"); // idle | copied
+  const { runId: routeRunId } = useParams();
+  const navigate = useNavigate();
+  const hydratedRunRef = useRef(null);
 
   const mainScrollRef = useRef(null);
   const previousVenueRef = useRef("");
@@ -184,10 +197,12 @@ export default function App() {
       setErrorMessage("");
 
       try {
-        const [venuesResponse, healthResponse, specsResponse] = await Promise.all([
+        const [venuesResponse, healthResponse, specsResponse, dataSourcesResponse, scenariosResponse] = await Promise.all([
           getVenues(),
           getHealth(),
           getSpecs(),
+          getDataSources().catch(() => null),
+          listScenarios().catch(() => ({ scenarios: [] })),
         ]);
 
         if (!isActive) {
@@ -201,6 +216,8 @@ export default function App() {
         setVenues(venueList);
         setHealth(healthResponse);
         setSpecs(specsResponse.engine || null);
+        setDataSources(dataSourcesResponse);
+        setScenarioLibrary(scenariosResponse?.scenarios || []);
 
         const preferredVenue =
           venueList.find((venue) => venue.venue_id === "allegiant_stadium") ||
@@ -231,6 +248,108 @@ export default function App() {
       isActive = false;
     };
   }, []);
+
+  // ── Hydrate a shared run from /runs/:id ─────────────────────────────────
+  // When the user lands directly on /runs/<uuid> we fetch the persisted run
+  // from the backend and rebuild local state so every downstream panel
+  // renders exactly as the original scenario. Guard against re-hydration
+  // loops with a ref keyed on the run id.
+  useEffect(() => {
+    if (!routeRunId) return;
+    if (hydratedRunRef.current === routeRunId) return;
+    if (bootLoading) return; // wait until venues + scenarios are loaded
+
+    let isActive = true;
+    (async () => {
+      try {
+        const row = await getRun(routeRunId);
+        if (!isActive || !row) return;
+        hydratedRunRef.current = routeRunId;
+
+        const req = row.request || {};
+        const resp = row.response || {};
+
+        // Rebuild the descriptor the UI uses to drive downstream calls.
+        const scenarioDescriptor = {
+          venue_id: req.venue_id,
+          venue_name: resp.venue_name,
+          attendance: req.attendance,
+          event_type: req.event_type,
+          event_date: req.event_date,
+          event_time: req.event_time,
+          weather_factor: resp.parameters?.weather_factor ?? req.weather_factor,
+          transit_factor: resp.parameters?.transit_factor ?? req.transit_factor,
+          service_rate_tier: resp.parameters?.service_rate_tier || req.service_rate_tier || "operational",
+          event_duration_hours: 3,
+        };
+
+        setSelectedVenueId(req.venue_id || "");
+        setForm((current) => ({
+          ...current,
+          eventType: req.event_type || current.eventType,
+          attendance: req.attendance || current.attendance,
+          eventDate: req.event_date || current.eventDate,
+          eventTime: req.event_time || current.eventTime,
+          factorMode: (req.weather_factor != null || req.transit_factor != null) ? "manual" : current.factorMode,
+          weather: req.weather_factor != null ? Math.round(req.weather_factor * 100) : current.weather,
+          transit: req.transit_factor != null ? Math.round(req.transit_factor * 100) : current.transit,
+          serviceRateTier: scenarioDescriptor.service_rate_tier,
+        }));
+        setRunConfig(scenarioDescriptor);
+        setSimulationResult(resp);
+        setTemporalResult(resp.temporal ? { temporal: resp.temporal, parameters: resp.parameters } : null);
+        setLastRunId(row.id);
+        setPhase("results");
+      } catch (error) {
+        if (isActive) {
+          setErrorMessage(`Could not load shared run: ${error.message}`);
+        }
+      }
+    })();
+
+    return () => {
+      isActive = false;
+    };
+  }, [routeRunId, bootLoading]);
+
+  // ── Load a curated scenario from the gallery strip ──────────────────────
+  function loadScenarioFromLibrary(scenario) {
+    if (!scenario || !scenario.request_json) return;
+    const req = scenario.request_json;
+    // Clear the /runs/:id path if we came from one so the URL reflects the
+    // fact that we're about to run a fresh simulation, not replay a saved one.
+    if (routeRunId) navigate("/", { replace: true });
+    hydratedRunRef.current = null;
+    setSelectedVenueId(req.venue_id || "");
+    setForm((current) => ({
+      ...current,
+      eventType: req.event_type || current.eventType,
+      attendance: req.attendance ?? current.attendance,
+      eventDate: req.event_date || "",
+      eventTime: req.event_time || current.eventTime,
+      serviceRateTier: req.service_rate_tier || "operational",
+      factorMode:
+        req.weather_factor != null || req.transit_factor != null ? "manual" : "auto",
+      weather: req.weather_factor != null ? Math.round(req.weather_factor * 100) : current.weather,
+      transit: req.transit_factor != null ? Math.round(req.transit_factor * 100) : current.transit,
+    }));
+    setPhase("setup");
+    setLastRunId(null);
+    setShareStatus("idle");
+  }
+
+  // ── Copy the shareable URL for the most recent run ──────────────────────
+  async function handleShareRun() {
+    if (!lastRunId) return;
+    const url = `${window.location.origin}/runs/${lastRunId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareStatus("copied");
+      setTimeout(() => setShareStatus("idle"), 2000);
+    } catch {
+      window.prompt("Copy this URL:", url);
+    }
+  }
 
   useEffect(() => {
     if (!selectedVenueId || venueDetails[selectedVenueId]) {
@@ -344,6 +463,8 @@ export default function App() {
     setCompareResult(null);
     setAnalysisMode("perturb");
     setSheetKey(null);
+    setLastRunId(null);
+    setShareStatus("idle");
     setWhatIfForm(buildInitialWhatIfForm(selectedVenueDetail));
     setCompareForm(buildInitialCompareForm(scenarioDescriptor));
     resetChatState(selectedVenueName, setChatMessages, setConversationId, conversationId);
@@ -377,6 +498,20 @@ export default function App() {
       setSimulationResult(simulationResponse);
       setTemporalResult(temporalResponse);
       setPhase("results");
+      if (simulationResponse.run_id) {
+        setLastRunId(simulationResponse.run_id);
+        // Reflect the shareable URL in the browser address bar without
+        // navigating away or re-mounting components.
+        try {
+          window.history.replaceState(
+            window.history.state,
+            "",
+            `/runs/${simulationResponse.run_id}`,
+          );
+        } catch {
+          // history.replaceState is not critical; fail quiet.
+        }
+      }
       setChatMessages(initialChatMessages(simulationResponse.venue_name));
       setWhatIfForm(buildInitialWhatIfForm(selectedVenueDetail));
       setCompareForm(buildInitialCompareForm(resolvedConfig));
@@ -588,6 +723,8 @@ export default function App() {
           onSelectVenue={setSelectedVenueId}
           capacity={selectedCapacity}
           onRun={handleRunSimulation}
+          scenarios={scenarioLibrary}
+          onLoadScenario={loadScenarioFromLibrary}
         />
       ) : null}
 
@@ -603,6 +740,9 @@ export default function App() {
               config={runConfig}
               summary={summary}
               onNewRun={handleNewRun}
+              runId={lastRunId}
+              shareStatus={shareStatus}
+              onShare={handleShareRun}
             />
 
             <Section
@@ -778,6 +918,7 @@ export default function App() {
                 simulationResult={simulationResult}
                 temporalResult={temporalResult}
                 specs={specs}
+                dataSources={dataSources}
               />
             </Section>
 
@@ -885,6 +1026,8 @@ function SetupScreen({
   onSelectVenue,
   capacity,
   onRun,
+  scenarios = [],
+  onLoadScenario,
 }) {
   const selectedVenue = venues.find((venue) => venue.venue_id === selectedVenueId) || null;
 
@@ -904,6 +1047,10 @@ function SetupScreen({
             wait, safety, revenue, temporal, what-if, stress, and Claude-backed chat flows.
           </div>
         </div>
+
+        {scenarios.length > 0 ? (
+          <ScenarioLibraryStrip scenarios={scenarios} onLoad={onLoadScenario} />
+        ) : null}
 
         <div>
           <div className="setup-meta">
@@ -1220,7 +1367,7 @@ function RunningOverlay({ config }) {
   );
 }
 
-function RunBar({ config, summary, onNewRun }) {
+function RunBar({ config, summary, onNewRun, runId, shareStatus, onShare }) {
   return (
     <div className="run-bar">
       <div className="run-bar-label">Run</div>
@@ -1244,10 +1391,31 @@ function RunBar({ config, summary, onNewRun }) {
         <span className="k">transit</span>
         <span className="v">{config?.transit_factor != null ? formatNumber(config.transit_factor * 100, 0) : "auto"}</span>
       </div>
+      {summary?.nTrials ? (
+        <div className="run-bar-chip">
+          <span className="k">trials</span>
+          <span className="v">{formatNumber(summary.nTrials, 0)}</span>
+        </div>
+      ) : null}
+      {summary?.arrivalWindow ? (
+        <div className="run-bar-chip">
+          <span className="k">window</span>
+          <span className="v">{formatNumber(summary.arrivalWindow, 1)}h</span>
+        </div>
+      ) : null}
       <div className="run-status">
         <span className="dot acc" />
         <span>Simulation complete · {formatMilliseconds(summary.computeMs)}</span>
       </div>
+      {runId ? (
+        <button
+          className="btn btn-ghost"
+          onClick={onShare}
+          title={`Copy shareable URL (/runs/${runId})`}
+        >
+          {shareStatus === "copied" ? "✓ Copied" : "⤴ Share"}
+        </button>
+      ) : null}
       <button className="btn btn-ghost" onClick={onNewRun}>
         ◂ New run
       </button>
@@ -1267,6 +1435,40 @@ function Section({ id, idx, title, desc, children }) {
       </div>
       {children}
     </section>
+  );
+}
+
+function ScenarioLibraryStrip({ scenarios, onLoad }) {
+  return (
+    <div className="scenario-strip">
+      <div className="scenario-strip-head">
+        <div className="scenario-strip-kicker">Canonical Scenarios</div>
+        <div className="scenario-strip-sub">
+          One-click presets sourced from documented Las Vegas events. Each card
+          loads the full scenario configuration; you still press Run to simulate.
+        </div>
+      </div>
+      <div className="scenario-strip-grid">
+        {scenarios.map((s) => (
+          <button
+            key={s.slug}
+            type="button"
+            className="scenario-card"
+            onClick={() => onLoad(s)}
+            title={s.description || s.name}
+          >
+            <div className="scenario-card-name">{s.name}</div>
+            <div className="scenario-card-meta">
+              {eventName(s.request_json?.event_type)} ·{" "}
+              {formatNumber(s.request_json?.attendance, 0)} attendance
+            </div>
+            {s.description ? (
+              <div className="scenario-card-desc">{s.description}</div>
+            ) : null}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -2006,15 +2208,45 @@ function ChatConsole({ messages, thinking, input, onInputChange, onSubmit, promp
   );
 }
 
-function MathPanel({ simulationResult, temporalResult, specs }) {
+function MathPanel({ simulationResult, temporalResult, specs, dataSources }) {
   const factors = simulationResult?.metrics?.experience?.factors || {};
+  const sim = simulationResult?.simulation || {};
+  const params = simulationResult?.parameters || {};
+  const window = sim.arrival_window_hours;
+  const peakRate = sim.peak_arrival_rate_per_hour;
+  const nSims = sim.n_simulations || params.n_simulations;
+  const computeMs = simulationResult?.computation_time_ms;
+  const unstablePct = sim.unstable_node_pct;
+  const utilMax = sim.util_max;
+  const congProb = sim.congestion_probability;
+  const provenance = simulationResult?.data_provenance;
 
   return (
     <div className="math-grid">
+      <DataSourcesCard dataSources={dataSources} provenance={provenance} />
+
+      <div className="panel math-card">
+        <div className="t-label accent">Calibration · model assumptions</div>
+        <div className="math-formula">
+          Peak-hour steady-state · Jackson network · {formatNumber(nSims, 0)} Monte Carlo trials
+        </div>
+        <table className="math-table">
+          <tbody>
+            <MathRow label="Arrival window" value={`${formatNumber(window, 2)} h (event-type calibrated)`} />
+            <MathRow label="Peak arrival rate" value={`${formatNumber(peakRate, 0)} pph`} />
+            <MathRow label="Monte Carlo trials" value={formatNumber(nSims, 0)} />
+            <MathRow label="Compute time" value={formatMilliseconds(computeMs)} />
+            <MathRow label="Peak utilization ρ*" value={utilMax != null ? formatNumber(utilMax, 2) : "—"} />
+            <MathRow label="Congestion probability" value={congProb != null ? `${formatNumber(congProb * 100, 0)}%` : "—"} />
+            <MathRow label="Unstable node fraction" value={unstablePct != null ? `${formatNumber(unstablePct * 100, 0)}%` : "—"} />
+          </tbody>
+        </table>
+      </div>
+
       <div className="panel math-card">
         <div className="t-label accent">Wait time · operational</div>
         <div className="math-formula">
-          E[Wq] ≈ Allen-Cunneen × Erlang-C correction
+          E[Wq] = [C(s, a) / (s·μ·(1 − ρ))] × (c_a² + c_s²) / 2
         </div>
         <table className="math-table">
           <tbody>
@@ -2077,6 +2309,266 @@ function MathRow({ label, value }) {
       <td>{label}</td>
       <td>{value}</td>
     </tr>
+  );
+}
+
+function kindBadgeClass(kind) {
+  switch (kind) {
+    case "live":
+      return "badge badge-live";
+    case "climatology":
+    case "cached":
+      return "badge badge-cached";
+    case "literature":
+    case "dataset":
+    case "composite":
+      return "badge badge-dataset";
+    case "fallback_default":
+      return "badge badge-fallback";
+    case "user_override":
+      return "badge badge-user";
+    default:
+      return "badge";
+  }
+}
+
+function kindLabel(kind) {
+  const map = {
+    live: "LIVE",
+    cached: "CACHED",
+    climatology: "CLIMATOLOGY",
+    dataset: "DATASET",
+    literature: "LITERATURE",
+    composite: "LIVE·COMPOSITE",
+    fallback_default: "FALLBACK",
+    user_override: "USER",
+  };
+  return map[kind] || (kind || "—").toString().toUpperCase();
+}
+
+function formatCacheAge(seconds) {
+  if (seconds == null) return null;
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)}m`;
+  if (seconds < 86400) return `${Math.round(seconds / 3600)}h`;
+  return `${Math.round(seconds / 86400)}d`;
+}
+
+function DataSourcesCard({ dataSources, provenance }) {
+  const summary = dataSources?.summary;
+  const sources = dataSources?.sources || [];
+  const weatherProv = provenance?.weather;
+  const transitProv = provenance?.transit;
+  const generatedAt = provenance?.generated_at;
+
+  const usingFallback =
+    weatherProv?.kind === "fallback_default" || transitProv?.kind === "fallback_default";
+
+  return (
+    <div className="panel math-card math-card--wide">
+      <div className="t-label accent">Data sources · live provenance</div>
+      <div className="math-formula">
+        Every number the engine consumes is traced to an authoritative source.
+        Live API calls are flagged <span className="badge badge-live inline">LIVE</span>,
+        peer-reviewed constants are flagged <span className="badge badge-dataset inline">LITERATURE</span>,
+        and silent fallbacks are flagged <span className="badge badge-fallback inline">FALLBACK</span>.
+      </div>
+
+      {summary ? (
+        <div className="data-summary">
+          <span className="data-summary-pill">
+            <span className="t-label-sm">Total</span>
+            <span>{summary.total}</span>
+          </span>
+          <span className="data-summary-pill">
+            <span className="t-label-sm">Live</span>
+            <span>{summary.live_available}/{summary.live}</span>
+          </span>
+          <span className="data-summary-pill">
+            <span className="t-label-sm">Dataset</span>
+            <span>{summary.dataset}</span>
+          </span>
+          <span className="data-summary-pill">
+            <span className="t-label-sm">Literature</span>
+            <span>{summary.literature}</span>
+          </span>
+          <span className="data-summary-pill">
+            <span className="t-label-sm">Cached</span>
+            <span>{summary.cached}</span>
+          </span>
+        </div>
+      ) : null}
+
+      {provenance ? (
+        <>
+          <div className="data-section-head">
+            <span className="t-label-sm">This run · resolved inputs</span>
+            {generatedAt ? <span className="t-label-sm dim">{generatedAt}</span> : null}
+          </div>
+          <div className="data-prov-grid">
+            <ProvenanceBlock title="Weather" prov={weatherProv} />
+            <ProvenanceBlock title="Traffic / transit" prov={transitProv} />
+          </div>
+          {usingFallback ? (
+            <div className="fallback-warning">
+              Note: at least one input used a FALLBACK value. Supply an event date &amp;
+              time or set TICKETMASTER_API_KEY to ensure every input is live.
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      <div className="data-section-head">
+        <span className="t-label-sm">Registry · all sources</span>
+      </div>
+      <div className="data-sources-list">
+        {sources.map((s) => {
+          const hasUrl = Boolean(s.url);
+          const meta = (
+            <>
+              <span className={kindBadgeClass(s.kind)}>{kindLabel(s.kind)}</span>
+              <span className="data-source-name">
+                {s.name}
+                {hasUrl ? <span className="data-source-arrow"> ↗</span> : null}
+              </span>
+              <span className="data-source-meta">
+                {s.requires_key ? (
+                  <span className={s.available ? "ok" : "warn"}>
+                    {s.available ? "key set" : `needs ${s.key_env_var || "API key"}`}
+                  </span>
+                ) : (
+                  <span className="ok">public</span>
+                )}
+                {" · "}
+                <span className="dim">{s.license || "—"}</span>
+              </span>
+            </>
+          );
+          return hasUrl ? (
+            <a
+              key={s.id}
+              className="data-source-row"
+              href={s.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {meta}
+            </a>
+          ) : (
+            <div key={s.id} className="data-source-row data-source-row--static">
+              {meta}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ProvenanceBlock({ title, prov }) {
+  if (!prov) {
+    return (
+      <div className="data-prov-block">
+        <div className="t-label-sm">{title}</div>
+        <div className="dim">no provenance attached</div>
+      </div>
+    );
+  }
+
+  const badgeClass = kindBadgeClass(prov.kind);
+  const url = prov.url;
+  const cacheAge = formatCacheAge(prov.cache_age_s);
+
+  return (
+    <div className="data-prov-block">
+      <div className="data-prov-head">
+        <span className="t-label-sm">{title}</span>
+        <span className={badgeClass}>{kindLabel(prov.kind)}</span>
+      </div>
+      <div className="data-prov-source">{prov.source}</div>
+
+      {prov.kind === "live" || prov.kind === "climatology" ? (
+        <table className="math-table">
+          <tbody>
+            {prov.date ? <MathRow label="Date" value={String(prov.date)} /> : null}
+            {prov.hour != null ? <MathRow label="Hour" value={`${prov.hour}:00 local`} /> : null}
+            {prov.temp_f != null ? <MathRow label="Temp" value={`${formatNumber(prov.temp_f, 1)} °F`} /> : null}
+            {prov.heat_index_f != null ? <MathRow label="Heat index" value={`${formatNumber(prov.heat_index_f, 1)} °F`} /> : null}
+            {prov.weather_severity != null ? (
+              <MathRow label="Severity" value={formatNumber(prov.weather_severity, 3)} />
+            ) : null}
+            {prov.climatology_year ? (
+              <MathRow label="Climatology year" value={prov.climatology_year} />
+            ) : null}
+            {prov.retrieved_at ? <MathRow label="Retrieved" value={prov.retrieved_at} /> : null}
+          </tbody>
+        </table>
+      ) : null}
+
+      {prov.kind === "composite" ? (
+        <table className="math-table">
+          <tbody>
+            {prov.corridor_id ? <MathRow label="Corridor" value={prov.corridor_id} /> : null}
+            {prov.corridor_aadt != null ? (
+              <MathRow label="AADT" value={formatNumber(prov.corridor_aadt, 0)} />
+            ) : null}
+            {prov.base_traffic_load != null ? (
+              <MathRow label="Base load" value={formatNumber(prov.base_traffic_load, 2)} />
+            ) : null}
+            {prov.event_overlay_factor != null ? (
+              <MathRow label="Event overlay" value={`×${formatNumber(prov.event_overlay_factor, 2)}`} />
+            ) : null}
+            <MathRow label="Major event date" value={prov.is_major_event_date ? "yes" : "no"} />
+            <MathRow label="Holiday" value={prov.is_holiday ? "yes" : "no"} />
+            {prov.live_subsources?.events ? (
+              <MathRow
+                label="Events API"
+                value={
+                  prov.live_subsources.events.available
+                    ? `LIVE · ${prov.live_subsources.events.count} events`
+                    : `unavailable (${prov.live_subsources.events.reason || "no key"})`
+                }
+              />
+            ) : null}
+            {prov.live_subsources?.holidays ? (
+              <MathRow
+                label="Holidays API"
+                value={`${prov.live_subsources.holidays.source} · cache ${cacheAge || "fresh"}`}
+              />
+            ) : null}
+          </tbody>
+        </table>
+      ) : null}
+
+      {prov.kind === "fallback_default" ? (
+        <table className="math-table">
+          <tbody>
+            <MathRow label="Value" value={formatNumber(prov.value, 2)} />
+            <MathRow label="Reason" value={prov.reason || "—"} />
+          </tbody>
+        </table>
+      ) : null}
+
+      {prov.kind === "user_override" ? (
+        <table className="math-table">
+          <tbody>
+            <MathRow label="Value" value={formatNumber(prov.value, 2)} />
+            <MathRow label="Note" value={prov.note || "user supplied"} />
+          </tbody>
+        </table>
+      ) : null}
+
+      {url ? (
+        <a
+          className="data-prov-link"
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          inspect source ↗
+        </a>
+      ) : null}
+    </div>
   );
 }
 
@@ -2283,6 +2775,9 @@ function buildScenarioPayload(venueId, form) {
     attendance: form.attendance,
     event_type: form.eventType,
     service_rate_tier: form.serviceRateTier,
+    // Always request persistence. Backend no-ops silently when Supabase isn't
+    // configured, returning the response without a run_id field.
+    save: true,
   };
 
   if (form.eventDate) {
@@ -2700,16 +3195,22 @@ function getSimulationSummary(simulationResult) {
   const safety = simulationResult?.metrics?.safety || {};
   const revenue = simulationResult?.metrics?.revenue || {};
 
+  const simBlock = simulationResult?.simulation || {};
   return {
-    waitMean: operational.wait_time?.mean || simulationResult?.simulation?.wait_mean || 0,
-    waitP10: operational.wait_time?.p10 || simulationResult?.simulation?.wait_p10 || 0,
-    waitP90: operational.wait_time?.p90 || simulationResult?.simulation?.wait_p90 || 0,
-    hes: experience.hes || simulationResult?.simulation?.hes_mean || 0,
+    waitMean: operational.wait_time?.mean || simBlock.wait_mean || 0,
+    waitP10: operational.wait_time?.p10 || simBlock.wait_p10 || 0,
+    waitP90: operational.wait_time?.p90 || simBlock.wait_p90 || 0,
+    hes: experience.hes || simBlock.hes_mean || 0,
     hesGrade: experience.grade || "—",
-    safetyScore: scaleSafetyScore(safety.srs),
-    safetyLabel: safety.risk_level || "Unknown",
+    safetyScore: scaleSafetyScore(safety.srs ?? simBlock.srs_mean),
+    safetyLabel: safety.risk_level || deriveSrsLabel(simBlock.srs_mean),
     revenueImpact: revenue.total_economic_impact || 0,
     computeMs: simulationResult?.computation_time_ms || 0,
+    nTrials: simBlock.n_simulations || 0,
+    arrivalWindow: simBlock.arrival_window_hours || 0,
+    peakRatePerHour: simBlock.peak_arrival_rate_per_hour || 0,
+    utilMax: simBlock.util_max,
+    congestionProb: simBlock.congestion_probability,
   };
 }
 
@@ -2838,6 +3339,15 @@ function scaleSafetyScore(value) {
     return 0;
   }
   return Number(value) <= 1 ? Number(value) * 100 : Number(value);
+}
+
+function deriveSrsLabel(score) {
+  if (score == null || Number.isNaN(Number(score))) return "Unknown";
+  const v = Number(score);
+  if (v < 25) return "LOW";
+  if (v < 50) return "MODERATE";
+  if (v < 75) return "ELEVATED";
+  return "HIGH";
 }
 
 function safetyTone(label) {

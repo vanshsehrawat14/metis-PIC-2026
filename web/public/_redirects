@@ -1,0 +1,4 @@
+# Cloudflare Pages SPA fallback
+# Every non-asset path is routed to index.html so the React Router can
+# resolve /runs/:id, /scenarios, etc. client-side.
+/*    /index.html   200

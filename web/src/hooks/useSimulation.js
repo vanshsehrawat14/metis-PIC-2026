@@ -27,6 +27,7 @@ export function useSimulation() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [viewMode, setViewMode] = useState('results'); // 'results' | 'stress'
   const [conversationId, setConversationId] = useState(null);
+  const [lastRunId, setLastRunId] = useState(null);
   const api = useMetisAPI();
   const abortRef = useRef(false);
 
@@ -62,6 +63,9 @@ export function useSimulation() {
         ...(params.event_time ? { event_time: params.event_time } : {}),
         ...(params.weather_factor != null ? { weather_factor: params.weather_factor } : {}),
         ...(params.transit_factor != null ? { transit_factor: params.transit_factor } : {}),
+        // Persist every run so users get a shareable URL. Backend no-ops
+        // gracefully when Supabase isn't configured (no run_id in response).
+        save: true,
       };
 
       const [simResp, temporalResp] = await Promise.all([
@@ -78,9 +82,13 @@ export function useSimulation() {
       setSimResults(simResp);
       setTemporalData(temporalResp?.temporal || null);
       setViewMode('results');
+      setLastRunId(simResp.run_id || null);
 
       const ms = simResp.computation_time_ms != null ? ` · ${simResp.computation_time_ms.toFixed(0)}ms` : '';
       addLog('✓', `Simulation complete · 1,000 trials${ms} · ${venueLabel}`, 'success');
+      if (simResp.run_id) {
+        addLog('⤴', `Share: /runs/${simResp.run_id}`, 'detail');
+      }
     } catch (err) {
       addLog('✗', `Simulation failed: ${err.message}`, 'error');
     } finally {
@@ -208,7 +216,39 @@ export function useSimulation() {
     setIsProcessing(false);
     setViewMode('results');
     setConversationId(null);
+    setLastRunId(null);
   }, [conversationId, api]);
+
+  // Load a previously-persisted run by id (used by the /runs/:id route).
+  // Reconstructs the result state so every downstream panel renders as if
+  // the user had just run the scenario themselves.
+  const loadRun = useCallback(async (runId) => {
+    if (!runId) return;
+    setIsProcessing(true);
+    try {
+      const row = await api.getRun(runId);
+      const req = row?.request || {};
+      setLastScenario({
+        venue_id: req.venue_id,
+        venue_name: row?.venue_id,
+        attendance: req.attendance,
+        event_type: req.event_type,
+        event_date: req.event_date,
+        event_time: req.event_time,
+        weather_factor: req.weather_factor,
+        transit_factor: req.transit_factor,
+      });
+      setSimResults(row?.response || null);
+      setTemporalData((row?.response?.temporal) || null);
+      setLastRunId(row?.id || runId);
+      setViewMode('results');
+      addLog('↩', `Loaded shared run · ${row?.venue_id || 'scenario'}`, 'detail');
+    } catch (err) {
+      addLog('✗', `Could not load run: ${err.message}`, 'error');
+    } finally {
+      setIsProcessing(false);
+    }
+  }, [api, addLog]);
 
   return {
     log,
@@ -219,10 +259,12 @@ export function useSimulation() {
     isProcessing,
     viewMode,
     hasResults: !!(simResults || stressData),
+    lastRunId,
     runSimulation,
     runCommand,
     runStressTest,
     backToResults,
     reset,
+    loadRun,
   };
 }
