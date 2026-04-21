@@ -192,18 +192,33 @@ export default function App() {
   useEffect(() => {
     let isActive = true;
 
+    function formatBootstrapError(err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/Failed to fetch|Load failed|NetworkError/i.test(msg) || (err instanceof TypeError && /fetch/.test(String(err)))) {
+        return (
+          `${msg} — Cannot reach the API. Confirm VITE_API_URL in the Vercel build matches your Railway URL, and set Railway CORS to include this origin (e.g. https://metis-industries.vercel.app).`
+        );
+      }
+      return msg;
+    }
+
     async function bootstrap() {
       setBootLoading(true);
       setErrorMessage("");
 
       try {
-        const [venuesResponse, healthResponse, specsResponse, dataSourcesResponse, scenariosResponse] = await Promise.all([
-          getVenues(),
-          getHealth(),
-          getSpecs(),
-          getDataSources().catch(() => null),
-          listScenarios().catch(() => ({ scenarios: [] })),
-        ]);
+        // Load venues first. Do NOT use Promise.all for the whole boot — if
+        // /specs or /health fails, we still need the venue list (Promise.all
+        // used to fail the entire boot and left venues empty with no cards).
+        let venuesResponse;
+        try {
+          venuesResponse = await getVenues();
+        } catch (err) {
+          if (isActive) {
+            setErrorMessage(formatBootstrapError(err));
+          }
+          return;
+        }
 
         if (!isActive) {
           return;
@@ -214,10 +229,10 @@ export default function App() {
         );
 
         setVenues(venueList);
-        setHealth(healthResponse);
-        setSpecs(specsResponse.engine || null);
-        setDataSources(dataSourcesResponse);
-        setScenarioLibrary(scenariosResponse?.scenarios || []);
+        if (venueList.length === 0) {
+          setErrorMessage("The API returned no venues. Check the backend deployment and /venues.");
+          return;
+        }
 
         const preferredVenue =
           venueList.find((venue) => venue.venue_id === "allegiant_stadium") ||
@@ -231,9 +246,47 @@ export default function App() {
             attendance: recommendedAttendance(preferredVenue.capacity || 1000),
           }));
         }
+
+        const [healthR, specsR, dataSourcesR, scenariosR] = await Promise.allSettled([
+          getHealth(),
+          getSpecs(),
+          getDataSources(),
+          listScenarios(),
+        ]);
+
+        if (!isActive) {
+          return;
+        }
+
+        if (healthR.status === "fulfilled") {
+          setHealth(healthR.value);
+        }
+        if (specsR.status === "fulfilled" && specsR.value?.engine) {
+          setSpecs(specsR.value.engine);
+        }
+        if (dataSourcesR.status === "fulfilled") {
+          setDataSources(dataSourcesR.value);
+        } else {
+          setDataSources(null);
+        }
+        if (scenariosR.status === "fulfilled" && scenariosR.value?.scenarios) {
+          setScenarioLibrary(scenariosR.value.scenarios);
+        } else {
+          setScenarioLibrary([]);
+        }
+
+        const secondaryIssues = [healthR, specsR, scenariosR].filter((r) => r.status === "rejected");
+        if (secondaryIssues.length > 0 && isActive) {
+          const first = /** @type {PromiseRejectedResult} */ (secondaryIssues[0]);
+          setErrorMessage(
+            (prev) =>
+              prev ||
+              `Loaded venues; optional data failed: ${formatBootstrapError(/** @type {Error} */ (first.reason))}`,
+          );
+        }
       } catch (error) {
         if (isActive) {
-          setErrorMessage(error.message);
+          setErrorMessage(formatBootstrapError(error));
         }
       } finally {
         if (isActive) {
@@ -1088,6 +1141,13 @@ function SetupScreen({
             <span className="setup-field-val">{selectedVenue?.name || "Select a venue"}</span>
           </div>
           <div className="venue-select">
+            {venues.length === 0 ? (
+              <div className="venue-empty">
+                No venues loaded from the API. If an error is shown in the red strip above, fix the API
+                URL (Vercel <code className="inline-code">VITE_API_URL</code>) and Railway CORS for this
+                site, then hard-refresh.
+              </div>
+            ) : null}
             {venues.map((venue) => {
               const detail = venueDetails[venue.venue_id];
               const gates =
