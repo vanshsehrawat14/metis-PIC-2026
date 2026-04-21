@@ -21,3 +21,11 @@ pages_build_output_dir = "dist"
 # reach private hostnames.
 [vars]
 VITE_API_URL = "https://metisindustries-production.up.railway.app"
+
+# ONLY for manual `npx wrangler deploy` (Cloudflare *Workers*). It does **not**
+# replace Git-connected **Pages** publishing. For Pages: build outputs `dist/`,
+# then the dashboard must upload it automatically — set **Deploy command** to
+# *empty* (do not run `wrangler deploy` or `wrangler pages deploy` there unless
+# you know you need CLI deploy with `CLOUDFLARE_API_TOKEN`).
+[assets]
+directory = "./dist"

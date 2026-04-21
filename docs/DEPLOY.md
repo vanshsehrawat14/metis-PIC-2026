@@ -87,6 +87,16 @@ All components have free tiers sufficient for the pitch window.
 
    If your project already has a deploy command set, open **Settings → Builds &
    deployments** and **clear** the deploy command field, then redeploy.
+
+   **Do not** “fix” this by switching to `npx wrangler deploy` or
+   `npx wrangler deploy --assets=./dist`. That path targets **Cloudflare
+   Workers**, not the standard **Pages** publish step. Wrangler even warns:
+   *“use `wrangler pages deploy` instead”* — your Git-connected project should
+   not need either if the deploy command is empty.
+
+   If you truly must deploy from the CLI (advanced), use
+   `npx wrangler pages deploy dist --project-name=<name>` with a
+   `CLOUDFLARE_API_TOKEN`, not `wrangler deploy`.
 3. Environment variables (build & runtime):
    - `VITE_API_URL` → `https://metis-api-production.up.railway.app`
    - `VITE_SENTRY_DSN` (optional)
