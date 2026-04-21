@@ -1,4 +1,4 @@
-const API_BASE = "/api";
+import { apiUrl } from "./apiBase.js";
 
 async function request(method, path, body) {
   const options = {
@@ -12,7 +12,7 @@ async function request(method, path, body) {
     options.body = JSON.stringify(body);
   }
 
-  const response = await fetch(`${API_BASE}${path}`, options);
+  const response = await fetch(apiUrl(path), options);
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: response.statusText }));

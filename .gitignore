@@ -42,4 +42,5 @@ _erlang_verify.py
 
 # Docker / deploy local scratch
 .env.local
-.env.production
+# Root-level only; committed `web/.env.production` holds public VITE_API_URL for CI
+/.env.production

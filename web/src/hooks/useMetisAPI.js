@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+import { apiUrl } from '../utils/apiBase.js';
 
 async function request(method, path, body = null) {
   const opts = {
@@ -7,7 +7,7 @@ async function request(method, path, body = null) {
   };
   if (body) opts.body = JSON.stringify(body);
 
-  const res = await fetch(`${API_BASE}${path}`, opts);
+  const res = await fetch(apiUrl(path), opts);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || `API error ${res.status}`);

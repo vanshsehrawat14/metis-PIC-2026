@@ -97,11 +97,20 @@ All components have free tiers sufficient for the pitch window.
    If you truly must deploy from the CLI (advanced), use
    `npx wrangler pages deploy dist --project-name=<name>` with a
    `CLOUDFLARE_API_TOKEN`, not `wrangler deploy`.
-3. Environment variables (build & runtime):
-   - `VITE_API_URL` → `https://metis-api-production.up.railway.app`
+3. Environment variables (build & runtime), if the dashboard allows them:
+   - `VITE_API_URL` → `https://<your-service>.up.railway.app` (no trailing slash)
    - `VITE_SENTRY_DSN` (optional)
-4. Deploy. First build takes ~3 minutes.
-5. Verify at `https://<project>.pages.dev`:
+
+   If Cloudflare greys out variables (Workers + static assets), the frontend
+   still works: **`web/.env.production`** is committed with the public Railway
+   URL and Vite bakes it in at `npm run build`. Update that file when the API
+   hostname changes.
+
+4. The browser calls the Railway API **directly** in production (`api.js` uses
+   `VITE_API_URL`). Ensure Railway `CORS_ALLOWED_ORIGINS` includes your
+   `*.pages.dev` URL and later `https://metis.industries`.
+5. Deploy. First build takes ~3 minutes.
+6. Verify at `https://<project>.pages.dev`:
    - landing page shows the canonical scenario strip (means Supabase is reachable)
    - click one, press Run, confirm a Share button appears with a `/runs/<uuid>` URL
    - open that URL in an incognito window — should render the same result

@@ -1,12 +1,10 @@
-# ─── Cloudflare Pages configuration ────────────────────────────────────────
-# Cloudflare Pages reads this when the Pages project uses the wrangler
-# workflow (either via `wrangler pages deploy` or the dashboard detecting
-# this file). Projects created via the dashboard can alternatively set
-# these values under "Build settings".
+# ─── Cloudflare (Wrangler / Workers static assets) ───────────────────────────
+# Vite reads `web/.env.production` at build time — that is what actually bakes
+# VITE_API_URL into the JS bundle. [vars] below is kept in sync for Wrangler.
 
-name = "metis"
-compatibility_date = "2025-04-01"
-pages_build_output_dir = "dist"
+name = "metis-industries"
+compatibility_date = "2026-04-21"
+pages_build_output_dir = "./dist"
 
 # Build command: `npm run build` (produces ./dist)
 # Root directory:   `web`
