@@ -17,7 +17,7 @@ pages_build_output_dir = "dist"
 #   VITE_SENTRY_ENVIRONMENT        (optional, default "production")
 #   VITE_SENTRY_TRACES_SAMPLE_RATE  (optional, default 0.1)
 #
-# Replace the hostname in VITE_API_URL with your real Railway public URL, then
-# commit and push so Cloudflare Pages picks it up.
+# Public FastAPI URL (Railway). Do not use *.railway.internal — browsers cannot
+# reach private hostnames.
 [vars]
-VITE_API_URL = "https://xxxx.up.railway.app"
+VITE_API_URL = "https://metisindustries-production.up.railway.app"
