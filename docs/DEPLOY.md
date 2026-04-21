@@ -94,9 +94,19 @@ All components have free tiers sufficient for the pitch window.
    *“use `wrangler pages deploy` instead”* — your Git-connected project should
    not need either if the deploy command is empty.
 
-   If you truly must deploy from the CLI (advanced), use
-   `npx wrangler pages deploy dist --project-name=<name>` with a
-   `CLOUDFLARE_API_TOKEN`, not `wrangler deploy`.
+   If the UI **refuses** an empty deploy command, use a **Pages** command — not
+   `npx wrangler deploy` and not `npx wrangler deploy --assets=./dist` (those are
+   **Workers**; Wrangler will error: *“run `wrangler pages deploy` instead”*):
+
+   `npm run deploy:pages`
+
+   (defined in `web/package.json` as
+   `npx wrangler pages deploy dist --project-name=metis-industries`). The
+   `--project-name` must **exactly match** your Pages project name in the
+   Cloudflare dashboard; rename the flag if your project is different.
+
+   Git-connected Cloudflare builds are usually pre-authenticated for Wrangler; if
+   a token is required, add a `CLOUDFLARE_API_TOKEN` secret in the project.
 3. Environment variables (build & runtime), if the dashboard allows them:
    - `VITE_API_URL` → `https://<your-service>.up.railway.app` (no trailing slash)
    - `VITE_SENTRY_DSN` (optional)
