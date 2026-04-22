@@ -135,9 +135,10 @@ All implemented under `data/sources/`, each exposing a uniform
 | Module | What it fetches | Failure mode |
 |---|---|---|
 | `weather.py` | Open-Meteo ERA5 (history) + forecast (≤16 days). | Climatology fallback (NOAA normals) for far-future dates. |
-| `holidays_live.py` | Nager.Date public holidays. | Cached last-good + static fallback list. |
+| `holidays_live.py` | Nager.Date public holidays. | Cached last-good → static US federal fallback (built-in). |
 | `events_live.py` | Ticketmaster Discovery concurrent Las Vegas events. | Returns `available=false`; no fabrication. |
 | `traffic.py` | NDOT AADT + RTC transit baselines. | Static registry fallback with confidence flags. |
+| `traffic_live.py` | Google Routes v2 `duration_in_traffic` vs `staticDuration` from two LV anchor origins. Cached 10 min. | Returns `available=false` + precise `reason` when `GOOGLE_ROUTES_API_KEY` is absent; static AADT layer still drives the overlay. |
 | `service_rates.py` | Literature + operational service rates. | N/A — bundled with repo. |
 
 Every piece of data shown in the UI carries a `provenance` block. No

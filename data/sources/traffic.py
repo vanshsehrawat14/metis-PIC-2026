@@ -97,6 +97,10 @@ _TRANSIT_SCORES: dict[str, float] = {
 # False and the caller sees provenance["available"]=False in the response.
 from data.sources.holidays_live import is_holiday as _live_is_holiday
 from data.sources.events_live import is_major_event_date as _live_is_major_event
+# Live congestion overlay (Google Routes v2).  Returns (ratio|None, prov).
+# Always imported so the provenance is consistent; the module itself is
+# responsible for reporting "available: False" when the key is missing.
+from data.sources.traffic_live import get_live_congestion as _live_congestion
 
 
 # ── Diurnal load profile ───────────────────────────────────────────────────────
@@ -216,8 +220,22 @@ def get_traffic_context(
     else:
         raw_load = base_load * 0.65
 
-    # Apply event overlay
+    # Apply event overlay (static datasets only up to this point)
     event_adjusted = min(raw_load * overlay, 1.0)
+
+    # ── LIVE congestion overlay (Google Routes v2) ────────────────────────────
+    # Blend the static model with real-time traffic IF the API is available
+    # and the event is within the live window (±2 h past / +18 h future).
+    #   live_ratio is (duration_with_traffic / free_flow_duration) - 1
+    #   0.0 = no congestion, 0.5 = +50 %, 1.0 = double travel time.
+    # We map that onto a congestion *uplift* in [0, 0.30] applied AFTER the
+    # static computation, so the live feed can sharpen the signal but never
+    # overshoot the well-calibrated baseline.
+    live_ratio, live_prov = _live_congestion(venue_id, dt)
+    if live_ratio is not None:
+        # 1.0 ratio (2× free flow) → +0.30 uplift; saturates.
+        live_uplift = min(0.30, 0.30 * (live_ratio / 1.0))
+        event_adjusted = min(event_adjusted + live_uplift, 1.0)
 
     # traffic_factor: high traffic = high congestion risk for events.
     # Transit good → lower effective traffic_factor (people use transit instead).
@@ -232,6 +250,12 @@ def get_traffic_context(
     ]
     if primary_corridor:
         sources.append(primary_corridor["source"])
+    if live_prov.get("available"):
+        sources.append("Google Routes API v2 (TRAFFIC_AWARE_OPTIMAL)")
+
+    # Merge live overlay into overlay_prov so the top-level caller sees it
+    # alongside the other live components.
+    combined_prov = {**overlay_prov, "live_traffic": live_prov}
 
     return {
         "base_traffic_load"     : round(base_load, 4),
@@ -240,10 +264,11 @@ def get_traffic_context(
         "traffic_factor"        : traffic_factor,
         "corridor_aadt"         : aadt,
         "corridor_id"           : corridor_id,
+        "live_congestion_ratio" : round(live_ratio, 4) if live_ratio is not None else None,
         "is_major_event_date"   : overlay_prov["events"]["is_major_event_date"],
         "is_holiday"            : overlay_prov["holidays"]["is_holiday"],
         "sources"               : sources,
-        "provenance"            : overlay_prov,
+        "provenance"            : combined_prov,
     }
 
 

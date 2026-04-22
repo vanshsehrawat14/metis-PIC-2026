@@ -275,34 +275,42 @@ class EngineBridge:
                         pass
                 dt = datetime.strptime(f"{event_date} {hour:02d}:00", "%Y-%m-%d %H:%M")
                 ctx = get_traffic_context(venue_id, dt)
-                # Honest provenance: the base traffic load comes from **static**
-                # NDOT AADT + RTC transit tables — those are datasets, not live
-                # feeds.  Only the event / holiday overlays are live.  Surface
-                # that split so judges see exactly what is dynamic.
+                # Honest provenance split.  The base traffic load comes from
+                # static NDOT AADT + RTC tables (a dataset, not a live feed).
+                # Three overlay components can each be live:
+                #   events         — Ticketmaster Discovery API
+                #   holidays       — Nager.Date API
+                #   live_traffic   — Google Routes v2 (duration_in_traffic)
+                # Top-level `live` is True iff at least one component actually
+                # succeeded against its upstream.
                 sub_prov = ctx.get("provenance", {}) or {}
-                events_live = bool(sub_prov.get("events", {}).get("live"))
-                holidays_live = bool(sub_prov.get("holidays", {}).get("live"))
-                any_live_overlay = events_live or holidays_live
+                events_live       = bool(sub_prov.get("events", {}).get("live"))
+                holidays_live     = bool(sub_prov.get("holidays", {}).get("live"))
+                live_traffic_prov = sub_prov.get("live_traffic", {}) or {}
+                traffic_live      = bool(live_traffic_prov.get("live"))
+                any_live_overlay  = events_live or holidays_live or traffic_live
                 return ctx.get("transit_accessibility", 0.5), {
-                    "source": "Metis traffic model (NDOT AADT + RTC transit ± live events/holidays overlay)",
+                    "source": "Metis traffic model (NDOT AADT + RTC transit ± live events/holidays/routes overlays)",
                     "kind": "composite_dataset_plus_overlay",
-                    # True only if at least one overlay component (events or
-                    # holidays) actually fetched live data for this date.
+                    # True iff at least one overlay (events, holidays, or
+                    # Google Routes) fetched live data for this date.
                     "live": any_live_overlay,
                     "base_layer_live": False,
                     "base_layer_kind": "dataset",
-                    "overlay_events_live": events_live,
+                    "overlay_events_live":   events_live,
                     "overlay_holidays_live": holidays_live,
-                    "base_traffic_load": ctx.get("base_traffic_load"),
+                    "overlay_traffic_live":  traffic_live,
+                    "base_traffic_load":  ctx.get("base_traffic_load"),
                     "event_overlay_factor": ctx.get("event_overlay_factor"),
+                    "live_congestion_ratio": ctx.get("live_congestion_ratio"),
                     "transit_accessibility": ctx.get("transit_accessibility"),
                     "traffic_factor": ctx.get("traffic_factor"),
                     "corridor_aadt": ctx.get("corridor_aadt"),
-                    "corridor_id": ctx.get("corridor_id"),
+                    "corridor_id":   ctx.get("corridor_id"),
                     "is_major_event_date": ctx.get("is_major_event_date"),
-                    "is_holiday": ctx.get("is_holiday"),
-                    "live_subsources": sub_prov,
-                    "static_sources": ctx.get("sources", []),
+                    "is_holiday":          ctx.get("is_holiday"),
+                    "live_subsources":  sub_prov,
+                    "static_sources":   ctx.get("sources", []),
                     "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 }
             except Exception as e:

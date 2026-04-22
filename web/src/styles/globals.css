@@ -1444,20 +1444,100 @@ button {
   grid-template-columns: 370px 1fr;
   gap: 1px;
   background: var(--line-1);
+  align-items: start; /* don't stretch the shorter column */
 }
 
 .analysis-controls,
 .analysis-results {
   background: var(--bg-1);
-  padding: 20px;
+  padding: 22px 24px;
+}
+
+.analysis-head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-0);
 }
 
 .analysis-summary {
-  margin-bottom: 14px;
   color: var(--fg-0);
   font-family: var(--font-prose);
   font-size: 14px;
-  line-height: 1.7;
+  line-height: 1.6;
+}
+
+/* Compact "what you just ran" strip right under the summary.  Chips use
+ * the same tonal language as the delta rows (ok/danger), so a glance tells
+ * you what got reduced and what got added. */
+.applied-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.applied-ribbon-head {
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.applied-ribbon-foot {
+  color: var(--fg-3);
+  font-family: var(--font-data);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  margin-left: auto;
+}
+
+.applied-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-2);
+  font-family: var(--font-ui);
+}
+
+.applied-chip.ok {
+  border-color: rgba(75, 210, 149, 0.35);
+  background: rgba(75, 210, 149, 0.08);
+}
+
+.applied-chip.danger {
+  border-color: rgba(255, 120, 120, 0.35);
+  background: rgba(255, 120, 120, 0.06);
+}
+
+.applied-chip-k {
+  color: var(--fg-2);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.applied-chip-v {
+  color: var(--fg-0);
+  font-family: var(--font-data);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 600;
+}
+
+.applied-chip.ok .applied-chip-v {
+  color: var(--acc);
+}
+
+.applied-chip.danger .applied-chip-v {
+  color: var(--danger);
 }
 
 .slider-row {
@@ -1958,40 +2038,140 @@ button {
   text-align: right;
 }
 
+/* ── Engine specification sheet ─────────────────────────────────────────
+ * Rebuilt as a tight 4-column data sheet: header strip with run-count
+ * metadata, then numbered rows per section.  Items use Inter for
+ * scannability; indexes use mono for tabular alignment.  No awkward empty
+ * space under short columns — each column is laid out independently
+ * with its own rhythm (numbered rows, 1px separators).
+ */
+.spec-sheet {
+  padding: 22px 24px 26px;
+}
+
+.spec-sheet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line-1);
+}
+
+.spec-sheet-meta {
+  display: inline-flex;
+  gap: 10px;
+  color: var(--fg-2);
+  font-family: var(--font-data);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.spec-sheet-sep {
+  color: var(--fg-3);
+}
+
 .spec-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 18px;
+  gap: 0;
 }
 
 .spec-grid--wide {
   grid-template-columns: repeat(4, 1fr);
-  gap: 28px;
+}
+
+.spec-grid > .spec-block + .spec-block {
+  border-left: 1px solid var(--line-1);
+  padding-left: 22px;
+  margin-left: 22px;
 }
 
 @media (max-width: 1100px) {
   .spec-grid--wide {
     grid-template-columns: 1fr 1fr;
+    row-gap: 22px;
+  }
+  .spec-grid > .spec-block + .spec-block {
+    border-left: 0;
+    padding-left: 0;
+    margin-left: 0;
+  }
+  .spec-grid--wide > .spec-block:nth-child(2n) {
+    border-left: 1px solid var(--line-1);
+    padding-left: 22px;
+    margin-left: 22px;
   }
 }
 
 @media (max-width: 640px) {
   .spec-grid--wide {
     grid-template-columns: 1fr;
+    row-gap: 22px;
+  }
+  .spec-grid--wide > .spec-block:nth-child(2n) {
+    border-left: 0;
+    padding-left: 0;
+    margin-left: 0;
   }
 }
 
 .spec-block {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.spec-block-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-0);
+}
+
+.spec-count {
+  color: var(--fg-3);
+  font-family: var(--font-data);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 
 .spec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.spec-list > li {
   display: grid;
-  gap: 6px;
-  color: var(--fg-1);
+  grid-template-columns: 26px 1fr;
+  gap: 8px;
+  align-items: start;
+  color: var(--fg-0);
+  font-family: var(--font-ui);
   font-size: 12px;
-  line-height: 1.6;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.spec-bullet {
+  color: var(--fg-3);
+  font-family: var(--font-data);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0.02em;
+  padding-top: 1px;
+}
+
+.spec-item-text {
+  color: var(--fg-0);
 }
 
 .footer {

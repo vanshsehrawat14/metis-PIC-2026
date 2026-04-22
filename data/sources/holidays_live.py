@@ -1,9 +1,17 @@
 """
-data/sources/holidays_live.py — Live US public holiday fetcher.
+data/sources/holidays_live.py — Live US public holiday fetcher with offline fallback.
 
-Hits the Nager.Date public-holiday API (free, no key) and caches responses on
-disk for 30 days (holiday calendars rarely change). This replaces a previously
-hardcoded set of holiday dates in traffic.py.
+Primary:  Nager.Date public-holiday API (free, no key) — cached on disk for
+          30 days (holiday calendars rarely change).  Served straight from
+          the cache on subsequent calls so the API key-less endpoint
+          withstands outages.
+
+Offline fallback (static table below):
+          When Nager.Date is unreachable AND no cache exists, we fall back
+          to a hand-maintained set of fixed-date + observed US federal
+          holidays.  This keeps the traffic overlay deterministic in
+          air-gapped demo environments.  Tagged `kind: "dataset"` so
+          provenance never fabricates a "live" claim.
 
 API:    https://date.nager.at/api/v3/PublicHolidays/{year}/US
 License: CC0 (public domain). See https://date.nager.at/Api
@@ -29,6 +37,52 @@ _CACHE_TTL_SECONDS = 30 * 24 * 3600  # 30 days
 _TIMEOUT_S = 8.0
 
 _MEM_CACHE: dict[int, dict] = {}
+
+
+# ── Offline fallback ──────────────────────────────────────────────────────────
+# Minimal US federal holiday calendar used ONLY when both the Nager.Date
+# API and the on-disk cache are unavailable.  Fixed-date holidays are
+# straightforward; floating ones (MLK, Presidents', Memorial, Labor,
+# Columbus, Thanksgiving) are computed below.  This keeps the module
+# usable offline without pulling the `holidays` PyPI package.
+_FIXED_US_HOLIDAYS = {
+    "01-01": "New Year's Day",
+    "06-19": "Juneteenth National Independence Day",
+    "07-04": "Independence Day",
+    "11-11": "Veterans Day",
+    "12-25": "Christmas Day",
+}
+
+
+def _nth_weekday(year: int, month: int, weekday: int, n: int) -> str:
+    """Return ISO date of the n-th given weekday (Mon=0) in a month."""
+    from datetime import date, timedelta
+
+    d = date(year, month, 1)
+    offset = (weekday - d.weekday()) % 7
+    d += timedelta(days=offset + 7 * (n - 1))
+    return d.isoformat()
+
+
+def _last_weekday(year: int, month: int, weekday: int) -> str:
+    """Return ISO date of the LAST given weekday (Mon=0) in a month."""
+    from datetime import date, timedelta
+    from calendar import monthrange
+
+    last = date(year, month, monthrange(year, month)[1])
+    offset = (last.weekday() - weekday) % 7
+    return (last - timedelta(days=offset)).isoformat()
+
+
+def _static_us_holidays(year: int) -> dict[str, str]:
+    dates: dict[str, str] = {f"{year}-{md}": name for md, name in _FIXED_US_HOLIDAYS.items()}
+    dates[_nth_weekday(year, 1, 0, 3)]  = "Martin Luther King, Jr. Day"
+    dates[_nth_weekday(year, 2, 0, 3)]  = "Presidents' Day"
+    dates[_last_weekday(year, 5, 0)]    = "Memorial Day"
+    dates[_nth_weekday(year, 9, 0, 1)]  = "Labor Day"
+    dates[_nth_weekday(year, 10, 0, 2)] = "Columbus Day"
+    dates[_nth_weekday(year, 11, 3, 4)] = "Thanksgiving Day"
+    return dates
 
 
 def _cache_path(year: int) -> Path:
@@ -125,11 +179,20 @@ def is_holiday(date_str: str) -> tuple[bool, Optional[dict]]:
     try:
         payload = fetch_us_holidays(year)
     except Exception as e:
-        return False, {
-            "source": "Nager.Date Public Holidays API",
-            "url": _API_URL.format(year=year),
+        # Nager.Date unreachable AND no disk cache.  Fall back to the
+        # offline static US-federal table so the traffic overlay stays
+        # deterministic.  Provenance explicitly reports `live: False` and
+        # `kind: "dataset"` so the fallback is never misrepresented as live.
+        static_dates = _static_us_holidays(year)
+        return date_str in static_dates, {
+            "source": "static US federal holiday table (Metis built-in)",
+            "kind": "dataset",
+            "url": None,
             "live": False,
-            "error": f"{type(e).__name__}: {e}",
+            "available": True,
+            "fallback": True,
+            "fallback_reason": f"Nager.Date unreachable and no cache: {type(e).__name__}: {e}",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
 
     prov = {k: payload[k] for k in ("source", "url", "retrieved_at", "live", "cache_age_s")}

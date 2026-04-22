@@ -121,6 +121,30 @@ def get_data_sources() -> dict[str, Any]:
         "path": "data/sources/ndot_counts.json",
     })
 
+    # Live traffic — Google Routes v2 (duration_in_traffic)
+    _routes_key_set = bool(
+        os.environ.get("GOOGLE_ROUTES_API_KEY") or os.environ.get("GOOGLE_MAPS_API_KEY")
+    )
+    entries.append({
+        "id": "google_routes_live_traffic",
+        "name": "Google Routes API v2 (TRAFFIC_AWARE_OPTIMAL)",
+        "kind": "live" if _routes_key_set else "dataset",
+        "url": "https://developers.google.com/maps/documentation/routes",
+        "license": "Google Maps Platform Terms of Service (paid API)",
+        "requires_key": True,
+        "key_env_var": "GOOGLE_ROUTES_API_KEY",
+        "available": _routes_key_set,
+        "notes": (
+            "Real-time travel-time ratio (duration_in_traffic / staticDuration) "
+            "from two Las Vegas anchor origins (Harry Reid Intl + Northern Strip) "
+            "to each venue. Blended as an uplift on the static AADT model, cached "
+            "10 min. When the key is absent the live overlay is skipped and the "
+            "diurnal + AADT base model is used instead — provenance reports "
+            "`live: false` so nothing is fabricated."
+        ),
+        "path": "data/sources/traffic_live.py",
+    })
+
     # RTC transit — static dataset
     entries.append({
         "id": "rtc_transit",

@@ -596,7 +596,10 @@ export default function App() {
         ...buildScenarioPayloadFromRunConfig(runConfig),
         changes,
       });
-      setWhatIfResult(result);
+      // Snapshot the form used for the run so the result panel can surface
+      // exactly what was perturbed without being confused if the user
+      // moves a slider after running.
+      setWhatIfResult({ ...result, _applied: { ...whatIfForm, changes } });
     } catch (error) {
       setErrorMessage(error.message);
     } finally {
@@ -2043,7 +2046,10 @@ function WhatIfPanel({
       <div className="analysis-results">
         {result ? (
           <>
-            <div className="analysis-summary">{result.summary}</div>
+            <div className="analysis-head">
+              <div className="analysis-summary">{result.summary}</div>
+              <AppliedPerturbationRibbon applied={result._applied} graphSummary={graphSummary} />
+            </div>
             <div className="delta-list">
               <DeltaRow
                 label="Expected wait"
@@ -2399,8 +2405,17 @@ function MathPanel({ simulationResult, temporalResult, specs, dataSources }) {
         </table>
       </div>
 
-      <div className="panel math-card math-card--wide">
-        <div className="t-label accent">Engine specification</div>
+      <div className="panel math-card math-card--wide spec-sheet">
+        <div className="spec-sheet-head">
+          <span className="t-label accent">Engine specification</span>
+          <span className="spec-sheet-meta">
+            <span>{(specs?.data_sources?.length ?? 0)} data sources</span>
+            <span className="spec-sheet-sep">·</span>
+            <span>{(specs?.capabilities?.length ?? 0)} capabilities</span>
+            <span className="spec-sheet-sep">·</span>
+            <span>v{specs?.version || "—"}</span>
+          </span>
+        </div>
         <div className="spec-grid spec-grid--wide">
           <SpecBlock title="Methodology" items={Object.values(specs?.methodology || {})} />
           <SpecBlock title="Capabilities" items={specs?.capabilities || []} />
@@ -2684,12 +2699,18 @@ function ProvenanceBlock({ title, prov }) {
 function SpecBlock({ title, items }) {
   return (
     <div className="spec-block">
-      <div className="t-label-sm">{title}</div>
-      <div className="spec-list">
-        {items.map((item) => (
-          <div key={item}>{item}</div>
-        ))}
+      <div className="spec-block-head">
+        <span className="t-label-sm">{title}</span>
+        <span className="spec-count">{items.length.toString().padStart(2, "0")}</span>
       </div>
+      <ul className="spec-list">
+        {items.map((item, index) => (
+          <li key={`${title}-${index}`}>
+            <span className="spec-bullet">{(index + 1).toString().padStart(2, "0")}</span>
+            <span className="spec-item-text">{item}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -2845,6 +2866,69 @@ function SliderRow({ label, value, min, max, step = 1, unit = "", hint, onChange
         onChange={(event) => onChange(Number(event.target.value))}
       />
       {hint ? <div className="slider-hint">{hint}</div> : null}
+    </div>
+  );
+}
+
+function AppliedPerturbationRibbon({ applied, graphSummary }) {
+  if (!applied) return null;
+
+  const nodeTypes = graphSummary?.node_types || {};
+  const securityCount = nodeTypes.security ?? graphSummary?.entry_nodes ?? 0;
+  const staffedCount =
+    (nodeTypes.security ?? 0) +
+    (nodeTypes.ticketing ?? 0) +
+    (nodeTypes.concession ?? 0) +
+    (nodeTypes.restroom ?? 0);
+
+  const chips = [];
+  if (applied.disabledGates > 0) {
+    chips.push({
+      k: "Gates",
+      v: `−${applied.disabledGates}`,
+      tone: "danger",
+    });
+  }
+  if (applied.extraServers > 0) {
+    chips.push({
+      k: "Servers",
+      v: `+${applied.extraServers * securityCount} lanes`,
+      tone: "ok",
+    });
+  }
+  if (applied.staffingCut > 0) {
+    chips.push({
+      k: "Staff",
+      v: `−${applied.staffingCut}%`,
+      tone: "danger",
+    });
+  }
+  if (applied.closedSection) {
+    const label =
+      applied.closedSection === "seating_"
+        ? "Seating bowl"
+        : applied.closedSection === "concession_"
+          ? `${nodeTypes.concession ?? "?"} concessions`
+          : applied.closedSection === "restroom_"
+            ? `${nodeTypes.restroom ?? "?"} restrooms`
+            : "section";
+    chips.push({ k: "Closed", v: label, tone: "danger" });
+  }
+
+  if (!chips.length) return null;
+
+  return (
+    <div className="applied-ribbon">
+      <span className="applied-ribbon-head">Applied</span>
+      {chips.map((chip) => (
+        <span key={chip.k} className={`applied-chip ${chip.tone}`}>
+          <span className="applied-chip-k">{chip.k}</span>
+          <span className="applied-chip-v">{chip.v}</span>
+        </span>
+      ))}
+      <span className="applied-ribbon-foot">
+        {staffedCount} service nodes · {securityCount} security checkpoints
+      </span>
     </div>
   );
 }
