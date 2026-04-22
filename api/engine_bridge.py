@@ -501,8 +501,8 @@ class EngineBridge:
         base_result = self.run_simulation(req.base)
 
         if req.graph_changes:
-            # Invalidate cache for modified graph
-            graph = self._get_graph(req.venue_id, tier="operational")
+            tier = getattr(req.modified, "service_rate_tier", "operational") or "operational"
+            graph = self._get_graph(req.venue_id, tier=tier)
             mod_graph = graph.modify(req.graph_changes)
             weather, weather_prov = self._resolve_weather(
                 req.modified.weather_factor, req.modified.event_date, req.modified.event_time
@@ -538,12 +538,14 @@ class EngineBridge:
                     "weather_factor": weather,
                     "transit_factor": transit,
                     "n_simulations": req.modified.n_simulations or 1000,
+                    "service_rate_tier": tier,
                 },
                 "simulation": raw,
                 "metrics": metrics,
                 "data_provenance": {
                     "weather": weather_prov,
                     "transit": transit_prov,
+                    "service_rates": _service_rate_provenance(tier),
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 },
                 "computation_time_ms": 0,
@@ -558,6 +560,7 @@ class EngineBridge:
         """Apply a perturbation and compare against baseline."""
         from api.models import SimulationRequest
 
+        tier = "operational"
         base_req = SimulationRequest(
             venue_id=req.venue_id,
             attendance=req.attendance,
@@ -567,6 +570,7 @@ class EngineBridge:
             event_date=req.event_date,
             event_time=req.event_time,
             n_simulations=500,
+            service_rate_tier=tier,
         )
         base_result = self.run_simulation(base_req)
 
@@ -582,13 +586,13 @@ class EngineBridge:
                 graph_changes["disable_nodes"].append(sec_id)
 
         if "add_servers" in changes:
-            graph = self._get_graph(req.venue_id, tier="operational")
+            graph = self._get_graph(req.venue_id, tier=tier)
             for node_id, extra in changes["add_servers"].items():
                 current = graph.get_node(node_id).num_servers
                 graph_changes["modify_servers"][node_id] = current + extra
 
         if "reduce_staffing_pct" in changes:
-            graph = self._get_graph(req.venue_id, tier="operational")
+            graph = self._get_graph(req.venue_id, tier=tier)
             pct = changes["reduce_staffing_pct"]
             for nd in graph.nodes:
                 if nd.node_type in ("security", "ticketing", "concession", "restroom"):
@@ -596,14 +600,14 @@ class EngineBridge:
                     graph_changes["modify_servers"][nd.node_id] = new_s
 
         if "close_section" in changes:
-            graph = self._get_graph(req.venue_id, tier="operational")
+            graph = self._get_graph(req.venue_id, tier=tier)
             prefix = changes["close_section"]
             for nd in graph.nodes:
                 if nd.node_id.startswith(prefix):
                     graph_changes["disable_nodes"].append(nd.node_id)
 
         # Run modified scenario
-        graph = self._get_graph(req.venue_id, tier="operational")
+        graph = self._get_graph(req.venue_id, tier=tier)
         mod_graph = graph.modify(graph_changes)
         weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
         transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
@@ -633,12 +637,14 @@ class EngineBridge:
                 "weather_factor": weather,
                 "transit_factor": transit,
                 "n_simulations": 500,
+                "service_rate_tier": tier,
             },
             "simulation": raw,
             "metrics": metrics,
             "data_provenance": {
                 "weather": weather_prov,
                 "transit": transit_prov,
+                "service_rates": _service_rate_provenance(tier),
                 "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             },
             "computation_time_ms": 0,

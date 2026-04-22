@@ -223,6 +223,12 @@ class RevenueImpact:
     _SPEND_TIER_EXPONENT = 0.42
     _SPEND_TIER_CLAMP = (0.65, 1.45)
 
+    @staticmethod
+    def _clean_money(value: float, threshold: float = 0.5) -> float:
+        """Zero out floating-point dust so the UI doesn't show phantom pennies."""
+        value = float(value)
+        return 0.0 if abs(value) < threshold else value
+
     def __init__(
         self,
         venue_capacity: int,
@@ -297,7 +303,7 @@ class RevenueImpact:
         base_revenue = attendance * p["purchase_probability"] * pc_eff
         wait_penalty = max(0.2, 1.0 - 0.08 * concession_wait_minutes)
         actual_revenue = base_revenue * wait_penalty
-        lost_revenue = base_revenue - actual_revenue
+        lost_revenue = self._clean_money(base_revenue - actual_revenue)
         loss_pct = (lost_revenue / base_revenue * 100.0) if base_revenue > 0 else 0.0
 
         if loss_pct < 5.0:
@@ -354,7 +360,7 @@ class RevenueImpact:
         base_revenue = attendance * p["merch_purchase_probability"] * pc_eff
         density_penalty = max(0.3, 1.0 - 0.5 * max(0.0, mean_corridor_density - 0.43))
         actual_revenue = base_revenue * density_penalty
-        lost_revenue = base_revenue - actual_revenue
+        lost_revenue = self._clean_money(base_revenue - actual_revenue)
         loss_pct = (lost_revenue / base_revenue * 100.0) if base_revenue > 0 else 0.0
 
         if loss_pct < 5.0:
@@ -517,6 +523,7 @@ class RevenueImpact:
                 "No integration with your POS, CRM, or ticket platform — unless you connect one later.",
                 "No econometric 'similar events' panel: benchmarks are static + simulation-stressed.",
                 "Spend-tier τ is a transparency feature so ticket price affects secondary baselines coherently; it is not peer-reviewed elasticity for your market.",
+                "Current-event downside is only as credible as the modeled concession/corridor load in the simulation topology.",
             ],
         }
         return prov
@@ -533,26 +540,47 @@ class RevenueImpact:
         )
         future = self.future_ticket_impact(hes_score, attendance)
 
-        current_loss = conc["lost_revenue"] + merch["lost_revenue"]
-        future_impact = future["future_revenue_impact"]
-        total = current_loss + abs(min(future_impact, 0))
-
-        summary = (
-            f"This event configuration costs an estimated "
-            f"${current_loss:,.0f} in lost concession/merch revenue"
+        current_loss = self._clean_money(
+            conc["lost_revenue"] + merch["lost_revenue"]
         )
-        if future_impact < 0:
-            summary += f" and ${abs(future_impact):,.0f} in future ticket risk."
+        future_impact = future["future_revenue_impact"]
+        future_downside = abs(min(future_impact, 0))
+        future_upside = max(future_impact, 0)
+        total = self._clean_money(current_loss + future_downside)
+        current_actual = conc["actual_revenue"] + merch["actual_revenue"]
+        current_baseline = conc["base_revenue"] + merch["base_revenue"]
+
+        if current_loss <= 0.0:
+            summary = (
+                "Current-event downside is negligible under the simulated "
+                "conditions."
+            )
         else:
-            summary += "."
+            summary = (
+                f"This event configuration puts an estimated "
+                f"${current_loss:,.0f} of current-event concession/merch "
+                f"revenue at risk."
+            )
+        if future_impact < 0:
+            summary += f" Future demand downside adds ${future_downside:,.0f}."
+        elif future_upside > 0:
+            summary += (
+                f" Experience implies ${future_upside:,.0f} of repeat-demand "
+                f"upside, reported separately and not counted as downside."
+            )
 
         return {
             "concession": conc,
             "merchandise": merch,
             "future_tickets": future,
+            "current_event_baseline_revenue": current_baseline,
+            "current_event_actual_revenue": current_actual,
             "total_current_event_loss": current_loss,
             "total_future_impact": future_impact,
+            "future_demand_downside": future_downside,
+            "future_demand_upside": future_upside,
             "total_economic_impact": total,
+            "interpretation": "modeled downside at risk, not gross event revenue",
             "summary": summary,
             "secondary_spend_tier_multiplier": tier,
             "provenance": self._build_provenance(tier),
@@ -567,7 +595,7 @@ class SafetyRiskScore:
     """
     Composite safety risk assessment for venue operations.
 
-    Three independent risk dimensions, combined via max:
+    Three independent risk dimensions, combined via a dominant-component envelope:
 
     1. Crush Risk (SRS_crush): Based on maximum pedestrian density.
        Reference: HSE (UK Health & Safety Executive) crowd density guidelines;
@@ -578,7 +606,7 @@ class SafetyRiskScore:
        Reference: NFPA 101 Life Safety Code; IBC egress requirements.
 
     3. Evacuation Time Risk (SRS_evac): Based on estimated evacuation time
-       vs. code-mandated maximum.
+       vs. the operational planning target.
        Reference: NFPA 101 (8-minute standard for assembly occupancies);
        SFPE Handbook Chapter 64.
 
@@ -596,6 +624,19 @@ class SafetyRiskScore:
     # Real stadium evacuations take 20-60 min. 30-min threshold for risk scoring
     # matches the temporal engine design decision (Build 2).
     PLANNING_EVAC_TARGET_MINUTES = 30.0
+    EVAC_RISK_SPAN_MINUTES = 60.0
+
+    @staticmethod
+    def risk_level_for(score: float) -> str:
+        if score < 0.25:
+            return "LOW"
+        if score < 0.45:
+            return "MODERATE"
+        if score < 0.65:
+            return "ELEVATED"
+        if score < 0.85:
+            return "HIGH"
+        return "CRITICAL"
 
     def __init__(self, total_attendance: int, venue_capacity: int):
         self.total_attendance = total_attendance
@@ -628,15 +669,21 @@ class SafetyRiskScore:
     def evacuation_time_risk(self, total_exit_throughput_per_hour: float) -> float:
         """
         estimated_evac_minutes = total_attendance / (throughput_per_hour / 60)
-        SRS_evac = min(1.0, estimated_evac_minutes / PLANNING_EVAC_TARGET)
+        SRS_evac = clamp((estimated_evac_minutes - PLANNING_EVAC_TARGET) / 60, [0, 1])
 
-        Uses 30-min planning threshold (not 8-min NFPA sizing standard)
-        because real stadium evacuations take 20-60 min.
+        Uses the 30-minute planning threshold as the zero-risk boundary, then
+        ramps toward 1.0 over the following hour.
         """
         if total_exit_throughput_per_hour <= 0:
             return 1.0
         evac_minutes = self.total_attendance / (total_exit_throughput_per_hour / 60.0)
-        return min(1.0, evac_minutes / self.PLANNING_EVAC_TARGET_MINUTES)
+        if evac_minutes <= self.PLANNING_EVAC_TARGET_MINUTES:
+            return 0.0
+        return min(
+            1.0,
+            (evac_minutes - self.PLANNING_EVAC_TARGET_MINUTES)
+            / self.EVAC_RISK_SPAN_MINUTES,
+        )
 
     def compute(self, max_density_per_m2: float,
                 total_exit_throughput_per_hour: float,
@@ -651,16 +698,7 @@ class SafetyRiskScore:
         srs = max(srs_crush, srs_flow, srs_evac)
 
         # Determine risk level
-        if srs < 0.3:
-            risk_level = "LOW"
-        elif srs < 0.5:
-            risk_level = "MODERATE"
-        elif srs < 0.7:
-            risk_level = "ELEVATED"
-        elif srs < 0.9:
-            risk_level = "HIGH"
-        else:
-            risk_level = "CRITICAL"
+        risk_level = self.risk_level_for(srs)
 
         # Dominant risk
         scores = {"crush": srs_crush, "flow": srs_flow, "evacuation": srs_evac}
@@ -675,34 +713,35 @@ class SafetyRiskScore:
         # Recommendation
         if risk_level == "LOW":
             recommendation = "Safety margins are adequate. Continue monitoring."
-        elif risk_level == "MODERATE":
+        elif dominant == "crush":
             recommendation = (
-                "Increase monitoring at highest-density corridors. "
-                "Consider opening additional exit lanes."
+                f"Dominant risk is crowd compression. Peak density is "
+                f"{max_density_per_m2:.2f} p/m\u00b2; reduce corridor crowding "
+                f"before increasing attendance."
             )
-        elif risk_level == "ELEVATED":
+        elif dominant == "flow":
             recommendation = (
-                f"Operational adjustment recommended. Current exit capacity "
-                f"provides {evac_min:.0f}-minute evacuation time against "
-                f"{self.NFPA_EVAC_TARGET_MINUTES:.0f}-minute NFPA target."
+                "Exit capacity is the limiting factor. Open additional lanes "
+                "or redistribute egress demand across more exits."
             )
-        elif risk_level == "HIGH":
+        elif risk_level in ("MODERATE", "ELEVATED", "HIGH"):
             recommendation = (
-                f"Immediate intervention. Dominant risk: {dominant}. "
-                f"Activate contingency staffing."
+                f"Evacuation planning is the dominant constraint. Current "
+                f"clearance time is {evac_min:.0f} min against a "
+                f"{self.PLANNING_EVAC_TARGET_MINUTES:.0f}-minute planning target."
             )
         else:
             recommendation = (
-                f"Emergency protocols recommended. "
-                f"Density at {max_density_per_m2:.2f} p/m\u00b2 "
-                f"exceeds safe thresholds. Consider controlled entry hold."
+                f"Emergency protocols recommended. Estimated clearance time is "
+                f"{evac_min:.0f} min and the dominant risk is {dominant}."
             )
 
         # Technical details
         details = (
             f"SRS={srs:.3f} (crush={srs_crush:.3f}, flow={srs_flow:.3f}, "
             f"evac={srs_evac:.3f}). Estimated evacuation: {evac_min:.1f} min. "
-            f"NFPA target: {self.NFPA_EVAC_TARGET_MINUTES:.0f} min. "
+            f"Planning target: {self.PLANNING_EVAC_TARGET_MINUTES:.0f} min "
+            f"(NFPA sizing reference {self.NFPA_EVAC_TARGET_MINUTES:.0f} min). "
             f"Dominant risk factor: {dominant}."
         )
 
@@ -711,9 +750,14 @@ class SafetyRiskScore:
             "srs_crush": srs_crush,
             "srs_flow": srs_flow,
             "srs_evac": srs_evac,
+            "crush_risk": srs_crush,
+            "flow_risk": srs_flow,
+            "evac_risk": srs_evac,
             "risk_level": risk_level,
             "estimated_evac_minutes": evac_min,
+            "estimated_evacuation_min": evac_min,
             "nfpa_target_minutes": self.NFPA_EVAC_TARGET_MINUTES,
+            "planning_target_minutes": self.PLANNING_EVAC_TARGET_MINUTES,
             "dominant_risk": dominant,
             "recommendation": recommendation,
             "details": details,
@@ -888,6 +932,18 @@ def compute_full_metrics(network_result: dict,
     heat_index_f = weather_data.get("heat_index_f", 75.0)
     weather_severity = weather_data.get("weather_severity", 0.0)
 
+    def temporal_value(key: str, default=0.0):
+        if temporal_result is None:
+            return default
+        if isinstance(temporal_result, dict):
+            return temporal_result.get(key, default)
+        return getattr(temporal_result, key, default)
+
+    def temporal_steps():
+        if temporal_result is None or isinstance(temporal_result, dict):
+            return []
+        return getattr(temporal_result, "time_steps", []) or []
+
     # ── Operational metrics ──────────────────────────────────────────────────
     wait_mean = network_result.get("wait_mean", 0.0)
     wait_p10 = network_result.get("wait_p10", 0.0)
@@ -947,40 +1003,45 @@ def compute_full_metrics(network_result: dict,
     entry_wait = 0.0
     entry_count = 0
     exit_throughput_pph = 0.0
+    corridor_density = 0.0
+    corr_count = 0
+    max_density = 0.0
+    density_midpoints = {"A": 0.15, "B": 0.37, "C": 0.57, "D": 0.90, "E": 1.62, "F": 2.5}
 
     for nid, nd in node_detail.items():
+        node_type = nd.get("node_type", "")
         w = nd.get("wait_mean", 0.0)
-        if "concession" in nid:
+        if node_type == "concession" or "concession" in nid:
             concession_wait += w
             conc_count += 1
-        if "gate" in nid or "security" in nid:
+        if node_type in ("ticketing", "security", "gate") or "gate" in nid or "security" in nid:
             entry_wait += w
             entry_count += 1
-        if "exit" in nid:
+        if node_type == "exit" or nid.startswith("exit_"):
             # Estimate exit throughput from node detail — use capacity heuristic
             # throughput ~ service_rate * num_servers, but we only have util
             # Fall back to network throughput for safety calc
-            pass
+            exit_throughput_pph += (
+                max(0.0, float(nd.get("num_servers", 0) or 0.0))
+                * max(0.0, float(nd.get("service_rate_per_hr", 0.0) or 0.0))
+            )
 
     concession_wait = concession_wait / conc_count if conc_count > 0 else wait_mean
     entry_wait = entry_wait / entry_count if entry_count > 0 else wait_mean
 
-    # Use network throughput as a proxy for exit throughput
-    exit_throughput_pph = max(throughput, 1.0)
+    # Prefer structural exit capacity; only fall back to network throughput when
+    # node-level exit parameters are unavailable.
+    exit_throughput_pph = max(exit_throughput_pph, throughput, 1.0)
 
     # ── Corridor density for merch impact ────────────────────────────────────
-    corridor_density = 0.0
-    corr_count = 0
-    max_density = 0.0
     for nid, nd in node_detail.items():
-        if "corridor" in nid or "concourse" in nid:
+        node_type = nd.get("node_type", "")
+        if node_type == "corridor" or "corridor" in nid or "concourse" in nid:
             # Estimate density from queue length and (unknown) area
             # Use Fruin LOS mode as a proxy
             los = nd.get("fruin_los_mode")
             if los:
-                # Map grade back to midpoint density
-                midpoints = {"A": 0.15, "B": 0.37, "C": 0.57, "D": 0.90, "E": 1.62, "F": 2.5}
-                d = midpoints.get(los, 0.15)
+                d = density_midpoints.get(los, 0.15)
                 corridor_density += d
                 corr_count += 1
                 if d > max_density:
@@ -988,20 +1049,77 @@ def compute_full_metrics(network_result: dict,
 
     corridor_density = corridor_density / corr_count if corr_count > 0 else 0.15
     if max_density == 0.0:
-        # Estimate from worst LOS
-        midpoints = {"A": 0.15, "B": 0.37, "C": 0.57, "D": 0.90, "E": 1.62, "F": 2.5}
-        max_density = midpoints.get(worst_grade, 0.15)
+        max_density = density_midpoints.get(worst_grade, 0.15)
+
+    # If a temporal simulation is available, use event-phase concession waits
+    # and corridor densities. That better represents in-event commercial stress
+    # than ingress-only steady-state snapshots.
+    t_steps = temporal_steps()
+    if t_steps:
+        temp_conc_wait = 0.0
+        temp_conc_weight = 0.0
+        temp_corr_density = 0.0
+        temp_corr_count = 0
+        temp_max_density = max_density
+
+        for step in t_steps:
+            if getattr(step, "phase", None) != "event":
+                continue
+            for nid, nm in (getattr(step, "node_metrics", {}) or {}).items():
+                node_type = node_detail.get(nid, {}).get("node_type", "")
+                if node_type == "concession":
+                    temp_conc_wait += nm.arrival_rate * nm.expected_wait_minutes
+                    temp_conc_weight += nm.arrival_rate
+                elif node_type == "corridor" and nm.density_per_m2 is not None:
+                    temp_corr_density += nm.density_per_m2
+                    temp_corr_count += 1
+                    temp_max_density = max(temp_max_density, nm.density_per_m2)
+
+        if temp_conc_weight > 0:
+            concession_wait = temp_conc_wait / temp_conc_weight
+        if temp_corr_count > 0:
+            corridor_density = temp_corr_density / temp_corr_count
+            max_density = temp_max_density
 
     # ── Safety ───────────────────────────────────────────────────────────────
     srs_calc = SafetyRiskScore(attendance or 30000, venue_capacity or 65000)
     safety = srs_calc.compute(max_density, exit_throughput_pph, node_detail)
+    safety["structural_srs"] = safety["srs"]
+    temporal_peak_srs = temporal_value("max_safety_risk", None)
+    temporal_peak_time = temporal_value("max_safety_risk_time", None)
+    if temporal_peak_srs is not None:
+        safety["temporal_peak_srs"] = temporal_peak_srs
+        safety["temporal_peak_time_minutes"] = temporal_peak_time
+        if temporal_peak_srs > safety["srs"]:
+            safety["srs"] = temporal_peak_srs
+            safety["risk_level"] = SafetyRiskScore.risk_level_for(temporal_peak_srs)
+            safety["dominant_risk"] = "temporal_peak"
+            if safety["risk_level"] in ("HIGH", "CRITICAL"):
+                safety["recommendation"] = (
+                    f"Peak temporal safety risk reaches {temporal_peak_srs:.2f} "
+                    f"around minute {temporal_peak_time:.0f}. Reinforce staffing "
+                    f"and flow controls at that window before operating at this load."
+                )
+            else:
+                safety["recommendation"] = (
+                    f"Temporal safety risk peaks at {temporal_peak_srs:.2f} around "
+                    f"minute {temporal_peak_time:.0f}. Monitor ingress/egress "
+                    f"operations at that window."
+                )
+            safety["details"] += (
+                f" Temporal simulation peaks at SRS={temporal_peak_srs:.3f} "
+                f"around t={temporal_peak_time:.0f} min and governs the reported score."
+            )
+        else:
+            safety["details"] += (
+                f" Temporal peak SRS={temporal_peak_srs:.3f} at "
+                f"t={temporal_peak_time:.0f} min remains below the structural envelope."
+            )
 
     # ── Experience ───────────────────────────────────────────────────────────
     hes_calc = EnhancedHES()
     # Estimate exit time from temporal result or from throughput
-    exit_time = 15.0
-    if temporal_result is not None:
-        exit_time = getattr(temporal_result, "total_egress_time_minutes", 15.0)
+    exit_time = temporal_value("total_egress_time_minutes", 15.0)
 
     experience = hes_calc.compute(
         mean_wait=wait_mean,
@@ -1036,10 +1154,10 @@ def compute_full_metrics(network_result: dict,
     temporal = None
     if temporal_result is not None:
         temporal = {
-            "peak_congestion_time": getattr(temporal_result, "peak_congestion_time", 0.0),
-            "peak_wait": getattr(temporal_result, "peak_congestion_wait", 0.0),
-            "congestion_duration": getattr(temporal_result, "congestion_duration_minutes", 0.0),
-            "egress_time": getattr(temporal_result, "total_egress_time_minutes", 0.0),
+            "peak_congestion_time": temporal_value("peak_congestion_time", 0.0),
+            "peak_wait": temporal_value("peak_congestion_wait", 0.0),
+            "congestion_duration": temporal_value("congestion_duration_minutes", 0.0),
+            "egress_time": temporal_value("total_egress_time_minutes", 0.0),
         }
 
     # ── Recommendations ──────────────────────────────────────────────────────

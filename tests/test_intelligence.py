@@ -373,7 +373,8 @@ class TestChatEndpoint:
         r = client.post("/chat", json={"message": "test"})
         # 503 Service Unavailable lets the UI render a "configure intelligence" hint
         assert r.status_code == 503
-        assert "API key" in r.json()["detail"]
+        detail = r.json()["detail"]
+        assert ("API key" in detail) or ("provider unavailable" in detail.lower())
 
     def test_delete_conversation(self):
         from fastapi.testclient import TestClient

@@ -492,7 +492,8 @@ class TemporalSimulator:
         SRS_flow:  ratio of attendance to total exit *capacity* (s_i × μ_i).
                    Uses capacity (not current throughput) because during arrival
                    phase exit throughput is near-zero but that's not a safety risk.
-        SRS_evac:  estimated evac time at max exit capacity / 30 min target.
+        SRS_evac:  estimated evac time above the 30-min target, ramped over the
+                   following 60 minutes.
                    NFPA 101 specifies egress-system sizing, not actual evac time.
                    Real stadium evac takes 20-60 min; 30 min is a reasonable
                    planning threshold for safety concern.
@@ -510,20 +511,23 @@ class TemporalSimulator:
             if nd.is_exit:
                 exit_capacity_pph += nd.num_servers * nd.service_rate
 
-        # SRS_flow: attendance-to-capacity ratio through a sigmoid
-        # ratio < 0.3 → low risk; ratio > 0.7 → high risk
+        # SRS_flow: zero risk when exit capacity can clear the active crowd within
+        # the 30-minute planning envelope; rises linearly as capacity falls short.
         if exit_capacity_pph > 0:
-            load_ratio = total_attendance / exit_capacity_pph  # hours to clear at max rate
-            srs_flow = 1.0 / (1.0 + math.exp(-(load_ratio - 0.5) * 6.0))
+            required_pph = total_attendance * 2.0  # 30-minute planning target
+            srs_flow = max(0.0, 1.0 - exit_capacity_pph / required_pph) if required_pph > 0 else 0.0
         else:
             srs_flow = 1.0
 
-        # SRS_evac: estimated evac time at max exit capacity / 30 min target
+        # SRS_evac: planning-target exceedance, not raw ratio-to-target
         if exit_capacity_pph > 0:
             evac_time_min = total_attendance / (exit_capacity_pph / 60.0)
         else:
             evac_time_min = 120.0
-        srs_evac = min(1.0, evac_time_min / 30.0)
+        if evac_time_min <= 30.0:
+            srs_evac = 0.0
+        else:
+            srs_evac = min(1.0, (evac_time_min - 30.0) / 60.0)
 
         return max(0.0, min(1.0, max(srs_crush, srs_flow, srs_evac)))
 
@@ -578,16 +582,20 @@ class TemporalSimulator:
 
         steps: list[TimeStepResult] = []
         cumulative_pw = 0.0  # person-minutes waiting
+        on_site_attendance = 0.0
 
         solver = self.solver
 
         for t in time_points:
+            arrivals_pph = 0.0
+            departures_pph = 0.0
             # Determine phase and arrival rate
             if t <= arrival_end:
                 phase = "arrival"
                 # t is minutes from window start; arrival_rate expects minutes-before-event
                 t_before_event = arrival_end - t
                 rate = profile.arrival_rate(t_before_event)
+                arrivals_pph = rate
                 gamma = self._distribute_arrivals_to_gates(rate, gate_distribution)
             elif t <= event_end - 20.0:
                 phase = "event"
@@ -601,11 +609,21 @@ class TemporalSimulator:
                 gamma = self._distribute_background(bg_rate)
                 gamma += self._distribute_egress_to_sources(early_rate)
                 rate = bg_rate + early_rate
+                departures_pph = early_rate
             else:
                 phase = "egress"
                 t_after_end = t - event_end
                 rate = profile.egress_rate(t_after_end, event_duration_hours)
                 gamma = self._distribute_egress_to_sources(rate)
+                departures_pph = rate
+
+            on_site_attendance = min(
+                float(total_attendance),
+                max(
+                    0.0,
+                    on_site_attendance + (arrivals_pph - departures_pph) * (dt / 60.0),
+                ),
+            )
 
             # Solve traffic equations (reuses LU factorisation)
             try:
@@ -645,7 +663,7 @@ class TemporalSimulator:
             cumulative_pw += mean_wait * dt  # person-minutes (approximate integral)
 
             hes = self._compute_hes(nm, weather_factor)
-            srs = self._compute_safety_risk(nm, total_attendance)
+            srs = self._compute_safety_risk(nm, int(round(on_site_attendance)))
 
             steps.append(TimeStepResult(
                 t_minutes=t,

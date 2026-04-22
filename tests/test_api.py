@@ -97,6 +97,30 @@ def test_simulate():
     assert data["engine_version"] == "network_v1"
 
 
+def test_allegiant_baseline_snapshot_metrics_are_sane():
+    r = client.post("/simulate", json={
+        "venue_id": "allegiant_stadium",
+        "attendance": 61000,
+        "event_type": "nfl",
+        "weather_factor": 0.3,
+        "transit_factor": 0.5,
+        "n_simulations": 200,
+    })
+    assert r.status_code == 200
+    data = r.json()
+
+    wait_mean = data["metrics"]["operational"]["wait_time"]["mean"]
+    safety = data["metrics"]["safety"]
+    revenue = data["metrics"]["revenue"]
+
+    assert wait_mean < 30.0
+    assert safety["risk_level"] == "LOW"
+    assert safety["srs"] < 0.1
+    assert revenue["total_economic_impact"] < 1000.0
+    assert revenue["total_future_impact"] > 0.0
+    assert revenue["interpretation"] == "modeled downside at risk, not gross event revenue"
+
+
 def test_simulate_bad_venue():
     r = client.post("/simulate", json={
         "venue_id": "fake_venue",
@@ -149,6 +173,29 @@ def test_simulate_temporal_fast():
     assert data["computation_time_ms"] < 5000
 
 
+def test_allegiant_temporal_metrics_surface_peak_safety_without_criticalizing_baseline():
+    r = client.post("/simulate/temporal", json={
+        "venue_id": "allegiant_stadium",
+        "attendance": 61000,
+        "event_type": "nfl",
+        "event_duration_hours": 3.0,
+        "weather_factor": 0.3,
+        "transit_factor": 0.5,
+        "mode": "fast",
+    })
+    assert r.status_code == 200
+    data = r.json()
+
+    safety = data["metrics"]["safety"]
+    revenue = data["metrics"]["revenue"]
+
+    assert safety["temporal_peak_srs"] >= safety["structural_srs"]
+    assert safety["srs"] < 0.6
+    assert safety["risk_level"] in ("LOW", "MODERATE", "ELEVATED")
+    assert revenue["total_economic_impact"] < 1000.0
+    assert revenue["interpretation"] == "modeled downside at risk, not gross event revenue"
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 #  What-If Endpoint
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -172,6 +219,23 @@ def test_what_if():
     # Disabling a gate should affect results
     assert isinstance(data["improved_nodes"], list)
     assert isinstance(data["degraded_nodes"], list)
+
+
+def test_what_if_modified_result_includes_service_rate_provenance():
+    r = client.post("/scenario/what-if", json={
+        "venue_id": "allegiant_stadium",
+        "attendance": 55000,
+        "event_type": "nfl",
+        "weather_factor": 0.4,
+        "transit_factor": 0.5,
+        "changes": {"disable_gates": ["gate_0"]},
+    })
+    assert r.status_code == 200
+    data = r.json()
+
+    modified = data["modified"]
+    assert modified["parameters"]["service_rate_tier"] == "operational"
+    assert modified["data_provenance"]["service_rates"]["tier"] == "operational"
 
 
 def test_what_if_staffing_cut():
@@ -264,3 +328,37 @@ def test_scenario_compare():
     assert "modified" in data
     assert "delta" in data
     assert "summary" in data
+
+
+def test_scenario_compare_graph_changes_preserve_service_rate_tier_provenance():
+    r = client.post("/scenario/compare", json={
+        "venue_id": "allegiant_stadium",
+        "base": {
+            "venue_id": "allegiant_stadium",
+            "attendance": 45000,
+            "event_type": "nfl",
+            "weather_factor": 0.3,
+            "transit_factor": 0.5,
+            "n_simulations": 150,
+            "service_rate_tier": "literature",
+        },
+        "modified": {
+            "venue_id": "allegiant_stadium",
+            "attendance": 45000,
+            "event_type": "nfl",
+            "weather_factor": 0.3,
+            "transit_factor": 0.5,
+            "n_simulations": 150,
+            "service_rate_tier": "literature",
+        },
+        "graph_changes": {
+            "disable_nodes": ["gate_0", "security_0"],
+            "modify_servers": {},
+        },
+    })
+    assert r.status_code == 200
+    data = r.json()
+
+    modified = data["modified"]
+    assert modified["parameters"]["service_rate_tier"] == "literature"
+    assert modified["data_provenance"]["service_rates"]["tier"] == "literature"

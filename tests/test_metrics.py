@@ -8,6 +8,7 @@ compute_full_metrics.
 import math
 import sys
 import os
+from types import SimpleNamespace
 
 # Ensure project root is on path
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -149,6 +150,15 @@ class TestRevenueImpact:
         result = ri.future_ticket_impact(40.0, 45000)
         assert result["future_revenue_impact"] < 0
 
+    def test_total_impact_excludes_future_upside_from_downside(self):
+        """Positive future lift should be reported separately, not counted as downside."""
+        ri = RevenueImpact(65000)
+        result = ri.total_impact(0.0, 0.2, 90.0, 45000)
+        assert result["total_current_event_loss"] == 0.0
+        assert result["future_demand_upside"] > 0
+        assert result["total_economic_impact"] == 0.0
+        assert "upside" in result["summary"].lower()
+
     def test_total_impact_all_sections(self):
         """Total impact should contain all three revenue streams."""
         ri = RevenueImpact(65000)
@@ -197,8 +207,8 @@ class TestSafetyRiskScore:
 
     def test_safety_low_at_normal_operations(self):
         srs = SafetyRiskScore(30000, 65000)
-        # Required throughput for 8-min evac: 30000 * 7.5 = 225000 pph
-        # Provide 250000 to be comfortably above
+        # Required throughput for 30-min planning clearance: 30000 * 2 = 60000 pph.
+        # Provide 250000 to be comfortably above.
         result = srs.compute(max_density_per_m2=0.3, total_exit_throughput_per_hour=250000)
         assert result["risk_level"] == "LOW"
 
@@ -238,20 +248,30 @@ class TestSafetyRiskScore:
         assert abs(risk - 0.5) < 0.01
 
     def test_evacuation_time_risk(self):
-        """Evacuation time matching 30-min planning target should give risk = 1.0."""
+        """Evacuation time at the 30-min planning target should give zero risk."""
         srs = SafetyRiskScore(10000, 65000)
         # If throughput = 10000 * 60/30 = 20000 pph,
         # evac_time = 10000 / (20000/60) = 30 min → risk = 1.0
         risk = srs.evacuation_time_risk(20000)
-        assert abs(risk - 1.0) < 0.01
+        assert risk == 0.0
+
+    def test_evacuation_time_risk_ramps_after_target(self):
+        srs = SafetyRiskScore(10000, 65000)
+        # 45 min evacuation -> (45 - 30) / 60 = 0.25
+        risk = srs.evacuation_time_risk(13333.3333333)
+        assert abs(risk - 0.25) < 0.02
 
     def test_srs_output_keys(self):
         srs = SafetyRiskScore(30000, 65000)
         result = srs.compute(0.5, 50000)
-        expected = {"srs", "srs_crush", "srs_flow", "srs_evac", "risk_level",
-                    "estimated_evac_minutes", "nfpa_target_minutes",
-                    "dominant_risk", "recommendation", "details"}
-        assert set(result.keys()) == expected
+        expected = {
+            "srs", "srs_crush", "srs_flow", "srs_evac",
+            "crush_risk", "flow_risk", "evac_risk",
+            "risk_level", "estimated_evac_minutes", "estimated_evacuation_min",
+            "nfpa_target_minutes", "planning_target_minutes",
+            "dominant_risk", "recommendation", "details",
+        }
+        assert expected.issubset(result.keys())
 
     def test_srs_dominant_risk_identified(self):
         """When crush is the only high risk, it should be dominant."""
@@ -498,3 +518,125 @@ class TestComputeFullMetrics:
         assert "worst_grade" in fruin
         assert "grade_distribution" in fruin
         assert set(fruin["grade_distribution"].keys()) == {"A", "B", "C", "D", "E", "F"}
+
+    def test_safety_uses_exit_capacity_when_available(self):
+        nr = self._make_network_result(
+            network_throughput_mean=8000.0,
+            node_metrics={
+                "corridor_main": {
+                    "node_type": "corridor",
+                    "wait_mean": 0.1,
+                    "util_mean": 0.1,
+                    "fruin_los_mode": "B",
+                },
+                "exit_a": {
+                    "node_type": "exit",
+                    "wait_mean": 0.2,
+                    "util_mean": 0.2,
+                    "fruin_los_mode": None,
+                    "num_servers": 6,
+                    "service_rate_per_hr": 8000.0,
+                },
+                "exit_b": {
+                    "node_type": "exit",
+                    "wait_mean": 0.2,
+                    "util_mean": 0.2,
+                    "fruin_los_mode": None,
+                    "num_servers": 6,
+                    "service_rate_per_hr": 8000.0,
+                },
+            },
+        )
+        result = compute_full_metrics(nr, attendance=45000, venue_capacity=65000)
+        assert result["safety"]["estimated_evac_minutes"] < 30.0
+        assert result["safety"]["risk_level"] in ("LOW", "MODERATE")
+
+    def test_temporal_event_phase_overrides_concession_wait_for_revenue(self):
+        nr = self._make_network_result(
+            node_metrics={
+                "gate_0": {"node_type": "gate", "wait_mean": 2.0, "util_mean": 0.5, "fruin_los_mode": None},
+                "concourse_main": {"node_type": "corridor", "wait_mean": 0.1, "util_mean": 0.1, "fruin_los_mode": "B"},
+                "concession_0": {"node_type": "concession", "wait_mean": 0.0, "util_mean": 0.2, "fruin_los_mode": None},
+                "exit_0": {
+                    "node_type": "exit",
+                    "wait_mean": 0.2,
+                    "util_mean": 0.3,
+                    "fruin_los_mode": None,
+                    "num_servers": 4,
+                    "service_rate_per_hr": 9000.0,
+                },
+            },
+        )
+
+        event_step = SimpleNamespace(
+            phase="event",
+            node_metrics={
+                "concession_0": SimpleNamespace(arrival_rate=1500.0, expected_wait_minutes=12.0, density_per_m2=None),
+                "concourse_main": SimpleNamespace(arrival_rate=0.0, expected_wait_minutes=0.0, density_per_m2=1.4),
+            },
+        )
+        temporal = SimpleNamespace(
+            time_steps=[event_step],
+            peak_congestion_time=120.0,
+            peak_congestion_wait=12.0,
+            congestion_duration_minutes=40.0,
+            total_egress_time_minutes=28.0,
+        )
+
+        result = compute_full_metrics(
+            nr,
+            temporal_result=temporal,
+            attendance=45000,
+            venue_capacity=65000,
+        )
+        assert result["revenue"]["concession"]["wait_minutes"] == 12.0
+        assert result["revenue"]["merchandise"]["corridor_density"] == 1.4
+
+    def test_temporal_peak_safety_can_dominate_reported_srs(self):
+        nr = self._make_network_result(
+            network_throughput_mean=200000.0,
+            node_metrics={
+                "concourse_main": {
+                    "node_type": "corridor",
+                    "wait_mean": 0.1,
+                    "util_mean": 0.1,
+                    "fruin_los_mode": "B",
+                },
+                "exit_a": {
+                    "node_type": "exit",
+                    "wait_mean": 0.2,
+                    "util_mean": 0.2,
+                    "fruin_los_mode": None,
+                    "num_servers": 6,
+                    "service_rate_per_hr": 8000.0,
+                },
+                "exit_b": {
+                    "node_type": "exit",
+                    "wait_mean": 0.2,
+                    "util_mean": 0.2,
+                    "fruin_los_mode": None,
+                    "num_servers": 6,
+                    "service_rate_per_hr": 8000.0,
+                },
+            },
+        )
+        temporal = SimpleNamespace(
+            time_steps=[],
+            peak_congestion_time=120.0,
+            peak_congestion_wait=12.0,
+            congestion_duration_minutes=40.0,
+            total_egress_time_minutes=28.0,
+            max_safety_risk=0.82,
+            max_safety_risk_time=148.0,
+        )
+
+        result = compute_full_metrics(
+            nr,
+            temporal_result=temporal,
+            attendance=45000,
+            venue_capacity=65000,
+        )
+        assert result["safety"]["structural_srs"] < 0.1
+        assert result["safety"]["temporal_peak_srs"] == 0.82
+        assert result["safety"]["srs"] == 0.82
+        assert result["safety"]["risk_level"] == "HIGH"

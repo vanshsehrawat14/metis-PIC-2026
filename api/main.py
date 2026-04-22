@@ -12,6 +12,8 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
+import httpx
+
 # Load environment variables from a local .env file (e.g. ANTHROPIC_API_KEY,
 # TICKETMASTER_API_KEY, SUPABASE_*) before anything else imports `os.environ`.
 # The .env file is git-ignored; production deploys inject env vars directly.
@@ -341,6 +343,14 @@ async def chat(req: ChatRequest):
     except ValueError as e:
         # Missing API key or bad input — 503 so the UI can render a setup hint.
         raise HTTPException(status_code=503, detail=str(e))
+    except httpx.HTTPError as e:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Intelligence provider unavailable. Check API key, network access, "
+                "and provider status."
+            ),
+        ) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Intelligence layer error: {str(e)}")
 

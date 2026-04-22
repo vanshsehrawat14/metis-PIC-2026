@@ -355,6 +355,17 @@ class TestSafetyRisk:
         """SRS should be in [0, 1]."""
         assert 0.0 <= allegiant_fast_result.max_safety_risk <= 1.0
 
+    def test_flow_risk_zero_at_planning_capacity(self, allegiant_graph):
+        sim = TemporalSimulator(allegiant_graph, dt_minutes=3.0)
+        exit_capacity_pph = sum(
+            nd.num_servers * nd.service_rate
+            for nd in allegiant_graph.nodes
+            if nd.is_exit
+        )
+        attendance = int(exit_capacity_pph / 2.0)  # 30-minute planning envelope
+        risk = sim._compute_safety_risk({}, attendance)
+        assert risk < 0.05
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Egress Validation

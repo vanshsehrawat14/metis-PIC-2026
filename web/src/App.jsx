@@ -525,9 +525,15 @@ export default function App() {
           temporalResponse.parameters?.event_duration_hours ||
           scenarioDescriptor.event_duration_hours,
       };
+      const mergedSimulationResponse = temporalResponse?.metrics
+        ? {
+            ...simulationResponse,
+            metrics: temporalResponse.metrics,
+          }
+        : simulationResponse;
 
       setRunConfig(resolvedConfig);
-      setSimulationResult(simulationResponse);
+      setSimulationResult(mergedSimulationResponse);
       setTemporalResult(temporalResponse);
       setPhase("results");
       if (simulationResponse.run_id) {
@@ -781,7 +787,7 @@ export default function App() {
               id="results"
               idx="§01 · OUTPUT"
               title="Simulation result"
-              desc="Real API-backed Monte Carlo output. Click any metric for the derivation panel."
+              desc="Backend model output from the current engine. Click any metric for the derivation panel."
             >
               <div className="metric-grid metric-grid-main">
                 <MetricCard
@@ -808,15 +814,15 @@ export default function App() {
                   onClick={() => setSheetKey("safety")}
                 />
                 <MetricCard
-                  label="Revenue Impact"
-                  value={formatCurrency(summary.revenueImpact)}
-                  sub="current event + future demand at risk"
+                  label="Downside At Risk"
+                  value={formatImpactCurrency(summary.revenueImpact)}
+                  sub={deriveRevenueSubtitle(summary)}
                   onClick={() => setSheetKey("revenue")}
                 />
               </div>
 
               <div className="section-stack">
-                <div className="div-label">Recommendations · Ranked By Impact</div>
+                <div className="div-label">Recommendations · Priority Order</div>
                 <RecommendationsList
                   recommendations={simulationResult?.metrics?.recommendations || []}
                 />
@@ -1396,8 +1402,8 @@ function SetupScreen({
             <span className="numeric-input-suffix">per ticket</span>
           </label>
           <div className="setup-field-hint">
-            Feeds the future-ticket-demand-risk term in Revenue Impact. Leave blank
-            to use the industry benchmark.
+            Scales current-event concession / merch benchmarks and the future-demand
+            term. Leave blank to use the benchmark anchor.
           </div>
         </div>
 
@@ -2106,15 +2112,15 @@ function WhatIfPanel({
             <div className="delta-list">
               <DeltaRow
                 label="Expected wait"
-                base={result.base?.simulation?.wait_mean}
-                modified={result.modified?.simulation?.wait_mean}
+                base={result.base?.metrics?.operational?.wait_time?.mean ?? result.base?.simulation?.wait_mean}
+                modified={result.modified?.metrics?.operational?.wait_time?.mean ?? result.modified?.simulation?.wait_mean}
                 unit="min"
                 invert
               />
               <DeltaRow
                 label="HES"
-                base={result.base?.simulation?.hes_mean}
-                modified={result.modified?.simulation?.hes_mean}
+                base={result.base?.metrics?.experience?.hes ?? result.base?.simulation?.hes_mean}
+                modified={result.modified?.metrics?.experience?.hes ?? result.modified?.simulation?.hes_mean}
               />
               <DeltaRow
                 label="Utilization"
@@ -2131,7 +2137,7 @@ function WhatIfPanel({
                 invert
               />
               <DeltaRow
-                label="Revenue impact"
+                label="Downside at risk"
                 base={result.base?.metrics?.revenue?.total_economic_impact}
                 modified={result.modified?.metrics?.revenue?.total_economic_impact}
                 money
@@ -2167,6 +2173,24 @@ function WhatIfPreview({ attendance, eventType, graphSummary }) {
     (nodeTypes.restroom ?? 0);
   const formattedAttendance = attendance ? Number(attendance).toLocaleString() : "—";
   const evLabel = (eventType || "event").replace(/_/g, " ");
+  const previewPanels = [
+    {
+      title: "Headline deltas",
+      body: "Expected wait, HES, safety, and downside at risk with baseline, modified, and delta readouts.",
+    },
+    {
+      title: "Node movement",
+      body: "Which gates, checkpoints, and service nodes improve, which degrade, and by how much.",
+    },
+    {
+      title: "Held constant",
+      body: "Attendance, weather, and transit stay locked to the baseline unless the active perturbation changes them.",
+    },
+    {
+      title: "Traceability",
+      body: "Weather, traffic, and service-rate provenance stay attached so the modified run never looks ungrounded.",
+    },
+  ];
 
   return (
     <div className="whatif-preview">
@@ -2197,6 +2221,29 @@ function WhatIfPreview({ attendance, eventType, graphSummary }) {
         <div className="wp-cell">
           <span className="wp-k">Engine</span>
           <span className="wp-v">Allen-Cunneen G/G/s · Jackson network · Monte Carlo</span>
+        </div>
+      </div>
+
+      <div className="whatif-preview-body">
+        <div className="whatif-preview-expect whatif-preview-expect-rich">
+          <span className="t-label-sm">You'll get back</span>
+          <div className="whatif-preview-panels">
+            {previewPanels.map((panel) => (
+              <div key={panel.title} className="wp-panel">
+                <span className="wp-panel-k">{panel.title}</span>
+                <span className="wp-panel-v">{panel.body}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="whatif-preview-notes">
+          <span className="t-label-sm">Why this matters</span>
+          <ul>
+            <li><span className="wp-dot" />This is a perturbation engine, not a blank sandbox, so every change is measured against the live baseline you just ran.</li>
+            <li><span className="wp-dot" />Revenue is reported as downside at risk, not gross event revenue, so upside never gets mislabeled as loss.</li>
+            <li><span className="wp-dot" />Safety respects both structural envelope math and temporal peak risk when that sharper signal is available.</li>
+          </ul>
         </div>
       </div>
 
@@ -2301,15 +2348,15 @@ function ComparePanel({ form, onChange, baseConfig, capacity, loading, onRun, re
             <div className="delta-list">
               <DeltaRow
                 label="Expected wait"
-                base={result.base?.simulation?.wait_mean}
-                modified={result.modified?.simulation?.wait_mean}
+                base={result.base?.metrics?.operational?.wait_time?.mean ?? result.base?.simulation?.wait_mean}
+                modified={result.modified?.metrics?.operational?.wait_time?.mean ?? result.modified?.simulation?.wait_mean}
                 unit="min"
                 invert
               />
               <DeltaRow
                 label="HES"
-                base={result.base?.simulation?.hes_mean}
-                modified={result.modified?.simulation?.hes_mean}
+                base={result.base?.metrics?.experience?.hes ?? result.base?.simulation?.hes_mean}
+                modified={result.modified?.metrics?.experience?.hes ?? result.modified?.simulation?.hes_mean}
               />
               <DeltaRow
                 label="Congestion"
@@ -2326,7 +2373,7 @@ function ComparePanel({ form, onChange, baseConfig, capacity, loading, onRun, re
                 invert
               />
               <DeltaRow
-                label="Revenue impact"
+                label="Downside at risk"
                 base={result.base?.metrics?.revenue?.total_economic_impact}
                 modified={result.modified?.metrics?.revenue?.total_economic_impact}
                 money
@@ -3123,9 +3170,9 @@ function HesSheet({ simulationResult }) {
       <WBSection numeral="ii." title="Factors">
         <div className="wb-factors">
           {ordered.map(([key, value]) => {
-            const score = value?.score ?? 0;
+            const rawFactor = value?.value ?? 0;
             const weight = value?.weight ?? 0;
-            const contrib = weight * score + (1 - weight);
+            const contrib = value?.score ?? (weight * rawFactor + (1 - weight));
             return (
               <div className={`wb-factor ${key === exp.dominant_detractor ? "dominant" : ""}`} key={key}>
                 <div className="wb-factor-head">
@@ -3133,10 +3180,10 @@ function HesSheet({ simulationResult }) {
                   <span className="wb-factor-w">w = {formatNumber(weight, 2)}</span>
                 </div>
                 <div className="wb-factor-bar">
-                  <span className="wb-factor-fill" style={{ width: `${Math.max(0, Math.min(1, score)) * 100}%` }} />
+                  <span className="wb-factor-fill" style={{ width: `${Math.max(0, Math.min(1, rawFactor)) * 100}%` }} />
                 </div>
                 <div className="wb-factor-num">
-                  <span>f = {formatNumber(score, 2)}</span>
+                  <span>f = {formatNumber(rawFactor, 2)}</span>
                   <span className="wb-factor-term">contribution · {formatNumber(contrib, 3)}</span>
                 </div>
               </div>
@@ -3151,7 +3198,7 @@ function HesSheet({ simulationResult }) {
             <>100 · {ordered.map(([key, v], i) => (
               <span key={key}>
                 {i > 0 ? <span className="wb-dot-mul"> · </span> : null}
-                <span className="wb-frac-inline">[{formatNumber(v.weight, 2)}·{formatNumber(v.score, 2)} + {formatNumber(1 - v.weight, 2)}]</span>
+                <span className="wb-frac-inline">[{formatNumber(v.weight, 2)}·{formatNumber(v.value, 2)} + {formatNumber(1 - v.weight, 2)}]</span>
               </span>
             ))}</>
           ) },
@@ -3192,10 +3239,28 @@ function HesSheet({ simulationResult }) {
 function SafetySheet({ simulationResult }) {
   const s = simulationResult?.metrics?.safety || {};
   const srsRaw = s.srs ?? 0;
+  const structuralSrs = s.structural_srs ?? srsRaw;
+  const temporalPeakSrs = s.temporal_peak_srs;
+  const temporalPeakTime = s.temporal_peak_time_minutes;
+  const usesTemporalPeak = temporalPeakSrs != null && temporalPeakSrs > structuralSrs;
   const srs100 = scaleSafetyScore(srsRaw);
   const evac = s.estimated_evac_minutes ?? 0;
   const nfpa = s.nfpa_target_minutes ?? 8;
+  const planningTarget = s.planning_target_minutes ?? 30;
   const tone = srs100 >= 75 ? "danger" : srs100 >= 50 ? "warn" : "ok";
+  const componentRows = [
+    { sym: "R_crush", name: "Crush exposure", val: formatNumber(s.crush_risk, 3), note: "sigmoid centered at 1.5 p/m² (HCM6 LOS-E)" },
+    { sym: "R_flow", name: "Flow breakdown", val: formatNumber(s.flow_risk, 3), note: "demand ÷ exit-capacity ratio" },
+    { sym: "R_evac", name: "Evacuation risk", val: formatNumber(s.evac_risk, 3), note: `${formatNumber(evac, 1)} min vs ${formatNumber(planningTarget, 0)} min planning target` },
+  ];
+  if (usesTemporalPeak) {
+    componentRows.push({
+      sym: "S_temporal",
+      name: "Peak temporal safety",
+      val: formatNumber(temporalPeakSrs, 3),
+      note: `time-step peak around minute ${formatNumber(temporalPeakTime, 0)}`,
+    });
+  }
 
   return (
     <div className="wb-stack">
@@ -3208,29 +3273,33 @@ function SafetySheet({ simulationResult }) {
 
       <WBSection numeral="i." title="Identity">
         <WBEquation strong>
-          SRS = 0.40 · R<sub>crush</sub> + 0.30 · R<sub>flow</sub> + 0.30 · R<sub>evac</sub>
+          {usesTemporalPeak ? (
+            <>Reported SRS = max(SRS<sub>structural</sub>, SRS<sub>temporal peak</sub>)</>
+          ) : (
+            <>SRS = max(R<sub>crush</sub>, R<sub>flow</sub>, R<sub>evac</sub>)</>
+          )}
         </WBEquation>
         <WBProse>
-          Three-term composite.  Weights reflect consequence severity — crush risk
-          carries the largest weight because density-driven compression accidents are
-          the dominant mechanism in mass-gathering injury data.  Each component is
-          normalised to [0, 1] so the whole score lives in [0, 1] and is reported as
-          0–100 on the card.
+          {usesTemporalPeak ? (
+            <>The reported score is the worse of the structural envelope and the peak time-step risk from the temporal model. This prevents a calm average from hiding a short but dangerous ingress or egress spike.</>
+          ) : (
+            <>Dominant-component envelope. A single failure mode should be able to drive the score on its own, so the engine takes the worst of crush exposure, flow inadequacy, and evacuation-time overrun rather than averaging them away.</>
+          )}
         </WBProse>
       </WBSection>
 
       <WBSection numeral="ii." title="Components">
-        <WBInputs rows={[
-          { sym: "R_crush", name: "Crush exposure", val: formatNumber(s.crush_risk, 3), note: "sigmoid centered at 1.5 p/m² (HCM6 LOS-E)" },
-          { sym: "R_flow", name: "Flow breakdown", val: formatNumber(s.flow_risk, 3), note: "demand ÷ exit-capacity ratio" },
-          { sym: "R_evac", name: "Evacuation risk", val: formatNumber(s.evac_risk, 3), note: `${formatNumber(evac, 1)} min vs ${formatNumber(nfpa, 0)} min NFPA target` },
-        ]} />
+        <WBInputs rows={componentRows} />
       </WBSection>
 
       <WBSection numeral="iii." title="Substitution">
-        <WBSubstitution lines={[
-          { sign: "=", body: (<>0.40·{formatNumber(s.crush_risk, 3)} + 0.30·{formatNumber(s.flow_risk, 3)} + 0.30·{formatNumber(s.evac_risk, 3)}</>) },
-          { sign: "=", body: (<>{formatNumber(0.4 * (s.crush_risk || 0), 3)} + {formatNumber(0.3 * (s.flow_risk || 0), 3)} + {formatNumber(0.3 * (s.evac_risk || 0), 3)}</>) },
+        <WBSubstitution lines={usesTemporalPeak ? [
+          { sign: "=", body: (<>SRS<sub>structural</sub> = max({formatNumber(s.crush_risk, 3)}, {formatNumber(s.flow_risk, 3)}, {formatNumber(s.evac_risk, 3)}) = {formatNumber(structuralSrs, 3)}</>) },
+          { sign: "=", body: (<>Reported SRS = max({formatNumber(structuralSrs, 3)}, {formatNumber(temporalPeakSrs, 3)})</>) },
+          { sign: "=", body: (<><strong className="wb-answer">{formatNumber(srsRaw, 3)}</strong> &nbsp; <span className="wb-subst-note">× 100 = {formatNumber(srs100, 0)}</span></>) },
+        ] : [
+          { sign: "=", body: (<>max({formatNumber(s.crush_risk, 3)}, {formatNumber(s.flow_risk, 3)}, {formatNumber(s.evac_risk, 3)})</>) },
+          { sign: "=", body: (<><strong className="wb-answer">{formatNumber(srsRaw, 3)}</strong></>) },
           { sign: "=", body: (<><strong className="wb-answer">{formatNumber(srsRaw, 3)}</strong> &nbsp; <span className="wb-subst-note">× 100 = {formatNumber(srs100, 0)}</span></>) },
         ]} />
       </WBSection>
@@ -3238,8 +3307,9 @@ function SafetySheet({ simulationResult }) {
       <WBSection numeral="iv." title="Evacuation envelope">
         <WBInputs rows={[
           { sym: "T_evac", name: "Simulated evacuation", val: `${formatNumber(evac, 1)} min`, note: "from Fruin walking-speed model on exit corridors" },
-          { sym: "NFPA 101", name: "Engineering target", val: `${formatNumber(nfpa, 0)} min`, note: "egress-system sizing benchmark" },
-          { sym: "plan", name: "Operational planning target", val: "30 min", note: "full stadium clearance" },
+          { sym: "plan", name: "Operational planning target", val: `${formatNumber(planningTarget, 0)} min`, note: "zero-risk boundary for SRS_evac" },
+          { sym: "NFPA 101", name: "Sizing reference", val: `${formatNumber(nfpa, 0)} min`, note: "egress-system sizing benchmark, not full-stadium clearance" },
+          ...(usesTemporalPeak ? [{ sym: "peak", name: "Temporal peak", val: `${formatNumber(temporalPeakSrs, 3)}`, note: `reported SRS governed around minute ${formatNumber(temporalPeakTime, 0)}` }] : []),
         ]} />
       </WBSection>
 
@@ -3250,9 +3320,10 @@ function SafetySheet({ simulationResult }) {
       ) : null}
 
       <WBMeta items={[
+        "Dominant-component envelope, not weighted average",
         "Crush sigmoid · center 1.5 p/m² · HCM6",
         "Flow capacity ratio from exit-node throughput",
-        "Evacuation time from per-corridor walking-speed model",
+        "Evacuation time measured against a 30 min planning target",
       ]} />
     </div>
   );
@@ -3280,6 +3351,12 @@ function RevenueSheet({ simulationResult }) {
   const wait = simulationResult?.metrics?.operational?.wait_time?.mean || 0;
   const future = rev.future_tickets || {};
   const futureDelta = future.future_revenue_impact ?? 0;
+  const downside = rev.total_economic_impact ?? 0;
+  const currentLoss = rev.total_current_event_loss ?? 0;
+  const currentActual = rev.current_event_actual_revenue ?? 0;
+  const currentBaseline = rev.current_event_baseline_revenue ?? 0;
+  const futureDownside = rev.future_demand_downside ?? 0;
+  const futureUp = rev.future_demand_upside ?? 0;
 
   const ticketPrice = revParams.average_ticket_price ?? 95;
   const concPC = revParams.concession_per_capita ?? 35;
@@ -3294,21 +3371,21 @@ function RevenueSheet({ simulationResult }) {
   return (
     <div className="wb-stack">
       <WBHero
-        value={formatCurrency(rev.total_economic_impact)}
-        unit="total economic impact"
-        tone={rev.total_economic_impact > 100000 ? "danger" : rev.total_economic_impact > 10000 ? "warn" : "ok"}
-        note={`${formatNumber(attendance, 0)} attendees · ${formatNumber(wait, 1)} min mean wait`}
+        value={formatImpactCurrency(downside)}
+        unit="modeled downside at risk"
+        tone={downside > 100000 ? "danger" : downside > 10000 ? "warn" : "ok"}
+        note={`${formatNumber(attendance, 0)} attendees · ${formatSignedCurrency(futureDelta)} future demand delta`}
       />
 
       <WBSection numeral="i." title="Identity">
         <WBEquation strong>
-          Impact = L<sub>conc</sub> + L<sub>merch</sub> + |min(0, Δ<sub>future</sub>)|
+          Downside = L<sub>conc</sub> + L<sub>merch</sub> + max(0, -Δ<sub>future</sub>)
         </WBEquation>
         <WBProse>
-          Current-event losses are always non-negative.  The future-ticket term is
-          signed: great experiences create upside (Δ &gt; 0) that we DON&apos;T count
-          against the venue; poor experiences drag future demand, and that drag is
-          what we fold into the total economic impact.
+          The card is not gross event revenue. It is downside only. Current-event
+          losses are non-negative; the future-ticket term is signed; and only
+          negative future demand is folded into the downside total. Positive lift is
+          shown separately.
         </WBProse>
       </WBSection>
 
@@ -3320,12 +3397,12 @@ function RevenueSheet({ simulationResult }) {
           τ links face-value tier to expected secondary spend (sublinear — we do not claim 2× price ⇒ 2× beer sales). Benchmark s<sub>c</sub> = ${formatNumber(concPC, 0)}; effective s′<sub>c</sub> = <strong>${formatNumber(concEff, 2)}</strong> at τ = {formatNumber(tier, 3)}.
         </WBProse>
         <WBEquation>
-          L<sub>conc</sub> = N · p<sub>c</sub> · s′<sub>c</sub> · max(0.2, 1 − 0.08·W)
+          R<sub>base,conc</sub> = N · p<sub>c</sub> · s′<sub>c</sub>, &nbsp; R<sub>actual,conc</sub> = R<sub>base,conc</sub> · max(0.2, 1 − 0.08·W)
         </WBEquation>
         <WBSubstitution lines={[
-          { sign: "=", body: (<>{formatNumber(attendance, 0)} · 0.62 · ${formatNumber(concEff, 2)} · (1 − 0.08·{formatNumber(wait, 2)})</>) },
-          { sign: "=", body: (<>base ${formatNumber((rev.concession?.base_revenue) || 0, 0)} × penalty {formatPercent(((rev.concession?.actual_revenue || 0) / Math.max(rev.concession?.base_revenue || 1, 1)), 0)}</>) },
-          { sign: "⇒", body: (<>L<sub>conc</sub> = <strong className="wb-answer">{formatCurrency(rev.concession?.lost_revenue)}</strong></>) },
+          { sign: "=", body: (<>{formatNumber(attendance, 0)} · 0.62 · ${formatNumber(concEff, 2)} = {formatCurrency(rev.concession?.base_revenue)}</>) },
+          { sign: "=", body: (<>R<sub>actual,conc</sub> = {formatCurrency(rev.concession?.base_revenue)} · max(0.2, 1 − 0.08·{formatNumber(wait, 2)}) = {formatCurrency(rev.concession?.actual_revenue)}</>) },
+          { sign: "⇒", body: (<>L<sub>conc</sub> = R<sub>base,conc</sub> − R<sub>actual,conc</sub> = <strong className="wb-answer">{formatCurrency(rev.concession?.lost_revenue)}</strong></>) },
         ]} />
       </WBSection>
 
@@ -3334,11 +3411,12 @@ function RevenueSheet({ simulationResult }) {
           Same τ scales the merch benchmark: s′<sub>m</sub> = <strong>${formatNumber(merchEff, 2)}</strong> (from ${formatNumber(merchPC, 0)} × τ).
         </WBProse>
         <WBEquation>
-          L<sub>merch</sub> = N · p<sub>m</sub> · s′<sub>m</sub> · max(0.3, 1 − 0.5·(ρ<sub>corr</sub> − 0.43))
+          R<sub>base,merch</sub> = N · p<sub>m</sub> · s′<sub>m</sub>, &nbsp; R<sub>actual,merch</sub> = R<sub>base,merch</sub> · max(0.3, 1 − 0.5·max(0, ρ<sub>corr</sub> − 0.43))
         </WBEquation>
         <WBSubstitution lines={[
-          { sign: "=", body: (<>{formatNumber(attendance, 0)} · 0.15 · ${formatNumber(merchEff, 2)} · density-penalty</>) },
-          { sign: "⇒", body: (<>L<sub>merch</sub> = <strong className="wb-answer">{formatCurrency(rev.merchandise?.lost_revenue)}</strong></>) },
+          { sign: "=", body: (<>{formatNumber(attendance, 0)} · 0.15 · ${formatNumber(merchEff, 2)} = {formatCurrency(rev.merchandise?.base_revenue)}</>) },
+          { sign: "=", body: (<>R<sub>actual,merch</sub> = {formatCurrency(rev.merchandise?.actual_revenue)}</>) },
+          { sign: "⇒", body: (<>L<sub>merch</sub> = R<sub>base,merch</sub> − R<sub>actual,merch</sub> = <strong className="wb-answer">{formatCurrency(rev.merchandise?.lost_revenue)}</strong></>) },
         ]} />
       </WBSection>
 
@@ -3349,13 +3427,18 @@ function RevenueSheet({ simulationResult }) {
         </WBEquation>
         <WBSubstitution lines={[
           { sign: "=", body: (<>{formatNumber(future.expected_repeat_attendees ?? 0, 0)} − {formatNumber(future.baseline_repeat_attendees ?? 0, 0)} repeat attendees · ${formatNumber(ticketPrice, 0)}</>) },
-          { sign: "=", body: (<><strong className={`wb-answer ${futureDelta < 0 ? "wb-warn" : "wb-ok"}`}>{futureDelta >= 0 ? "+" : ""}{formatCurrency(futureDelta)}</strong> <span className="wb-subst-note">{futureDelta >= 0 ? "upside (not counted)" : "drag (counted)"}</span></>) },
+          { sign: "=", body: (<><strong className={`wb-answer ${futureDelta < 0 ? "wb-warn" : "wb-ok"}`}>{formatSignedCurrency(futureDelta)}</strong> <span className="wb-subst-note">{futureDelta >= 0 ? "upside (excluded from downside)" : "downside (included)"}</span></>) },
+        ]} />
+        <WBInputs rows={[
+          { sym: "current", name: "Current-event downside", val: formatImpactCurrency(currentLoss), note: `${formatCurrency(currentBaseline)} baseline vs ${formatCurrency(currentActual)} actual` },
+          { sym: "future-", name: "Future downside counted", val: formatImpactCurrency(futureDownside), note: "only negative repeat-demand delta enters total" },
+          { sym: "future+", name: "Future upside shown separately", val: formatImpactCurrency(futureUp), note: "positive repeat-demand lift is excluded from downside" },
         ]} />
       </WBSection>
 
-      <WBSection numeral="v." title="Benchmarks (static) vs simulation (live)">
+      <WBSection numeral="v." title="Benchmarks vs simulated stress">
         <WBProse>
-          Dollar baselines (s<sub>c</sub>, s<sub>m</sub>, p<sub>c</sub>, p<sub>m</sub>) are industry midpoints — the same *kind* of numbers as a finance pro-forma, not a feed from your POS. What is <em>live and rigorous</em> is the stress: wait W and density ρ come from the Monte Carlo queueing network.
+          Dollar baselines (s<sub>c</sub>, s<sub>m</sub>, p<sub>c</sub>, p<sub>m</sub>) are industry midpoints, not your POS or CRM. What comes from the simulation is the operational stress applied to those baselines: wait W, density ρ, and HES.
         </WBProse>
         <WBInputs rows={[
           { sym: "p_c", name: "Concession purchase prob.", val: "0.62", note: "NAC / industry attach midpoint" },
@@ -4313,14 +4396,19 @@ function getSimulationSummary(simulationResult) {
 
   const simBlock = simulationResult?.simulation || {};
   return {
-    waitMean: operational.wait_time?.mean || simBlock.wait_mean || 0,
-    waitP10: operational.wait_time?.p10 || simBlock.wait_p10 || 0,
-    waitP90: operational.wait_time?.p90 || simBlock.wait_p90 || 0,
-    hes: experience.hes || simBlock.hes_mean || 0,
+    waitMean: operational.wait_time?.mean ?? simBlock.wait_mean ?? 0,
+    waitP10: operational.wait_time?.p10 ?? simBlock.wait_p10 ?? 0,
+    waitP90: operational.wait_time?.p90 ?? simBlock.wait_p90 ?? 0,
+    hes: experience.hes ?? simBlock.hes_mean ?? 0,
     hesGrade: experience.grade || "—",
     safetyScore: scaleSafetyScore(safety.srs ?? simBlock.srs_mean),
-    safetyLabel: safety.risk_level || deriveSrsLabel(simBlock.srs_mean),
-    revenueImpact: revenue.total_economic_impact || 0,
+    safetyLabel: safety.risk_level || deriveSrsLabel(safety.srs ?? simBlock.srs_mean),
+    revenueImpact: revenue.total_economic_impact ?? 0,
+    currentEventLoss: revenue.total_current_event_loss ?? 0,
+    futureDemandDelta: revenue.total_future_impact ?? 0,
+    futureDemandDownside: revenue.future_demand_downside ?? 0,
+    futureDemandUpside: revenue.future_demand_upside ?? 0,
+    revenueInterpretation: revenue.interpretation || "modeled downside at risk",
     computeMs: simulationResult?.computation_time_ms || 0,
     nTrials: simBlock.n_simulations || 0,
     arrivalWindow: simBlock.arrival_window_hours || 0,
@@ -4426,6 +4514,44 @@ function formatCurrency(value) {
   return `$${formatNumber(absolute, 0)}`;
 }
 
+function formatSignedCurrency(value) {
+  if (value == null || Number.isNaN(Number(value))) {
+    return "â€”";
+  }
+  const numeric = Number(value);
+  return `${numeric >= 0 ? "+" : "-"}${formatCurrency(Math.abs(numeric))}`;
+}
+
+function formatImpactCurrency(value) {
+  if (value == null || Number.isNaN(Number(value))) {
+    return "—";
+  }
+  const absolute = Math.abs(Number(value));
+  if (absolute > 0 && absolute < 1000) {
+    return "<$1K";
+  }
+  return formatCurrency(value);
+}
+
+function deriveRevenueSubtitle(summary) {
+  const downside = Number(summary?.revenueImpact ?? 0);
+  const futureDelta = Number(summary?.futureDemandDelta ?? 0);
+  if (downside <= 0) {
+    return futureDelta > 0
+      ? `${formatSignedCurrency(futureDelta)} future upside excluded`
+      : "downside not detected in this run";
+  }
+  if (downside < 1000) {
+    return futureDelta > 0
+      ? "downside minimal · upside excluded"
+      : "modeled downside below $1K";
+  }
+  if (futureDelta < 0) {
+    return "current event + future demand downside";
+  }
+  return "modeled downside only · upside excluded";
+}
+
 function formatPercent(value, decimals = 0) {
   if (value == null || Number.isNaN(Number(value))) {
     return "—";
@@ -4459,11 +4585,12 @@ function scaleSafetyScore(value) {
 
 function deriveSrsLabel(score) {
   if (score == null || Number.isNaN(Number(score))) return "Unknown";
-  const v = Number(score);
+  const v = scaleSafetyScore(score);
   if (v < 25) return "LOW";
-  if (v < 50) return "MODERATE";
-  if (v < 75) return "ELEVATED";
-  return "HIGH";
+  if (v < 45) return "MODERATE";
+  if (v < 65) return "ELEVATED";
+  if (v < 85) return "HIGH";
+  return "CRITICAL";
 }
 
 function safetyTone(label) {
@@ -4625,7 +4752,7 @@ function sheetTitle(sheetKey) {
     case "safety":
       return "Safety Risk";
     case "revenue":
-      return "Revenue Impact";
+      return "Downside At Risk";
     case "bottleneck":
       return "Bottleneck Node";
     case "los":

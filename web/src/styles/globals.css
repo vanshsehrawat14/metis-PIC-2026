@@ -1550,6 +1550,12 @@ button {
   padding: 22px 24px;
 }
 
+.analysis-results {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+
 .analysis-head {
   display: flex;
   flex-direction: column;
@@ -1646,6 +1652,7 @@ button {
 .whatif-preview {
   display: flex;
   flex-direction: column;
+  flex: 1;
   gap: 20px;
   padding: 4px 4px 8px;
 }
@@ -1771,6 +1778,94 @@ button {
   background: var(--bg-2);
 }
 
+.whatif-preview > .whatif-preview-expect:not(.whatif-preview-expect-rich) {
+  display: none;
+}
+
+.whatif-preview-body {
+  display: grid;
+  gap: 12px;
+  flex: 1;
+}
+
+@media (min-width: 980px) {
+  .whatif-preview-body {
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.95fr);
+    align-items: stretch;
+  }
+}
+
+.whatif-preview-expect-rich,
+.whatif-preview-notes {
+  height: 100%;
+}
+
+.whatif-preview-panels {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 980px) {
+  .whatif-preview-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.wp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-1);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.wp-panel-k {
+  color: var(--fg-3);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.wp-panel-v {
+  color: var(--fg-0);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.whatif-preview-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line-1);
+  background: var(--bg-2);
+}
+
+.whatif-preview-notes ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.whatif-preview-notes li {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  gap: 10px;
+  align-items: start;
+  color: var(--fg-0);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
 .whatif-preview-expect ul {
   list-style: none;
   margin: 0;
@@ -1802,6 +1897,7 @@ button {
 }
 
 .whatif-preview-foot {
+  margin-top: auto;
   color: var(--fg-3);
   font-family: var(--font-ui);
   font-size: 10px;

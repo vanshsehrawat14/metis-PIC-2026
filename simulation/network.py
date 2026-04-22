@@ -864,14 +864,20 @@ class QueueingNetworkSolver:
 
         mean_wait = weighted_wait / total_flow if total_flow > 0 else 0.0
 
-        # Network throughput: the min throughput across entry-side service nodes
-        # (the bottleneck determines overall venue throughput)
-        entry_throughputs = []
+        # Venue throughput is bounded by the slowest *stage* in the serial
+        # ingress chain, not the sum of ticketing + security throughput. The
+        # same attendee is counted at both stages, so adding them double-counts
+        # people and inflates venue-wide throughput.
+        stage_throughputs: dict[str, float] = {}
         for nid, nm in node_metrics.items():
             node = self.graph.get_node(nid)
             if node.node_type in ("security", "ticketing"):
-                entry_throughputs.append(nm.throughput)
-        network_throughput = sum(entry_throughputs) if entry_throughputs else 10000.0
+                stage_throughputs[node.node_type] = (
+                    stage_throughputs.get(node.node_type, 0.0) + nm.throughput
+                )
+        network_throughput = (
+            min(stage_throughputs.values()) if stage_throughputs else 10000.0
+        )
 
         bottleneck = max(node_metrics.values(), key=lambda nm: nm.utilization)
 
@@ -968,8 +974,18 @@ class NetworkMonteCarloEngine:
         # Base arrival rate per gate
         base_rate = total_attendance / arrival_window_hours
         if gate_distribution:
-            gate_fracs = np.array([gate_distribution.get(eid, 1.0 / n_entries)
-                                   for eid in entry_ids])
+            gate_fracs = np.array(
+                [
+                    max(0.0, float(gate_distribution.get(eid, 0.0) or 0.0))
+                    for eid in entry_ids
+                ],
+                dtype=float,
+            )
+            total_frac = float(np.sum(gate_fracs))
+            if total_frac > 0:
+                gate_fracs /= total_frac
+            else:
+                gate_fracs = np.ones(n_entries) / n_entries
         else:
             gate_fracs = np.ones(n_entries) / n_entries
         gate_base_rates = base_rate * gate_fracs  # per-gate arrivals/hr

@@ -108,6 +108,9 @@ class Persistence:
 
         metrics = (response or {}).get("metrics") or {}
         params = (response or {}).get("parameters") or {}
+        experience = metrics.get("experience") or {}
+        safety = metrics.get("safety") or {}
+        operational = metrics.get("operational") or {}
 
         row: dict[str, Any] = {
             "venue_id": request.get("venue_id"),
@@ -119,9 +122,14 @@ class Persistence:
                 or "operational",
             "request_json": request,
             "response_json": response,
-            "hes": _num(metrics.get("human_experience_score")),
-            "srs": _num(metrics.get("safety_risk_score")),
-            "wait_mean": _num((response.get("simulation") or {}).get("wait_mean")),
+            "hes": _num(experience.get("hes")),
+            "srs": _num(safety.get("srs")),
+            "wait_mean": _num(
+                (operational.get("wait_time") or {}).get(
+                    "mean",
+                    (response.get("simulation") or {}).get("wait_mean"),
+                )
+            ),
             "is_public": True,
         }
 
