@@ -2,7 +2,10 @@
 
 Concise technical reference for engineers reading the codebase for the first
 time. For runtime / deploy details see [`DEPLOY.md`](./DEPLOY.md); for data
-provenance see [`data_sources.md`](./data_sources.md).
+provenance see [`data_sources.md`](./data_sources.md). **How we value every
+data point, formula, and explanation**—the product’s core contract—is defined
+in [`TRUST_FRAMEWORK.md`](./TRUST_FRAMEWORK.md). New features should extend
+that contract, not bypass it.
 
 ---
 
