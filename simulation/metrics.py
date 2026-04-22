@@ -135,9 +135,26 @@ class RevenueImpact:
     2. Merchandise revenue — impacted by general congestion (can't browse if packed)
     3. Future ticket revenue — impacted by overall experience (HES drives repeat purchase)
 
-    All dollar figures are parameterized per venue and can be calibrated.
-    Default values from NAC (National Association of Concessionaires) benchmarks
-    and venue industry reports.
+    **Where the numbers come from (honest data lineage):**
+
+    - **Industry benchmarks (static, not live API):** Default per-capita spend,
+      purchase probabilities, and anchor ticket price are midpoints informed by
+      NAC / Technomic-style venue foodservice surveys — the same class of
+      figures finance teams use for pro-formas. They are *not* pulled from
+      your venue's POS or from a regression on "similar events" in a database.
+    - **Live from the simulation:** Concession wait (from queueing nodes),
+      corridor-density proxy for merch, and HES for the repeat-ticket term.
+      These are the rigorous parts — they come from the Monte Carlo network
+      engine, not from an LLM guess.
+    - **Ticket price:** User-supplied average face value. It scales *future*
+      ticket revenue linearly (count of repeat attendees × price). For
+      concession/merch *baselines*, we apply a **sublinear** spend-tier
+      multiplier (P/P_anchor)^α with α<1 so premium events don't double
+      claimed secondary spend when price doubles — a documented elasticity
+      heuristic, not econometric panel data.
+
+    If we ever integrate historical sales or ticket comps, that belongs here
+    with an explicit `kind: "client_data"` line in `provenance`.
     """
 
     DEFAULTS = {
@@ -149,24 +166,58 @@ class RevenueImpact:
         "average_ticket_price": 95.0,
     }
 
+    # Anchor for NAC-style defaults; also the neutral point where spend tier = 1.0.
+    _ANCHOR_TICKET_USD = 95.0
+    # Sublinear elasticity: premium tickets → higher secondary spend, but not 1:1.
+    _SPEND_TIER_EXPONENT = 0.42
+    _SPEND_TIER_CLAMP = (0.65, 1.45)
+
     def __init__(self, venue_capacity: int, custom_params: dict = None):
         self.venue_capacity = venue_capacity
         self.params = self.DEFAULTS.copy()
         if custom_params:
             self.params.update(custom_params)
 
-    def concession_revenue_impact(self, concession_wait_minutes: float,
-                                   attendance: int) -> dict:
+    def _spend_tier_multiplier(self) -> float:
+        """
+        Scale concession/merch *baseline* dollars by ticket-price tier vs anchor.
+
+        τ = clamp( (P / P_anchor)^α , [τ_min, τ_max] )
+
+        Rationale: empirical studies and venue reports show positive correlation
+        between face-value tier and in-venue attach — we use sublinear α so the
+        model does not claim that doubling ticket price doubles beer sales.
+
+        This is a **calibrated heuristic**, not a fitted coefficient from your
+        historical P&L. See `provenance` on the revenue object.
+        """
+        p = float(self.params.get("average_ticket_price", self._ANCHOR_TICKET_USD))
+        if p <= 0:
+            p = self._ANCHOR_TICKET_USD
+        raw = (p / self._ANCHOR_TICKET_USD) ** self._SPEND_TIER_EXPONENT
+        lo, hi = self._SPEND_TIER_CLAMP
+        return max(lo, min(hi, raw))
+
+    def concession_revenue_impact(
+        self,
+        concession_wait_minutes: float,
+        attendance: int,
+        *,
+        spend_tier_multiplier: float | None = None,
+    ) -> dict:
         """
         Compute concession revenue and loss due to wait times.
 
         Model:
-          base_revenue = attendance * purchase_probability * concession_per_capita
+          s' = concession_per_capita * τ   (τ = spend tier from ticket price)
+          base_revenue = attendance * purchase_probability * s'
           wait_penalty = max(0.2, 1 - 0.08 * wait_minutes)
           actual_revenue = base_revenue * wait_penalty
         """
         p = self.params
-        base_revenue = attendance * p["purchase_probability"] * p["concession_per_capita"]
+        tier = spend_tier_multiplier if spend_tier_multiplier is not None else self._spend_tier_multiplier()
+        pc_eff = p["concession_per_capita"] * tier
+        base_revenue = attendance * p["purchase_probability"] * pc_eff
         wait_penalty = max(0.2, 1.0 - 0.08 * concession_wait_minutes)
         actual_revenue = base_revenue * wait_penalty
         lost_revenue = base_revenue - actual_revenue
@@ -200,19 +251,30 @@ class RevenueImpact:
             "loss_percentage": loss_pct,
             "wait_minutes": concession_wait_minutes,
             "recommendation": recommendation,
+            "spend_tier_multiplier": tier,
+            "effective_concession_per_capita": pc_eff,
         }
 
-    def merchandise_revenue_impact(self, mean_corridor_density: float,
-                                    attendance: int) -> dict:
+    def merchandise_revenue_impact(
+        self,
+        mean_corridor_density: float,
+        attendance: int,
+        *,
+        spend_tier_multiplier: float | None = None,
+    ) -> dict:
         """
         Compute merch revenue impact from corridor congestion.
 
         Model:
+          s' = merchandise_per_capita * τ   (same τ as concessions)
+          base_revenue = attendance * merch_purchase_probability * s'
           density_penalty = max(0.3, 1 - 0.5 * max(0, density - 0.43))
           Merch browsing drops sharply once corridors exceed LOS C.
         """
         p = self.params
-        base_revenue = attendance * p["merch_purchase_probability"] * p["merchandise_per_capita"]
+        tier = spend_tier_multiplier if spend_tier_multiplier is not None else self._spend_tier_multiplier()
+        pc_eff = p["merchandise_per_capita"] * tier
+        base_revenue = attendance * p["merch_purchase_probability"] * pc_eff
         density_penalty = max(0.3, 1.0 - 0.5 * max(0.0, mean_corridor_density - 0.43))
         actual_revenue = base_revenue * density_penalty
         lost_revenue = base_revenue - actual_revenue
@@ -238,6 +300,8 @@ class RevenueImpact:
             "loss_percentage": loss_pct,
             "corridor_density": mean_corridor_density,
             "recommendation": recommendation,
+            "spend_tier_multiplier": tier,
+            "effective_merchandise_per_capita": pc_eff,
         }
 
     def future_ticket_impact(self, hes_score: float, attendance: int) -> dict:
@@ -284,11 +348,92 @@ class RevenueImpact:
             "recommendation": recommendation,
         }
 
+    def _build_provenance(self, spend_tier: float) -> dict:
+        """Structured lineage for API + UI — what is benchmark, sim, or heuristic."""
+        p = self.params
+        return {
+            "model": "revenue_impact_v2",
+            "anchor_ticket_usd": self._ANCHOR_TICKET_USD,
+            "spend_tier": {
+                "multiplier": round(spend_tier, 4),
+                "formula": f"clamp((P / {self._ANCHOR_TICKET_USD})^{self._SPEND_TIER_EXPONENT}, {self._SPEND_TIER_CLAMP[0]}, {self._SPEND_TIER_CLAMP[1]})",
+                "applies_to": [
+                    "concession_per_capita (baseline spend before wait penalty)",
+                    "merchandise_per_capita (baseline spend before density penalty)",
+                ],
+                "does_not_apply_to": [
+                    "future ticket $ — those use P directly × repeat-attendee delta",
+                ],
+                "kind": "calibrated_heuristic",
+                "note": (
+                    "Sublinear link between face-value tier and secondary spend; "
+                    "not a regression on your historical sales or 'similar events'."
+                ),
+            },
+            "inputs_from_simulation": {
+                "concession_wait_minutes": "Mean wait at concession-class nodes from Monte Carlo network output.",
+                "corridor_density": "Proxy from Fruin LOS midpoints on corridor nodes (or worst LOS if sparse).",
+                "hes_score": "Human Experience Score from weighted operational factors.",
+            },
+            "benchmarks": [
+                {
+                    "parameter": "concession_per_capita",
+                    "default_usd": self.DEFAULTS["concession_per_capita"],
+                    "effective_usd": round(p["concession_per_capita"] * spend_tier, 4),
+                    "source": "NAC / Technomic-style industry range (midpoint); not live POS data.",
+                },
+                {
+                    "parameter": "merchandise_per_capita",
+                    "default_usd": self.DEFAULTS["merchandise_per_capita"],
+                    "effective_usd": round(p["merchandise_per_capita"] * spend_tier, 4),
+                    "source": "Venue retail surveys (midpoint); not your merch vendor feed.",
+                },
+                {
+                    "parameter": "purchase_probability / merch_purchase_probability",
+                    "values": f"{p['purchase_probability']:.2f} / {p['merch_purchase_probability']:.2f}",
+                    "source": "Industry attach-rate midpoints.",
+                },
+                {
+                    "parameter": "average_ticket_price",
+                    "value_usd": p.get("average_ticket_price"),
+                    "source": "User input on simulate request; defaults to anchor if omitted.",
+                },
+            ],
+            "heuristic_formulas": [
+                {
+                    "name": "concession_wait_penalty",
+                    "formula": "max(0.2, 1 - 0.08 * W_minutes)",
+                    "role": "Maps simulated wait to share of baseline concession capture.",
+                },
+                {
+                    "name": "merch_density_penalty",
+                    "formula": "max(0.3, 1 - 0.5 * max(0, rho - 0.43))",
+                    "role": "LOS C+ crowding suppresses browse-and-buy.",
+                },
+                {
+                    "name": "future_repeat_prob",
+                    "formula": "min(1, 0.45 * (HES/70)^1.5)",
+                    "role": "Experience-driven repeat attendance vs HES=70 baseline.",
+                },
+            ],
+            "limitations": [
+                "Dollars are model outputs, not audited financial statements or tax filings.",
+                "No integration with your POS, CRM, or ticket platform — unless you connect one later.",
+                "No econometric 'similar events' panel: benchmarks are static + simulation-stressed.",
+                "Spend-tier τ is a transparency feature so ticket price affects secondary baselines coherently; it is not peer-reviewed elasticity for your market.",
+            ],
+        }
+
     def total_impact(self, concession_wait: float, corridor_density: float,
                      hes_score: float, attendance: int) -> dict:
         """Aggregate all revenue impacts into a single summary."""
-        conc = self.concession_revenue_impact(concession_wait, attendance)
-        merch = self.merchandise_revenue_impact(corridor_density, attendance)
+        tier = self._spend_tier_multiplier()
+        conc = self.concession_revenue_impact(
+            concession_wait, attendance, spend_tier_multiplier=tier
+        )
+        merch = self.merchandise_revenue_impact(
+            corridor_density, attendance, spend_tier_multiplier=tier
+        )
         future = self.future_ticket_impact(hes_score, attendance)
 
         current_loss = conc["lost_revenue"] + merch["lost_revenue"]
@@ -312,6 +457,8 @@ class RevenueImpact:
             "total_future_impact": future_impact,
             "total_economic_impact": total,
             "summary": summary,
+            "secondary_spend_tier_multiplier": tier,
+            "provenance": self._build_provenance(tier),
         }
 
 

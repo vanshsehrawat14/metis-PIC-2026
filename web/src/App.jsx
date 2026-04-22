@@ -3272,6 +3272,7 @@ function SafetySheet({ simulationResult }) {
  * ──────────────────────────────────────────────────────────────────── */
 function RevenueSheet({ simulationResult }) {
   const rev = simulationResult?.metrics?.revenue || {};
+  const prov = rev.provenance || {};
   const params = simulationResult?.parameters || {};
   const revParams = rev.params || {};
   const overrides = new Set(rev.params_user_overrides || []);
@@ -3284,6 +3285,11 @@ function RevenueSheet({ simulationResult }) {
   const concPC = revParams.concession_per_capita ?? 35;
   const merchPC = revParams.merchandise_per_capita ?? 8;
   const ticketUserSupplied = overrides.has("average_ticket_price");
+  const tier = rev.secondary_spend_tier_multiplier
+    ?? rev.concession?.spend_tier_multiplier
+    ?? 1;
+  const concEff = rev.concession?.effective_concession_per_capita ?? concPC * tier;
+  const merchEff = rev.merchandise?.effective_merchandise_per_capita ?? merchPC * tier;
 
   return (
     <div className="wb-stack">
@@ -3308,21 +3314,30 @@ function RevenueSheet({ simulationResult }) {
 
       <WBSection numeral="ii." title="Concession loss">
         <WBEquation>
-          L<sub>conc</sub> = N · p<sub>c</sub> · s<sub>c</sub> · max(0.2, 1 − 0.08·W)
+          s′<sub>c</sub> = s<sub>c</sub> · τ(P)&nbsp;&nbsp;·&nbsp;&nbsp;τ = clamp((P / 95)<sup>0.42</sup>, 0.65, 1.45)
+        </WBEquation>
+        <WBProse>
+          τ links face-value tier to expected secondary spend (sublinear — we do not claim 2× price ⇒ 2× beer sales). Benchmark s<sub>c</sub> = ${formatNumber(concPC, 0)}; effective s′<sub>c</sub> = <strong>${formatNumber(concEff, 2)}</strong> at τ = {formatNumber(tier, 3)}.
+        </WBProse>
+        <WBEquation>
+          L<sub>conc</sub> = N · p<sub>c</sub> · s′<sub>c</sub> · max(0.2, 1 − 0.08·W)
         </WBEquation>
         <WBSubstitution lines={[
-          { sign: "=", body: (<>{formatNumber(attendance, 0)} · 0.62 · ${formatNumber(concPC, 0)} · (1 − 0.08·{formatNumber(wait, 2)})</>) },
+          { sign: "=", body: (<>{formatNumber(attendance, 0)} · 0.62 · ${formatNumber(concEff, 2)} · (1 − 0.08·{formatNumber(wait, 2)})</>) },
           { sign: "=", body: (<>base ${formatNumber((rev.concession?.base_revenue) || 0, 0)} × penalty {formatPercent(((rev.concession?.actual_revenue || 0) / Math.max(rev.concession?.base_revenue || 1, 1)), 0)}</>) },
           { sign: "⇒", body: (<>L<sub>conc</sub> = <strong className="wb-answer">{formatCurrency(rev.concession?.lost_revenue)}</strong></>) },
         ]} />
       </WBSection>
 
       <WBSection numeral="iii." title="Merchandise loss">
+        <WBProse>
+          Same τ scales the merch benchmark: s′<sub>m</sub> = <strong>${formatNumber(merchEff, 2)}</strong> (from ${formatNumber(merchPC, 0)} × τ).
+        </WBProse>
         <WBEquation>
-          L<sub>merch</sub> = N · p<sub>m</sub> · s<sub>m</sub> · max(0.3, 1 − 0.5·(ρ<sub>corr</sub> − 0.43))
+          L<sub>merch</sub> = N · p<sub>m</sub> · s′<sub>m</sub> · max(0.3, 1 − 0.5·(ρ<sub>corr</sub> − 0.43))
         </WBEquation>
         <WBSubstitution lines={[
-          { sign: "=", body: (<>{formatNumber(attendance, 0)} · 0.15 · ${formatNumber(merchPC, 0)} · density-penalty</>) },
+          { sign: "=", body: (<>{formatNumber(attendance, 0)} · 0.15 · ${formatNumber(merchEff, 2)} · density-penalty</>) },
           { sign: "⇒", body: (<>L<sub>merch</sub> = <strong className="wb-answer">{formatCurrency(rev.merchandise?.lost_revenue)}</strong></>) },
         ]} />
       </WBSection>
@@ -3338,29 +3353,53 @@ function RevenueSheet({ simulationResult }) {
         ]} />
       </WBSection>
 
-      <WBSection numeral="v." title="Benchmarks">
+      <WBSection numeral="v." title="Benchmarks (static) vs simulation (live)">
+        <WBProse>
+          Dollar baselines (s<sub>c</sub>, s<sub>m</sub>, p<sub>c</sub>, p<sub>m</sub>) are industry midpoints — the same *kind* of numbers as a finance pro-forma, not a feed from your POS. What is <em>live and rigorous</em> is the stress: wait W and density ρ come from the Monte Carlo queueing network.
+        </WBProse>
         <WBInputs rows={[
-          { sym: "p_c", name: "Concession purchase prob.", val: "0.62", note: "NAC benchmark" },
-          { sym: "s_c", name: "Concession spend / head", val: `$${formatNumber(concPC, 0)}`, note: "NAC benchmark" },
+          { sym: "p_c", name: "Concession purchase prob.", val: "0.62", note: "NAC / industry attach midpoint" },
+          { sym: "s_c", name: "Raw s_c (before τ)", val: `$${formatNumber(concPC, 0)}`, note: "benchmark" },
+          { sym: "s′_c", name: "Effective s′ after τ", val: `$${formatNumber(concEff, 2)}`, note: `τ = ${formatNumber(tier, 3)}` },
           { sym: "p_m", name: "Merch purchase prob.", val: "0.15", note: "venue industry median" },
-          { sym: "s_m", name: "Merch spend / head", val: `$${formatNumber(merchPC, 0)}`, note: "venue industry median" },
-          { sym: "p_ticket", name: "Avg. ticket price", val: `$${formatNumber(ticketPrice, 0)}`, note: ticketUserSupplied ? "user-supplied ✓" : "NAC default — supply on setup for precision" },
-          { sym: "penalty", name: "Wait penalty slope", val: "0.08 / min", note: "NAC wait-time → spend decay" },
-          { sym: "floor", name: "Penalty floor", val: "20%", note: "below which attendees always buy at least this share" },
+          { sym: "s_m", name: "Raw s_m (before τ)", val: `$${formatNumber(merchPC, 0)}`, note: "benchmark" },
+          { sym: "s′_m", name: "Effective s′ after τ", val: `$${formatNumber(merchEff, 2)}`, note: `τ = ${formatNumber(tier, 3)}` },
+          { sym: "p_ticket", name: "Avg. ticket price P", val: `$${formatNumber(ticketPrice, 0)}`, note: ticketUserSupplied ? "user-supplied — drives τ and future $ directly" : "default anchor $95; set on setup" },
+          { sym: "penalty", name: "Wait penalty slope", val: "0.08 / min", note: "wait-time → capture decay" },
+          { sym: "floor", name: "Penalty floor", val: "20%", note: "minimum concession capture share" },
         ]} />
       </WBSection>
 
+      {prov?.limitations?.length ? (
+        <WBSection numeral="vi." title="What this is not">
+          <WBProse>
+            {prov.spend_tier?.note || "Spend tier τ is a calibrated transparency bridge between ticket price and secondary baselines — not a regression on your sales history."}
+          </WBProse>
+          <ul className="wb-limitations">
+            {prov.limitations.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </WBSection>
+      ) : (
+        <WBSection numeral="vi." title="What this is not">
+          <WBProse>
+            Revenue here blends <strong>industry midpoints</strong> for per-capita spend with <strong>simulation-true</strong> wait and crowding. We do not today ingest your POS, CRM, or a panel of &quot;similar events&quot; — those would be the next hardening step for enterprise accuracy.
+          </WBProse>
+        </WBSection>
+      )}
+
       {rev.summary ? (
-        <WBSection numeral="vi." title="Engine commentary">
+        <WBSection numeral="vii." title="Engine summary">
           <WBProse>{rev.summary}</WBProse>
         </WBSection>
       ) : null}
 
       <WBMeta items={[
-        "NAC concession benchmarks",
-        "8% / min wait-time penalty · 20% spend floor",
-        "Future ticket repeat-probability ∝ (HES/70)^1.5",
-        ticketUserSupplied ? "Ticket price: user-supplied" : "Ticket price: default (override on setup)",
+        "NAC/Technomic-class benchmarks · see /data/sources → revenue_benchmarks",
+        `Spend tier τ = (P/95)^0.42 (clamped) on secondary baselines only`,
+        "8% / min wait penalty · 20% conc floor · HES^1.5 on repeat",
+        ticketUserSupplied ? "P: user-supplied" : "P: default $95",
       ]} />
     </div>
   );

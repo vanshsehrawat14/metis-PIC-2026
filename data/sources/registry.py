@@ -205,6 +205,27 @@ def get_data_sources() -> dict[str, Any]:
         "path": "data/venues/vegas_venues.json",
     })
 
+    # Revenue benchmarks — not a live API; industry midpoints + model stress from simulation
+    entries.append({
+        "id": "revenue_benchmarks",
+        "name": "NAC / Technomic-style secondary-spend + attach-rate benchmarks",
+        "kind": "literature",
+        "url": "https://www.naconline.org/",
+        "license": "Industry survey summaries (user must comply with NAC/Technomic terms if republishing raw tables)",
+        "requires_key": False,
+        "available": True,
+        "notes": (
+            "Concession/merch per-capita and purchase probabilities are static midpoints "
+            "informed by NAC/Technomic foodservice venue ranges — the same *class* of "
+            "figures as pro-forma models. They are then stressed by *live simulation "
+            "outputs* (concession wait, corridor LOS proxy, HES). Average ticket price "
+            "on the request scales future $ linearly; secondary baselines are scaled by a "
+            "sublinear spend-tier factor τ=(P/95)^0.42 (clamped) — a documented heuristic, "
+            "not POS data. See metrics.RevenueImpact + revenue.provenance in API responses."
+        ),
+        "path": "simulation/metrics.py",
+    })
+
     # Summary counts
     summary: dict[str, int] = {"live": 0, "cached": 0, "literature": 0, "dataset": 0, "total": 0}
     for e in entries:

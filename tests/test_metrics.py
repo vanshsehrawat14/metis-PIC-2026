@@ -118,8 +118,11 @@ class TestRevenueImpact:
         """Verify all expected keys are present."""
         ri = RevenueImpact(65000)
         result = ri.concession_revenue_impact(10.0, 30000)
-        expected_keys = {"base_revenue", "actual_revenue", "lost_revenue",
-                         "loss_percentage", "wait_minutes", "recommendation"}
+        expected_keys = {
+            "base_revenue", "actual_revenue", "lost_revenue", "loss_percentage",
+            "wait_minutes", "recommendation", "spend_tier_multiplier",
+            "effective_concession_per_capita",
+        }
         assert set(result.keys()) == expected_keys
 
     def test_merchandise_impact_low_density(self):
@@ -163,6 +166,19 @@ class TestRevenueImpact:
         r = ri.concession_revenue_impact(0.0, 10000)
         expected = 10000 * 0.62 * 50.0
         assert abs(r["base_revenue"] - expected) < 0.01
+
+    def test_spend_tier_scales_secondary_spend_with_ticket_price(self):
+        """Higher face value should raise effective per-capita via sublinear τ."""
+        base = RevenueImpact(65000, {"average_ticket_price": 95.0})
+        hi = RevenueImpact(65000, {"average_ticket_price": 190.0})
+        tb = base._spend_tier_multiplier()
+        th = hi._spend_tier_multiplier()
+        assert tb == 1.0
+        assert th > 1.0
+        cb = base.concession_revenue_impact(0.0, 10000)
+        ch = hi.concession_revenue_impact(0.0, 10000)
+        assert ch["base_revenue"] > cb["base_revenue"]
+        assert "provenance" in base.total_impact(0.0, 0.15, 70.0, 10000)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
