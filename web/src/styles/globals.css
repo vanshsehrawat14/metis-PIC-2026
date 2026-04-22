@@ -14,7 +14,7 @@
   --fg-0: #e8eaf2;
   --fg-1: #b8bdd0;
   --fg-2: #7d839b;
-  --fg-3: #4e5469;
+  --fg-3: #6a708a;
 
   --acc: #6fe3a5;
   --acc-dim: #3a8b65;
@@ -861,7 +861,7 @@ button {
 
 .run-bar {
   position: sticky;
-  top: var(--header-height);
+  top: 0;
   z-index: 40;
   display: flex;
   align-items: center;
@@ -873,7 +873,7 @@ button {
 }
 
 .run-bar-label {
-  color: var(--fg-3);
+  color: var(--fg-2);
   font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -891,7 +891,7 @@ button {
 }
 
 .run-bar-chip .k {
-  color: var(--fg-3);
+  color: var(--fg-2);
 }
 
 .run-bar-chip .v {
@@ -927,7 +927,7 @@ button {
   align-items: center;
   gap: 12px;
   margin-bottom: 8px;
-  color: var(--fg-3);
+  color: var(--fg-2);
   font-size: 11px;
   letter-spacing: 0.2em;
 }
@@ -1813,6 +1813,23 @@ button {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 18px;
+}
+
+.spec-grid--wide {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 28px;
+}
+
+@media (max-width: 1100px) {
+  .spec-grid--wide {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .spec-grid--wide {
+    grid-template-columns: 1fr;
+  }
 }
 
 .spec-block {

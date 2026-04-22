@@ -143,7 +143,6 @@ export default function App() {
   // Persistence-backed features: scenario library, shareable run URLs.
   const [scenarioLibrary, setScenarioLibrary] = useState([]);
   const [lastRunId, setLastRunId] = useState(null);
-  const [shareStatus, setShareStatus] = useState("idle"); // idle | copied
   const { runId: routeRunId } = useParams();
   const navigate = useNavigate();
   const hydratedRunRef = useRef(null);
@@ -379,20 +378,6 @@ export default function App() {
     }));
     setPhase("setup");
     setLastRunId(null);
-    setShareStatus("idle");
-  }
-
-  // ── Copy the shareable URL for the most recent run ──────────────────────
-  async function handleShareRun() {
-    if (!lastRunId) return;
-    const url = `${window.location.origin}/runs/${lastRunId}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      setShareStatus("copied");
-      setTimeout(() => setShareStatus("idle"), 2000);
-    } catch {
-      window.prompt("Copy this URL:", url);
-    }
   }
 
   useEffect(() => {
@@ -511,7 +496,6 @@ export default function App() {
       setAnalysisMode("perturb");
       setSheetKey(null);
       setLastRunId(null);
-      setShareStatus("idle");
       setWhatIfForm(buildInitialWhatIfForm(selectedVenueDetail));
       setCompareForm(buildInitialCompareForm(scenarioDescriptor));
       resetChatState(selectedVenueName, setChatMessages, setConversationId, conversationId);
@@ -786,9 +770,6 @@ export default function App() {
               config={runConfig}
               summary={summary}
               onNewRun={handleNewRun}
-              runId={lastRunId}
-              shareStatus={shareStatus}
-              onShare={handleShareRun}
             />
 
             <Section
@@ -1433,7 +1414,7 @@ function RunningOverlay({ config }) {
   );
 }
 
-function RunBar({ config, summary, onNewRun, runId, shareStatus, onShare }) {
+function RunBar({ config, summary, onNewRun }) {
   return (
     <div className="run-bar">
       <div className="run-bar-label">Run</div>
@@ -1473,15 +1454,6 @@ function RunBar({ config, summary, onNewRun, runId, shareStatus, onShare }) {
         <span className="dot acc" />
         <span>Simulation complete · {formatMilliseconds(summary.computeMs)}</span>
       </div>
-      {runId ? (
-        <button
-          className="btn btn-ghost"
-          onClick={onShare}
-          title={`Copy shareable URL (/runs/${runId})`}
-        >
-          {shareStatus === "copied" ? "✓ Copied" : "⤴ Share"}
-        </button>
-      ) : null}
       <button className="btn btn-ghost" onClick={onNewRun}>
         ◂ New run
       </button>
@@ -2356,9 +2328,9 @@ function MathPanel({ simulationResult, temporalResult, specs, dataSources }) {
         </table>
       </div>
 
-      <div className="panel math-card">
+      <div className="panel math-card math-card--wide">
         <div className="t-label accent">Engine specification</div>
-        <div className="spec-grid">
+        <div className="spec-grid spec-grid--wide">
           <SpecBlock title="Methodology" items={Object.values(specs?.methodology || {})} />
           <SpecBlock title="Capabilities" items={specs?.capabilities || []} />
           <SpecBlock title="Limitations" items={specs?.limitations || []} />

@@ -745,10 +745,16 @@ class EngineBridge:
                 },
             }
 
-        # Resilience score: 100 * (1 - max_degradation / max_possible_degradation)
-        max_possible = max(base_hes, 1)
-        actual_degradation = max(0, worst_degradation)
-        resilience = max(0, min(100.0, 100.0 * (1 - actual_degradation / max_possible)))
+        # Resilience score semantics:
+        #   Each row's bar shows  100 − max(0, base_hes − stressed_hes)   (i.e. "HES preserved,
+        #   capped by 100"). The aggregate score is defined the same way so the panel is
+        #   internally consistent: aggregate == minimum of the per-row bars.
+        #
+        # The previous formulation normalised the worst degradation by base_hes, which
+        # collapses to 0 whenever worst_degradation ≥ base_hes — a real and common case
+        # (e.g. staffing cut pushing HES to zero). That silently masked the real number.
+        actual_degradation = max(0.0, worst_degradation)
+        resilience = max(0.0, min(100.0, 100.0 - actual_degradation))
 
         return {
             "success": True,
