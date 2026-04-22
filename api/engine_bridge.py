@@ -119,6 +119,47 @@ class EngineBridge:
         cap = self.venues[venue_id]["capacity"]
         return cap.get("max") or cap.get("football") or cap.get("concert") or cap.get("app_py_value", 10000)
 
+    @staticmethod
+    def _weather_payload(severity: float, prov: dict | None) -> dict:
+        """
+        Build the `weather_data` payload for compute_full_metrics.
+
+        Historically we synthesised heat index as `75 + severity * 50`, which
+        meant HES "temperature" was NOT what Open-Meteo returned even when the
+        live path succeeded — a provenance/UX mismatch.
+
+        New hierarchy (most honest first):
+          1. Use the real Rothfusz heat_index_f from Open-Meteo when present
+             (requires temp_f ≥ 80 °F AND RH ≥ 40%).
+          2. Vegas has ~20% RH year-round, so HI is usually null even on
+             110°F days.  Fall back to the raw temp_f from the same API call
+             — this IS the honest heat-stress signal for arid climates (NWS
+             excessive-heat criteria switch to temp-based at low RH anyway).
+          3. Only if neither is available (default-default fallback), use the
+             severity-derived proxy (`75 + severity·50`).  Marked explicitly
+             in the provenance so UI/pitch can show the caveat.
+        """
+        if isinstance(prov, dict):
+            real_hi = prov.get("heat_index_f")
+            if real_hi is not None:
+                return {
+                    "heat_index_f": float(real_hi),
+                    "heat_index_source": "open-meteo:rothfusz",
+                    "weather_severity": severity,
+                }
+            real_temp = prov.get("temp_f")
+            if real_temp is not None:
+                return {
+                    "heat_index_f": float(real_temp),
+                    "heat_index_source": "open-meteo:temp_f_low_humidity",
+                    "weather_severity": severity,
+                }
+        return {
+            "heat_index_f": 75.0 + severity * 50.0,
+            "heat_index_source": "severity_proxy_fallback",
+            "weather_severity": severity,
+        }
+
     def _resolve_weather(
         self,
         weather_factor: float | None,
@@ -234,10 +275,24 @@ class EngineBridge:
                         pass
                 dt = datetime.strptime(f"{event_date} {hour:02d}:00", "%Y-%m-%d %H:%M")
                 ctx = get_traffic_context(venue_id, dt)
+                # Honest provenance: the base traffic load comes from **static**
+                # NDOT AADT + RTC transit tables — those are datasets, not live
+                # feeds.  Only the event / holiday overlays are live.  Surface
+                # that split so judges see exactly what is dynamic.
+                sub_prov = ctx.get("provenance", {}) or {}
+                events_live = bool(sub_prov.get("events", {}).get("live"))
+                holidays_live = bool(sub_prov.get("holidays", {}).get("live"))
+                any_live_overlay = events_live or holidays_live
                 return ctx.get("transit_accessibility", 0.5), {
-                    "source": "Metis traffic model (NDOT AADT + RTC transit + live events/holidays)",
-                    "kind": "composite",
-                    "live": True,
+                    "source": "Metis traffic model (NDOT AADT + RTC transit ± live events/holidays overlay)",
+                    "kind": "composite_dataset_plus_overlay",
+                    # True only if at least one overlay component (events or
+                    # holidays) actually fetched live data for this date.
+                    "live": any_live_overlay,
+                    "base_layer_live": False,
+                    "base_layer_kind": "dataset",
+                    "overlay_events_live": events_live,
+                    "overlay_holidays_live": holidays_live,
                     "base_traffic_load": ctx.get("base_traffic_load"),
                     "event_overlay_factor": ctx.get("event_overlay_factor"),
                     "transit_accessibility": ctx.get("transit_accessibility"),
@@ -246,7 +301,7 @@ class EngineBridge:
                     "corridor_id": ctx.get("corridor_id"),
                     "is_major_event_date": ctx.get("is_major_event_date"),
                     "is_holiday": ctx.get("is_holiday"),
-                    "live_subsources": ctx.get("provenance", {}),
+                    "live_subsources": sub_prov,
                     "static_sources": ctx.get("sources", []),
                     "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 }
@@ -293,7 +348,7 @@ class EngineBridge:
             network_result=raw_result,
             attendance=req.attendance,
             venue_capacity=capacity,
-            weather_data={"heat_index_f": 75 + weather * 50, "weather_severity": weather},
+            weather_data=self._weather_payload(weather, weather_prov),
         )
 
         elapsed = (time.time() - start) * 1000
@@ -380,7 +435,7 @@ class EngineBridge:
             temporal_result=fast_result,
             attendance=req.attendance,
             venue_capacity=capacity,
-            weather_data={"heat_index_f": 75 + weather * 50, "weather_severity": weather},
+            weather_data=self._weather_payload(weather, weather_prov),
         )
 
         elapsed = (time.time() - start) * 1000
@@ -441,7 +496,7 @@ class EngineBridge:
                 network_result=raw,
                 attendance=req.modified.attendance,
                 venue_capacity=capacity,
-                weather_data={"heat_index_f": 75 + weather * 50, "weather_severity": weather},
+                weather_data=self._weather_payload(weather, weather_prov),
             )
             mod_result = {
                 "success": True,
@@ -535,7 +590,7 @@ class EngineBridge:
             network_result=raw,
             attendance=req.attendance,
             venue_capacity=capacity,
-            weather_data={"heat_index_f": 75 + weather * 50, "weather_severity": weather},
+            weather_data=self._weather_payload(weather, weather_prov),
         )
         mod_result = {
             "success": True,

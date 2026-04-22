@@ -1942,41 +1942,38 @@ function WhatIfPanel({
   // longer a realistic staffing ask.
   const maxExtraServers = 4;
 
-  const gateSummary = form.disabledGates > 0
-    ? `Closes gate_0..gate_${form.disabledGates - 1} + paired security_0..security_${form.disabledGates - 1}.`
-    : `No gates closed — full ${entryNodeCount}-gate capacity preserved.`;
+  // Concise one-liners under each slider.  No essays — a pitch judge reads
+  // numbers, not paragraphs.  Scale-aware so the text changes with the venue.
+  const gateHint = form.disabledGates > 0
+    ? `−${form.disabledGates} of ${entryNodeCount} gates (+ paired security lane${form.disabledGates === 1 ? "" : "s"})`
+    : `All ${entryNodeCount} gates online`;
 
-  const serverSummary = form.extraServers > 0
-    ? `+${form.extraServers} server${form.extraServers === 1 ? "" : "s"} at each of ${securityCount} security checkpoint${securityCount === 1 ? "" : "s"} (${form.extraServers * securityCount} extra lanes total).`
-    : `Baseline staffing at all ${securityCount} security checkpoints.`;
+  const serverHint = form.extraServers > 0
+    ? `+${form.extraServers * securityCount} lanes total · +${form.extraServers} × ${securityCount} checkpoints`
+    : `Baseline · ${securityCount} checkpoints at roster strength`;
 
-  const staffingSummary = form.staffingCut > 0
-    ? `Cut num_servers by ${form.staffingCut}% across ${staffedNodeCount} service nodes (security + ticketing + concession + restroom). floor(n·(1−${(form.staffingCut / 100).toFixed(2)})), min 1.`
-    : `No staffing cut — all ${staffedNodeCount} service nodes at full roster.`;
+  const staffingHint = form.staffingCut > 0
+    ? `−${form.staffingCut}% across ${staffedNodeCount} service nodes`
+    : `Full roster at ${staffedNodeCount} service nodes`;
 
-  const closedLabel = (() => {
-    if (!form.closedSection) return "No section closed.";
-    if (form.closedSection === "seating_") {
-      return "Close the seating bowl — attendees re-route to concourse / concessions / restrooms (concourse-only mode).";
-    }
-    const map = {
-      "concession_": { n: concessionCount, noun: "concession stations" },
-      "restroom_":   { n: restroomCount,   noun: "restroom clusters" },
-    };
-    const hit = map[form.closedSection];
-    return hit ? `Close all ${hit.n} ${hit.noun}.` : "Close selected section.";
+  const closedHint = (() => {
+    if (!form.closedSection) return "All sections open";
+    if (form.closedSection === "seating_") return "Seating bowl offline · concourse-only mode";
+    if (form.closedSection === "concession_") return `Close all ${concessionCount} concession stations`;
+    if (form.closedSection === "restroom_")   return `Close all ${restroomCount} restroom clusters`;
+    return "Close selected section";
   })();
 
   const attendanceLabel = attendance
-    ? `${Number(attendance).toLocaleString()} attendees${eventType ? ` · ${eventType.replace(/_/g, " ")}` : ""}`
-    : "Active baseline scenario";
+    ? `${Number(attendance).toLocaleString()} · ${(eventType || "event").replace(/_/g, " ")}`
+    : "active baseline";
 
   return (
     <div className="analysis-grid">
       <div className="analysis-controls">
-        <div className="t-label accent">Perturbation controls</div>
-        <div className="perturb-context">
-          Modifying graph for <span className="accent">{attendanceLabel}</span>. Each lever rewrites the Jackson network (disable nodes / change server counts), re-solves open-network traffic equations, then runs 500 Monte Carlo trials against the modified topology.
+        <div className="perturb-head">
+          <span className="t-label accent">Perturbation controls</span>
+          <span className="perturb-sub">{attendanceLabel} · 500 MC trials</span>
         </div>
 
         <SliderRow
@@ -1986,17 +1983,17 @@ function WhatIfPanel({
           max={maxDisabledGates}
           step={1}
           unit=""
-          hint={gateSummary}
+          hint={gateHint}
           onChange={(value) => onChange((current) => ({ ...current, disabledGates: value }))}
         />
         <SliderRow
-          label="Extra security servers (per lane)"
+          label="Extra security servers"
           value={form.extraServers}
           min={0}
           max={maxExtraServers}
           step={1}
           unit=""
-          hint={serverSummary}
+          hint={serverHint}
           onChange={(value) => onChange((current) => ({ ...current, extraServers: value }))}
         />
         <SliderRow
@@ -2006,7 +2003,7 @@ function WhatIfPanel({
           max={50}
           step={5}
           unit="%"
-          hint={staffingSummary}
+          hint={staffingHint}
           onChange={(value) => onChange((current) => ({ ...current, staffingCut: value }))}
         />
 
@@ -2020,10 +2017,8 @@ function WhatIfPanel({
               { value: "", label: "None", count: null },
               { value: "concession_", label: "Concessions", count: concessionCount },
               { value: "restroom_",   label: "Restrooms",   count: restroomCount },
-              // Seating is a single absorbing node in the Jackson model.
-              // Closing it simulates "bowl evacuated / concourse-only mode" —
-              // every attendee's demand gets re-routed away from seating,
-              // which is a legitimate but extreme what-if.
+              // Seating is a single absorbing node — closing it simulates
+              // concourse-only mode (legitimate but extreme what-if).
               { value: "seating_",    label: "Seating bowl", count: null },
             ].map((option) => (
               <button
@@ -2032,28 +2027,17 @@ function WhatIfPanel({
                 className={`tweak-opt ${form.closedSection === option.value ? "active" : ""}`}
                 onClick={() => onChange((current) => ({ ...current, closedSection: option.value }))}
                 disabled={option.value !== "" && (option.count ?? 0) === 0}
-                title={option.count !== null ? `${option.count} node${option.count === 1 ? "" : "s"}` : undefined}
               >
                 {option.label}{option.count !== null && option.count > 0 ? ` · ${option.count}` : ""}
               </button>
             ))}
           </div>
-          <div className="slider-hint">{closedLabel}</div>
+          <div className="slider-hint">{closedHint}</div>
         </div>
 
         <button className="btn run-whatif-btn" onClick={onRun}>
           {loading ? "Running…" : "Run what-if"}
         </button>
-
-        <div className="perturb-math">
-          <div className="t-label-sm accent">Perturbation math</div>
-          <ol className="perturb-math-list">
-            <li><code>G′ = G.modify(disable_nodes, modify_servers)</code> — graph edit in-place.</li>
-            <li>λ<sub>i</sub> re-routed via Jackson traffic eqs on G′ (removed nodes drop their demand; sibling nodes absorb it proportionally).</li>
-            <li>Per-node W<sub>q</sub> = C(s,a)·(c<sub>a</sub>²+c<sub>s</sub>²)/(2·s·μ·(1−ρ)) — Allen–Cunneen G/G/s approximation.</li>
-            <li>500 Monte Carlo trials sample arrival β-distribution + service log-normal. Report mean / p95 deltas.</li>
-          </ol>
-        </div>
       </div>
 
       <div className="analysis-results">

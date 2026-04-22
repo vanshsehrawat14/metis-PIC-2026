@@ -28,23 +28,26 @@
   --info: #7ba7f7;
 
   /*
-   * Typography system (3Blue1Brown / Computer-Modern inspired).
+   * Typography system — three families, clear roles:
    *
-   *   --font-serif   Instrument Serif.  KEEP. Big display headings ("Simulation
-   *                  result", "Queueing network"), the Metis wordmark, hero numbers.
-   *   --font-prose   STIX Two Text.  Body prose, explanatory paragraphs, panel
-   *                  descriptions, chat answers. Closest CM web equivalent; was
-   *                  designed for STEM typesetting.
-   *   --font-label   STIX Two Text.  Used with font-variant: all-small-caps for
-   *                  every "VENUE", "§01 · OUTPUT", chip-key, panel-head label.
-   *   --font-ui      Inter.  Crisp sans, used only for buttons & nav chrome where
-   *                  serif small-caps would be too ornamental.
-   *   --font-data    IBM Plex Mono.  Numbers, tables, formulas. Keeps tabular
-   *                  alignment; Consolas fallback so local installs behave.
+   *   --font-serif   Instrument Serif.  Display headings ("Simulation result",
+   *                  "What-if and compare"), the Metis wordmark, hero numbers.
+   *   --font-prose   STIX Two Text.  Body prose at 14-16 px — section
+   *                  descriptions, summaries, explanations, chat answers.
+   *                  Textbook-like, academic, reads well at reading sizes.
+   *   --font-label   Inter.  Every sub-14px UI label: chip keys, section
+   *                  kickers, slider heads, nav links, run-bar, tweak buttons.
+   *                  Serif small-caps looked blurry on 1080p panels; sans
+   *                  wins for clarity at 9-13 px.
+   *   --font-data    IBM Plex Mono.  Numbers, formulas, tabular cells.
+   *                  Consolas fallback for local installs.
+   *
+   *   --font-ui retained as an alias for --font-label (same font) so existing
+   *   rules that used either keep compiling.
    */
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-prose: "STIX Two Text", "EB Garamond", Georgia, serif;
-  --font-label: "STIX Two Text", "EB Garamond", Georgia, serif;
+  --font-label: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-ui:    "Inter", "Segoe UI", system-ui, sans-serif;
   --font-data:  "IBM Plex Mono", Consolas, ui-monospace, monospace;
 
@@ -224,9 +227,10 @@ button {
   padding-left: 12px;
   border-left: 1px solid var(--line-2);
   color: var(--fg-2);
-  font-family: var(--font-label);
-  font-size: 9px;
-  letter-spacing: 0.18em;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -363,9 +367,11 @@ button {
   text-transform: uppercase;
 }
 
+/* Small label utility — sans, because serif small-caps at 10-11px reads
+ * blurry on sub-Retina displays and on the projector the judges will use. */
 .t-label,
 .t-label-sm {
-  font-family: var(--font-label);
+  font-family: var(--font-ui);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -462,9 +468,10 @@ button {
   align-items: center;
   gap: 10px;
   color: var(--acc);
-  font-family: var(--font-label);
-  font-size: 10px;
-  letter-spacing: 0.18em;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
@@ -503,10 +510,11 @@ button {
 }
 
 .setup-meta-item .k {
-  color: var(--fg-3);
-  font-family: var(--font-label);
-  font-size: 9px;
-  letter-spacing: 0.18em;
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
@@ -608,9 +616,10 @@ button {
   justify-content: space-between;
   gap: 14px;
   margin-bottom: 10px;
-  color: var(--fg-3);
-  font-family: var(--font-label);
-  font-size: 10px;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -639,9 +648,10 @@ button {
 
 .venue-empty {
   grid-column: 1 / -1;
-  padding: 14px 16px;
-  color: var(--fg-2);
-  font-size: 12px;
+  padding: 16px 18px;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: 13px;
   line-height: 1.6;
   background: var(--bg-1);
 }
@@ -668,12 +678,12 @@ button {
 }
 
 .venue-opt {
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-left: 2px solid transparent;
 }
 
 .event-opt {
-  padding: 14px 16px;
+  padding: 16px 18px;
 }
 
 .venue-opt:hover,
@@ -699,30 +709,37 @@ button {
   gap: 12px;
 }
 
+/* Venue + event option list: addresses / descriptors at small sizes are
+ * unreadable in serif.  Use the UI sans here, slightly larger than before. */
 .vn,
 .en {
   color: var(--fg-0);
-  font-family: var(--font-label);
+  font-family: var(--font-ui);
+  font-weight: 600;
 }
 
 .vn {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: -0.005em;
 }
 
 .vm {
-  color: var(--fg-2);
-  font-size: 10px;
+  color: var(--fg-1);
+  font-family: var(--font-data);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .v-meta {
-  margin-top: 7px;
+  margin-top: 8px;
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  color: var(--fg-3);
-  font-size: 9px;
-  letter-spacing: 0.05em;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
 }
 
 .v-corr {
@@ -735,17 +752,20 @@ button {
 .v-infra {
   display: flex;
   gap: 8px;
+  color: var(--fg-2);
 }
 
 .en {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .ed {
-  margin-top: 4px;
-  color: var(--fg-3);
-  font-size: 10px;
-  line-height: 1.45;
+  margin-top: 5px;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
 }
 
 .tweak-options {
@@ -789,6 +809,8 @@ button {
   border: 1px solid var(--line-1);
   background: var(--bg-2);
   color: var(--fg-0);
+  font-family: var(--font-ui);
+  font-size: 13px;
   padding: 10px 12px;
 }
 
@@ -907,8 +929,10 @@ button {
   padding: 0 12px;
   border-right: 1px solid var(--line-1);
   color: var(--fg-1);
+  font-family: var(--font-ui);
   font-size: 11px;
-  letter-spacing: 0.05em;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -936,7 +960,9 @@ button {
 
 .run-bar-label {
   color: var(--fg-2);
+  font-family: var(--font-ui);
   font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -949,15 +975,23 @@ button {
   border: 1px solid var(--line-2);
   background: var(--bg-2);
   color: var(--fg-1);
-  font-size: 11px;
+  font-family: var(--font-ui);
+  font-size: 12px;
 }
 
 .run-bar-chip .k {
   color: var(--fg-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .run-bar-chip .v {
   color: var(--fg-0);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .run-status {
@@ -990,7 +1024,11 @@ button {
   gap: 12px;
   margin-bottom: 8px;
   color: var(--fg-2);
+  font-family: var(--font-ui);
   font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   letter-spacing: 0.2em;
 }
 
@@ -1432,7 +1470,7 @@ button {
   gap: 12px;
   margin-bottom: 8px;
   color: var(--fg-1);
-  font-family: var(--font-label);
+  font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -1445,61 +1483,37 @@ button {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Under-the-slider scale hint explaining exactly what the current value
- * will do to the network graph ("+2 servers at each of 8 lanes …"). */
+/* Under-the-slider hint: one concise, scale-aware line ("+32 lanes total ·
+ * +4 × 8 checkpoints").  No paragraphs, no essays. */
 .slider-hint {
-  margin-top: 8px;
-  color: var(--fg-0);
-  font-family: var(--font-prose);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-/* Intro banner on the perturbation panel: ties the perturbation to the
- * active baseline scenario (attendance + event type). */
-.perturb-context {
-  margin: 8px 0 18px;
-  padding: 12px 14px;
-  border-left: 2px solid var(--acc);
-  background: var(--acc-bg);
-  color: var(--fg-0);
-  font-family: var(--font-prose);
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-/* The "Perturbation math" footer — short textbook derivation of what the
- * backend actually does when Run what-if is pressed. */
-.perturb-math {
-  margin-top: 20px;
-  padding: 14px 16px;
-  border: 1px solid var(--line-1);
-  background: var(--bg-2);
-}
-
-.perturb-math-list {
-  margin: 8px 0 0 20px;
-  padding: 0;
-  color: var(--fg-0);
-  font-family: var(--font-prose);
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.perturb-math-list li {
-  margin-bottom: 4px;
-}
-
-.perturb-math-list code {
-  font-family: var(--font-data);
+  margin-top: 6px;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
   font-size: 12px;
-  color: var(--acc);
-  background: transparent;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.45;
+}
+
+/* Header row on the perturbation panel: label + compact scenario context. */
+.perturb-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.perturb-sub {
+  color: var(--fg-2);
+  font-family: var(--font-data);
+  font-size: 10px;
+  letter-spacing: 0.04em;
 }
 
 .run-whatif-btn {
   width: 100%;
-  margin-top: 6px;
+  margin-top: 10px;
 }
 
 .delta-list {
@@ -1660,6 +1674,9 @@ button {
   flex: 1;
   border: 0;
   background: transparent;
+  color: var(--fg-0);
+  font-family: var(--font-data);
+  font-size: 13px;
   padding: 10px 0;
 }
 
