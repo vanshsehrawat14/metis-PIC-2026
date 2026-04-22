@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap");
 
 :root {
   --bg-0: #06070c;
@@ -11,9 +11,10 @@
   --line-1: #1d2237;
   --line-2: #29304b;
 
-  --fg-0: #e8eaf2;
-  --fg-1: #b8bdd0;
-  --fg-2: #7d839b;
+  /* fg-0 is now slightly brighter so explanatory prose reads like a textbook page. */
+  --fg-0: #eef0f7;
+  --fg-1: #cdd2e1;
+  --fg-2: #8d93aa;
   --fg-3: #6a708a;
 
   --acc: #6fe3a5;
@@ -26,9 +27,26 @@
   --danger: #e85c5c;
   --info: #7ba7f7;
 
-  --font-data: "IBM Plex Mono", ui-monospace, monospace;
-  --font-label: "Inter", "Segoe UI", sans-serif;
+  /*
+   * Typography system (3Blue1Brown / Computer-Modern inspired).
+   *
+   *   --font-serif   Instrument Serif.  KEEP. Big display headings ("Simulation
+   *                  result", "Queueing network"), the Metis wordmark, hero numbers.
+   *   --font-prose   STIX Two Text.  Body prose, explanatory paragraphs, panel
+   *                  descriptions, chat answers. Closest CM web equivalent; was
+   *                  designed for STEM typesetting.
+   *   --font-label   STIX Two Text.  Used with font-variant: all-small-caps for
+   *                  every "VENUE", "§01 · OUTPUT", chip-key, panel-head label.
+   *   --font-ui      Inter.  Crisp sans, used only for buttons & nav chrome where
+   *                  serif small-caps would be too ornamental.
+   *   --font-data    IBM Plex Mono.  Numbers, tables, formulas. Keeps tabular
+   *                  alignment; Consolas fallback so local installs behave.
+   */
   --font-serif: "Instrument Serif", Georgia, serif;
+  --font-prose: "STIX Two Text", "EB Garamond", Georgia, serif;
+  --font-label: "STIX Two Text", "EB Garamond", Georgia, serif;
+  --font-ui:    "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-data:  "IBM Plex Mono", Consolas, ui-monospace, monospace;
 
   --header-height: 56px;
 }
@@ -51,11 +69,46 @@ body,
 body {
   background: var(--bg-0);
   color: var(--fg-0);
-  font-family: var(--font-data);
-  font-size: 13px;
+  font-family: var(--font-prose);
+  font-size: 15px;
   line-height: 1.55;
+  font-feature-settings: "kern" 1, "liga" 1, "onum" 0, "lnum" 1;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Brightest white for explanatory prose. Used on section-desc, math-formula,
+ * panel copy, chat answers — anything the reader is meant to actually read.
+ * Textbook feel: light leading, serif, bright foreground. */
+.prose,
+.prose-bright {
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  line-height: 1.6;
+}
+
+em, .em {
+  font-style: italic;
+  font-family: var(--font-prose);
+}
+
+/* Small-caps utility.  Apply .small-caps to an element whose source text is
+ * mixed-case ("Peak arrival") to get textbook-style small capitals without
+ * shouting.  For labels whose source text is already written as "PEAK
+ * ARRIVAL", use text-transform: uppercase (e.g. .t-label) instead. */
+.small-caps {
+  font-variant: all-small-caps;
+  font-variant-caps: all-small-caps;
+  font-feature-settings: "smcp", "c2sc";
+  letter-spacing: 0.04em;
+}
+
+/* Numbers look balanced when rendered as tabular lining figures.  Applied via
+ * .num to any span wrapping a simulation value. */
+.num {
+  font-family: var(--font-data);
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 body::before {
@@ -185,10 +238,11 @@ button {
 }
 
 .header-link {
-  color: var(--fg-2);
-  font-family: var(--font-label);
-  font-size: 10px;
-  letter-spacing: 0.16em;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   transition: color 150ms ease;
 }
@@ -202,8 +256,10 @@ button {
   display: flex;
   align-items: center;
   gap: 14px;
-  color: var(--fg-2);
+  color: var(--fg-1);
+  font-family: var(--font-data);
   font-size: 11px;
+  letter-spacing: 0.04em;
 }
 
 .s-item {
@@ -310,19 +366,19 @@ button {
 .t-label,
 .t-label-sm {
   font-family: var(--font-label);
-  font-weight: 500;
-  letter-spacing: 0.16em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .t-label {
-  color: var(--fg-2);
-  font-size: 10px;
+  color: var(--fg-1);
+  font-size: 11px;
 }
 
 .t-label-sm {
-  color: var(--fg-3);
-  font-size: 9px;
+  color: var(--fg-2);
+  font-size: 10px;
 }
 
 .accent {
@@ -373,9 +429,12 @@ button {
   align-items: center;
   justify-content: center;
   min-height: 240px;
-  color: var(--fg-3);
-  text-align: center;
   padding: 24px;
+  color: var(--fg-1);
+  font-family: var(--font-prose);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
 }
 
 .setup-screen {
@@ -426,11 +485,12 @@ button {
 }
 
 .setup-sub {
-  max-width: 470px;
+  max-width: 540px;
   margin-top: 24px;
-  color: var(--fg-2);
-  font-size: 13px;
-  line-height: 1.8;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 16px;
+  line-height: 1.65;
 }
 
 .setup-meta {
@@ -699,8 +759,10 @@ button {
   border: 1px solid var(--line-1);
   background: var(--bg-2);
   color: var(--fg-1);
+  font-family: var(--font-ui);
   font-size: 10px;
-  letter-spacing: 0.08em;
+  font-weight: 500;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -763,7 +825,7 @@ button {
   border: 1px solid var(--acc);
   background: var(--acc);
   color: var(--bg-0);
-  font-family: var(--font-label);
+  font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -949,11 +1011,11 @@ button {
 }
 
 .section-desc {
-  max-width: 460px;
-  color: var(--fg-1);
-  font-family: var(--font-label);
-  font-size: 13px;
-  line-height: 1.6;
+  max-width: 480px;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 15px;
+  line-height: 1.65;
   text-align: right;
 }
 
@@ -1267,8 +1329,9 @@ button {
 .stress-copy {
   display: grid;
   gap: 16px;
-  color: var(--fg-1);
-  font-size: 12px;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 14px;
   line-height: 1.65;
 }
 
@@ -1353,13 +1416,14 @@ button {
 
 .analysis-summary {
   margin-bottom: 14px;
-  color: var(--fg-1);
-  font-size: 12px;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 14px;
   line-height: 1.7;
 }
 
 .slider-row {
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .slider-head {
@@ -1367,10 +1431,75 @@ button {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 8px;
-  color: var(--fg-2);
+  color: var(--fg-1);
+  font-family: var(--font-label);
   font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.slider-head > span:last-child {
+  color: var(--acc);
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Under-the-slider scale hint explaining exactly what the current value
+ * will do to the network graph ("+2 servers at each of 8 lanes …"). */
+.slider-hint {
+  margin-top: 8px;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* Intro banner on the perturbation panel: ties the perturbation to the
+ * active baseline scenario (attendance + event type). */
+.perturb-context {
+  margin: 8px 0 18px;
+  padding: 12px 14px;
+  border-left: 2px solid var(--acc);
+  background: var(--acc-bg);
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* The "Perturbation math" footer — short textbook derivation of what the
+ * backend actually does when Run what-if is pressed. */
+.perturb-math {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-1);
+  background: var(--bg-2);
+}
+
+.perturb-math-list {
+  margin: 8px 0 0 20px;
+  padding: 0;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.perturb-math-list li {
+  margin-bottom: 4px;
+}
+
+.perturb-math-list code {
+  font-family: var(--font-data);
+  font-size: 12px;
+  color: var(--acc);
+  background: transparent;
+}
+
+.run-whatif-btn {
+  width: 100%;
+  margin-top: 6px;
 }
 
 .delta-list {
@@ -1441,9 +1570,10 @@ button {
 
 .compare-baseline {
   margin: 10px 0 18px;
-  color: var(--fg-2);
-  font-size: 12px;
-  line-height: 1.6;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 14px;
+  line-height: 1.65;
 }
 
 .chat-panel {
@@ -1480,7 +1610,8 @@ button {
   display: flex;
   gap: 8px;
   color: var(--fg-0);
-  font-size: 12px;
+  font-family: var(--font-data);
+  font-size: 13px;
 }
 
 .term-prompt {
@@ -1490,9 +1621,10 @@ button {
 .chat-assistant {
   padding-left: 12px;
   border-left: 1px solid var(--line-2);
-  color: var(--fg-1);
-  font-size: 12px;
-  line-height: 1.7;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 15px;
+  line-height: 1.65;
 }
 
 .chat-assistant.error {
@@ -1863,10 +1995,11 @@ button {
 }
 
 .footer-copy {
-  max-width: 360px;
+  max-width: 380px;
   margin-top: 14px;
-  color: var(--fg-2);
-  font-size: 12px;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 14px;
   line-height: 1.65;
 }
 

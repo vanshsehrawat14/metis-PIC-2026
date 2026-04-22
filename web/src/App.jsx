@@ -902,7 +902,9 @@ export default function App() {
                   form={whatIfForm}
                   onChange={setWhatIfForm}
                   loading={whatIfLoading}
-                  entryNodeCount={selectedVenueDetail?.graph_summary?.entry_nodes || 4}
+                  graphSummary={selectedVenueDetail?.graph_summary}
+                  attendance={runConfig?.attendance}
+                  eventType={runConfig?.event_type}
                   onRun={handleWhatIfRun}
                   result={whatIfResult}
                 />
@@ -1910,13 +1912,73 @@ function StressPanel({ rows, loading, resilienceScore, mostVulnerable, onRerun }
   );
 }
 
-function WhatIfPanel({ form, onChange, loading, entryNodeCount, onRun, result }) {
-  const maxDisabledGates = Math.max(1, Math.min(3, entryNodeCount));
+function WhatIfPanel({
+  form,
+  onChange,
+  loading,
+  graphSummary,
+  attendance,
+  eventType,
+  onRun,
+  result,
+}) {
+  const nodeTypes = graphSummary?.node_types || {};
+  const entryNodeCount = graphSummary?.entry_nodes || 4;
+  const securityCount = nodeTypes.security ?? entryNodeCount;
+  const concessionCount = nodeTypes.concession ?? 0;
+  const restroomCount = nodeTypes.restroom ?? 0;
+  const seatingCount = nodeTypes.seating ?? 0;
+  const ticketingCount = nodeTypes.ticketing ?? 0;
+  const staffedNodeCount = securityCount + ticketingCount + concessionCount + restroomCount;
+
+  // Keep the gate-disable slider sane: never let the user disable *every*
+  // gate, and cap at 3 so the perturbation stays interpretable.  For a
+  // 3-gate venue you can disable 2, etc.
+  const maxDisabledGates = Math.max(1, Math.min(3, entryNodeCount - 1));
+
+  // "Extra security servers" means: add N servers to EACH of the
+  // `securityCount` checkpoints.  Capped at +4 per lane — beyond that the
+  // marginal throughput gain collapses (Erlang-C tail) and the bar is no
+  // longer a realistic staffing ask.
+  const maxExtraServers = 4;
+
+  const gateSummary = form.disabledGates > 0
+    ? `Closes gate_0..gate_${form.disabledGates - 1} + paired security_0..security_${form.disabledGates - 1}.`
+    : `No gates closed — full ${entryNodeCount}-gate capacity preserved.`;
+
+  const serverSummary = form.extraServers > 0
+    ? `+${form.extraServers} server${form.extraServers === 1 ? "" : "s"} at each of ${securityCount} security checkpoint${securityCount === 1 ? "" : "s"} (${form.extraServers * securityCount} extra lanes total).`
+    : `Baseline staffing at all ${securityCount} security checkpoints.`;
+
+  const staffingSummary = form.staffingCut > 0
+    ? `Cut num_servers by ${form.staffingCut}% across ${staffedNodeCount} service nodes (security + ticketing + concession + restroom). floor(n·(1−${(form.staffingCut / 100).toFixed(2)})), min 1.`
+    : `No staffing cut — all ${staffedNodeCount} service nodes at full roster.`;
+
+  const closedLabel = (() => {
+    if (!form.closedSection) return "No section closed.";
+    if (form.closedSection === "seating_") {
+      return "Close the seating bowl — attendees re-route to concourse / concessions / restrooms (concourse-only mode).";
+    }
+    const map = {
+      "concession_": { n: concessionCount, noun: "concession stations" },
+      "restroom_":   { n: restroomCount,   noun: "restroom clusters" },
+    };
+    const hit = map[form.closedSection];
+    return hit ? `Close all ${hit.n} ${hit.noun}.` : "Close selected section.";
+  })();
+
+  const attendanceLabel = attendance
+    ? `${Number(attendance).toLocaleString()} attendees${eventType ? ` · ${eventType.replace(/_/g, " ")}` : ""}`
+    : "Active baseline scenario";
 
   return (
     <div className="analysis-grid">
       <div className="analysis-controls">
         <div className="t-label accent">Perturbation controls</div>
+        <div className="perturb-context">
+          Modifying graph for <span className="accent">{attendanceLabel}</span>. Each lever rewrites the Jackson network (disable nodes / change server counts), re-solves open-network traffic equations, then runs 500 Monte Carlo trials against the modified topology.
+        </div>
+
         <SliderRow
           label="Disable gates"
           value={form.disabledGates}
@@ -1924,15 +1986,17 @@ function WhatIfPanel({ form, onChange, loading, entryNodeCount, onRun, result })
           max={maxDisabledGates}
           step={1}
           unit=""
+          hint={gateSummary}
           onChange={(value) => onChange((current) => ({ ...current, disabledGates: value }))}
         />
         <SliderRow
-          label="Extra security servers"
+          label="Extra security servers (per lane)"
           value={form.extraServers}
           min={0}
-          max={4}
+          max={maxExtraServers}
           step={1}
           unit=""
+          hint={serverSummary}
           onChange={(value) => onChange((current) => ({ ...current, extraServers: value }))}
         />
         <SliderRow
@@ -1942,6 +2006,7 @@ function WhatIfPanel({ form, onChange, loading, entryNodeCount, onRun, result })
           max={50}
           step={5}
           unit="%"
+          hint={staffingSummary}
           onChange={(value) => onChange((current) => ({ ...current, staffingCut: value }))}
         />
 
@@ -1951,22 +2016,44 @@ function WhatIfPanel({ form, onChange, loading, entryNodeCount, onRun, result })
             <span className="setup-field-val">{form.closedSection ? humanizeCloseSection(form.closedSection) : "none"}</span>
           </div>
           <div className="tweak-options">
-            {["", "concession_", "restroom_", "seating_"].map((option) => (
+            {[
+              { value: "", label: "None", count: null },
+              { value: "concession_", label: "Concessions", count: concessionCount },
+              { value: "restroom_",   label: "Restrooms",   count: restroomCount },
+              // Seating is a single absorbing node in the Jackson model.
+              // Closing it simulates "bowl evacuated / concourse-only mode" —
+              // every attendee's demand gets re-routed away from seating,
+              // which is a legitimate but extreme what-if.
+              { value: "seating_",    label: "Seating bowl", count: null },
+            ].map((option) => (
               <button
                 type="button"
-                key={option || "none"}
-                className={`tweak-opt ${form.closedSection === option ? "active" : ""}`}
-                onClick={() => onChange((current) => ({ ...current, closedSection: option }))}
+                key={option.value || "none"}
+                className={`tweak-opt ${form.closedSection === option.value ? "active" : ""}`}
+                onClick={() => onChange((current) => ({ ...current, closedSection: option.value }))}
+                disabled={option.value !== "" && (option.count ?? 0) === 0}
+                title={option.count !== null ? `${option.count} node${option.count === 1 ? "" : "s"}` : undefined}
               >
-                {option ? humanizeCloseSection(option) : "None"}
+                {option.label}{option.count !== null && option.count > 0 ? ` · ${option.count}` : ""}
               </button>
             ))}
           </div>
+          <div className="slider-hint">{closedLabel}</div>
         </div>
 
-        <button className="btn" onClick={onRun}>
+        <button className="btn run-whatif-btn" onClick={onRun}>
           {loading ? "Running…" : "Run what-if"}
         </button>
+
+        <div className="perturb-math">
+          <div className="t-label-sm accent">Perturbation math</div>
+          <ol className="perturb-math-list">
+            <li><code>G′ = G.modify(disable_nodes, modify_servers)</code> — graph edit in-place.</li>
+            <li>λ<sub>i</sub> re-routed via Jackson traffic eqs on G′ (removed nodes drop their demand; sibling nodes absorb it proportionally).</li>
+            <li>Per-node W<sub>q</sub> = C(s,a)·(c<sub>a</sub>²+c<sub>s</sub>²)/(2·s·μ·(1−ρ)) — Allen–Cunneen G/G/s approximation.</li>
+            <li>500 Monte Carlo trials sample arrival β-distribution + service log-normal. Report mean / p95 deltas.</li>
+          </ol>
+        </div>
       </div>
 
       <div className="analysis-results">
@@ -2754,7 +2841,7 @@ function SheetRow({ label, value }) {
   );
 }
 
-function SliderRow({ label, value, min, max, step = 1, unit = "", onChange }) {
+function SliderRow({ label, value, min, max, step = 1, unit = "", hint, onChange }) {
   return (
     <div className="slider-row">
       <div className="slider-head">
@@ -2773,6 +2860,7 @@ function SliderRow({ label, value, min, max, step = 1, unit = "", onChange }) {
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
       />
+      {hint ? <div className="slider-hint">{hint}</div> : null}
     </div>
   );
 }
@@ -2858,17 +2946,42 @@ function buildStressPayload(runConfig) {
   };
 }
 
+/**
+ * Translate the What-If UI form into the graph-change dict the backend expects.
+ *
+ * Semantics (matches api.engine_bridge.run_what_if):
+ *   - disable_gates:  array of gate ids to take offline.  Backend also disables
+ *                     the paired security checkpoint (security_i).  Models a
+ *                     gate failure, a CBP lane going down, or a bomb-threat
+ *                     closure of one approach.
+ *   - add_servers:    { node_id -> new_total } applied per security checkpoint.
+ *                     Models staffing up every lane uniformly (e.g. paying for
+ *                     more TSA-style screeners league-wide).
+ *   - reduce_staffing_pct: single scalar in [0,1) applied to ALL
+ *                     security/ticketing/concession/restroom nodes.
+ *                     Models a sickout, a union walkout, call-out spikes.
+ *   - close_section:  node_id prefix ("concession_", "restroom_", "seating_").
+ *                     Every node whose id begins with that prefix is removed
+ *                     from the network.  Models a facility-wide shutdown of
+ *                     one service tier.
+ */
 function buildWhatIfChanges(form, entryNodeCount = 4) {
   const changes = {};
 
   if (form.disabledGates > 0) {
-    changes.disable_gates = Array.from({ length: form.disabledGates }, (_, index) => `gate_${index}`);
+    changes.disable_gates = Array.from(
+      { length: form.disabledGates },
+      (_, index) => `gate_${index}`,
+    );
   }
 
   if (form.extraServers > 0) {
-    const maxNodes = Math.max(1, Math.min(entryNodeCount || 4, 4));
+    // Security checkpoints are named security_0..security_{n_gates-1} — one
+    // per entry gate.  Apply the uniform bump to EVERY checkpoint (not just
+    // the first four, which used to silently under-count large venues).
+    const securityCount = Math.max(1, entryNodeCount || 4);
     changes.add_servers = Object.fromEntries(
-      Array.from({ length: maxNodes }, (_, index) => [
+      Array.from({ length: securityCount }, (_, index) => [
         `security_${index}`,
         form.extraServers,
       ]),
