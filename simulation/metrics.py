@@ -622,7 +622,8 @@ def compute_full_metrics(network_result: dict,
                          temporal_result=None,
                          attendance: int = 0,
                          venue_capacity: int = 0,
-                         weather_data: dict = None) -> dict:
+                         weather_data: dict = None,
+                         revenue_params: dict = None) -> dict:
     """
     Master function that takes raw engine output and produces the complete
     metrics package for API responses and LLM consumption.
@@ -763,13 +764,20 @@ def compute_full_metrics(network_result: dict,
     )
 
     # ── Revenue ──────────────────────────────────────────────────────────────
-    rev_calc = RevenueImpact(venue_capacity or 65000)
+    # Accept per-request overrides for ticket price (and any other benchmark
+    # param) so the revenue module can be calibrated to the actual event
+    # being priced instead of the NAC default.
+    rev_calc = RevenueImpact(venue_capacity or 65000, custom_params=revenue_params or None)
     revenue = rev_calc.total_impact(
         concession_wait=concession_wait,
         corridor_density=corridor_density,
         hes_score=experience["hes"],
         attendance=attendance or 30000,
     )
+    # Surface the effective params so the Revenue derivation sheet can show
+    # "avg_ticket_price = $X (user-supplied)" vs "default $95".
+    revenue["params"] = dict(rev_calc.params)
+    revenue["params_user_overrides"] = sorted((revenue_params or {}).keys())
 
     # ── Temporal ─────────────────────────────────────────────────────────────
     temporal = None

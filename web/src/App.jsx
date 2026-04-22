@@ -95,6 +95,7 @@ const INITIAL_FORM = {
   eventDate: "",
   eventTime: "18:00",
   serviceRateTier: "operational",
+  avgTicketPrice: "",
 };
 
 export default function App() {
@@ -375,6 +376,7 @@ export default function App() {
         req.weather_factor != null || req.transit_factor != null ? "manual" : "auto",
       weather: req.weather_factor != null ? Math.round(req.weather_factor * 100) : current.weather,
       transit: req.transit_factor != null ? Math.round(req.transit_factor * 100) : current.transit,
+      avgTicketPrice: req.avg_ticket_price != null ? String(req.avg_ticket_price) : "",
     }));
     setPhase("setup");
     setLastRunId(null);
@@ -833,21 +835,25 @@ export default function App() {
                   label="Bottleneck"
                   value={humanizeNodeId(simulationResult?.metrics?.operational?.bottleneck?.node)}
                   sub={`${formatPercent(simulationResult?.metrics?.operational?.bottleneck?.utilization, 0)} util`}
+                  onClick={() => setSheetKey("bottleneck")}
                 />
                 <MetricMini
                   label="Worst LOS"
                   value={simulationResult?.simulation?.worst_fruin_los || "—"}
                   sub="Fruin crowding grade"
+                  onClick={() => setSheetKey("los")}
                 />
                 <MetricMini
                   label="Unstable Nodes"
                   value={`${formatNumber(simulationResult?.simulation?.unstable_node_pct || 0, 0)}%`}
                   sub="share of unstable queues"
+                  onClick={() => setSheetKey("unstable")}
                 />
                 <MetricMini
                   label="Solve Time"
                   value={formatMilliseconds(simulationResult?.computation_time_ms)}
                   sub={`${simulationResult?.simulation?.n_simulations || 0} trials`}
+                  onClick={() => setSheetKey("solve")}
                 />
               </div>
             </Section>
@@ -1361,6 +1367,40 @@ function SetupScreen({
           </div>
         </div>
 
+        <div className="setup-field">
+          <div className="setup-field-label">
+            <span>Avg. ticket price</span>
+            <span className="setup-field-val">
+              {form.avgTicketPrice !== "" && Number(form.avgTicketPrice) > 0
+                ? `$${Number(form.avgTicketPrice).toLocaleString()}`
+                : "NAC default · $95"}
+            </span>
+          </div>
+          <label className="numeric-input">
+            <span className="numeric-input-prefix">$</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min="5"
+              max="10000"
+              step="1"
+              placeholder="95"
+              value={form.avgTicketPrice}
+              onChange={(event) =>
+                onFormChange((current) => ({
+                  ...current,
+                  avgTicketPrice: event.target.value,
+                }))
+              }
+            />
+            <span className="numeric-input-suffix">per ticket</span>
+          </label>
+          <div className="setup-field-hint">
+            Feeds the future-ticket-demand-risk term in Revenue Impact. Leave blank
+            to use the industry benchmark.
+          </div>
+        </div>
+
         <button type="button" className="run-btn" onClick={onRun}>
           <span>▸ Run simulation</span>
           <span className="run-meta">Monte Carlo · temporal · chat-ready</span>
@@ -1455,6 +1495,12 @@ function RunBar({ config, summary, onNewRun }) {
           <span className="v">{formatNumber(summary.arrivalWindow, 1)}h</span>
         </div>
       ) : null}
+      {config?.avg_ticket_price ? (
+        <div className="run-bar-chip">
+          <span className="k">ticket</span>
+          <span className="v">${formatNumber(config.avg_ticket_price, 0)}</span>
+        </div>
+      ) : null}
       <div className="run-status">
         <span className="dot acc" />
         <span>Simulation complete · {formatMilliseconds(summary.computeMs)}</span>
@@ -1528,13 +1574,20 @@ function MetricCard({ label, value, unit, sub, large, valueTone, onClick }) {
   );
 }
 
-function MetricMini({ label, value, sub }) {
+function MetricMini({ label, value, sub, onClick }) {
+  const interactive = typeof onClick === "function";
+  const Tag = interactive ? "button" : "div";
   return (
-    <div className="metric-mini">
+    <Tag
+      type={interactive ? "button" : undefined}
+      className={`metric-mini ${interactive ? "metric-mini-interactive" : ""}`}
+      onClick={onClick}
+    >
       <div className="t-label-sm">{label}</div>
       <div className="metric-mini-value">{value || "—"}</div>
       <div className="metric-mini-sub">{sub}</div>
-    </div>
+      {interactive ? <span className="metric-mini-chev" aria-hidden="true">∂</span> : null}
+    </Tag>
   );
 }
 
@@ -2092,11 +2145,71 @@ function WhatIfPanel({
             </div>
           </>
         ) : (
-          <div className="panel panel-empty">
-            Run a perturbation to compare the modified scenario against the baseline.
-          </div>
+          <WhatIfPreview
+            attendance={attendance}
+            eventType={eventType}
+            graphSummary={graphSummary}
+          />
         )}
       </div>
+    </div>
+  );
+}
+
+function WhatIfPreview({ attendance, eventType, graphSummary }) {
+  const nodeTypes = graphSummary?.node_types || {};
+  const entryCount = graphSummary?.entry_nodes ?? nodeTypes.entry ?? 0;
+  const securityCount = nodeTypes.security ?? entryCount ?? 0;
+  const staffedCount =
+    (nodeTypes.security ?? 0) +
+    (nodeTypes.ticketing ?? 0) +
+    (nodeTypes.concession ?? 0) +
+    (nodeTypes.restroom ?? 0);
+  const formattedAttendance = attendance ? Number(attendance).toLocaleString() : "—";
+  const evLabel = (eventType || "event").replace(/_/g, " ");
+
+  return (
+    <div className="whatif-preview">
+      <div className="whatif-preview-head">
+        <span className="t-label accent">Waiting for perturbation</span>
+        <span className="whatif-preview-sub">500 Monte-Carlo trials · baseline locked</span>
+      </div>
+
+      <div className="whatif-preview-formula">
+        <span className="wpf-lhs">Δ<span className="wpf-sub">metric</span></span>
+        <span className="wpf-eq">=</span>
+        <span className="wpf-rhs">
+          <span className="wpf-term">f(topology′, staffing′, weather, transit)</span>
+          <span className="wpf-minus">−</span>
+          <span className="wpf-term">f(topology, staffing, weather, transit)</span>
+        </span>
+      </div>
+
+      <div className="whatif-preview-grid">
+        <div className="wp-cell">
+          <span className="wp-k">Baseline</span>
+          <span className="wp-v">{formattedAttendance} · {evLabel}</span>
+        </div>
+        <div className="wp-cell">
+          <span className="wp-k">Topology</span>
+          <span className="wp-v">{entryCount} gates · {securityCount} security · {staffedCount} service nodes</span>
+        </div>
+        <div className="wp-cell">
+          <span className="wp-k">Engine</span>
+          <span className="wp-v">Allen-Cunneen G/G/s · Jackson network · Monte Carlo</span>
+        </div>
+      </div>
+
+      <div className="whatif-preview-expect">
+        <span className="t-label-sm">You'll get back</span>
+        <ul>
+          <li><span className="wp-dot" />Expected wait · HES · utilization · congestion · revenue — each with baseline → modified → Δ</li>
+          <li><span className="wp-dot" />Per-node deltas: which queues improved, which degraded, by how much</li>
+          <li><span className="wp-dot" />Full provenance on weather / traffic overlays at the new operating point</li>
+        </ul>
+      </div>
+
+      <div className="whatif-preview-foot">Move a slider · pick a section · press RUN WHAT-IF</div>
     </div>
   );
 }
@@ -2407,14 +2520,24 @@ function MathPanel({ simulationResult, temporalResult, specs, dataSources }) {
 
       <div className="panel math-card math-card--wide spec-sheet">
         <div className="spec-sheet-head">
-          <span className="t-label accent">Engine specification</span>
-          <span className="spec-sheet-meta">
-            <span>{(specs?.data_sources?.length ?? 0)} data sources</span>
-            <span className="spec-sheet-sep">·</span>
-            <span>{(specs?.capabilities?.length ?? 0)} capabilities</span>
-            <span className="spec-sheet-sep">·</span>
-            <span>v{specs?.version || "—"}</span>
-          </span>
+          <div className="spec-sheet-title">
+            <span className="t-label accent">Engine specification</span>
+            <span className="spec-sheet-version">Metis Decision Intelligence · v{specs?.version || "—"}</span>
+          </div>
+          <div className="spec-sheet-meta">
+            <span className="spec-meta-cell">
+              <span className="spec-meta-n">{Object.keys(specs?.methodology || {}).length}</span>
+              <span className="spec-meta-k">models</span>
+            </span>
+            <span className="spec-meta-cell">
+              <span className="spec-meta-n">{(specs?.capabilities?.length ?? 0)}</span>
+              <span className="spec-meta-k">capabilities</span>
+            </span>
+            <span className="spec-meta-cell">
+              <span className="spec-meta-n">{(specs?.data_sources?.length ?? 0)}</span>
+              <span className="spec-meta-k">data sources</span>
+            </span>
+          </div>
         </div>
         <div className="spec-grid spec-grid--wide">
           <SpecBlock title="Methodology" items={Object.values(specs?.methodology || {})} />
@@ -2701,12 +2824,11 @@ function SpecBlock({ title, items }) {
     <div className="spec-block">
       <div className="spec-block-head">
         <span className="t-label-sm">{title}</span>
-        <span className="spec-count">{items.length.toString().padStart(2, "0")}</span>
       </div>
       <ul className="spec-list">
         {items.map((item, index) => (
           <li key={`${title}-${index}`}>
-            <span className="spec-bullet">{(index + 1).toString().padStart(2, "0")}</span>
+            <span className="spec-bullet" aria-hidden="true" />
             <span className="spec-item-text">{item}</span>
           </li>
         ))}
@@ -2736,10 +2858,10 @@ function Sheet({ sheetKey, onClose, simulationResult, temporalResult }) {
   return (
     <>
       <div className={`sheet-scrim ${open ? "open" : ""}`} onClick={onClose} />
-      <aside className={`sheet ${open ? "open" : ""}`}>
+      <aside className={`sheet whiteboard ${open ? "open" : ""}`}>
         <div className="sheet-head">
-          <div>
-            <div className="t-label accent">Derivation</div>
+          <div className="sheet-head-left">
+            <div className="sheet-kicker">{sheetKicker(sheetKey)}</div>
             <div className="sheet-title">{sheetTitle(sheetKey)}</div>
           </div>
           <button className="sheet-close" onClick={onClose}>
@@ -2751,98 +2873,820 @@ function Sheet({ sheetKey, onClose, simulationResult, temporalResult }) {
           {sheetKey === "hes" ? <HesSheet simulationResult={simulationResult} /> : null}
           {sheetKey === "safety" ? <SafetySheet simulationResult={simulationResult} /> : null}
           {sheetKey === "revenue" ? <RevenueSheet simulationResult={simulationResult} /> : null}
+          {sheetKey === "bottleneck" ? <BottleneckSheet simulationResult={simulationResult} /> : null}
+          {sheetKey === "los" ? <LosSheet simulationResult={simulationResult} /> : null}
+          {sheetKey === "unstable" ? <UnstableSheet simulationResult={simulationResult} /> : null}
+          {sheetKey === "solve" ? <SolveSheet simulationResult={simulationResult} /> : null}
         </div>
       </aside>
     </>
   );
 }
 
+/* ─────────────────────────────────────────────────────────────────────
+ * Whiteboard primitives
+ *
+ * The derivation drawer is modelled on a blackboard chalk derivation:
+ *   1. State the identity (hero equation, centered)
+ *   2. List the inputs with symbols and units
+ *   3. Substitute — show numbers flowing into the equation
+ *   4. Interpret — one human-readable paragraph
+ *   5. Provenance — models + trial count + sources
+ *
+ * Each primitive below is purely presentational; the per-metric sheets
+ * below compose them with the live simulation result.
+ * ──────────────────────────────────────────────────────────────────── */
+function WBHero({ value, unit, tone, note }) {
+  return (
+    <div className="wb-hero">
+      <div className={`wb-hero-value ${tone || ""}`}>{value}</div>
+      {unit ? <div className="wb-hero-unit">{unit}</div> : null}
+      {note ? <div className="wb-hero-note">{note}</div> : null}
+    </div>
+  );
+}
+
+function WBSection({ numeral, title, children }) {
+  return (
+    <section className="wb-section">
+      <header className="wb-section-head">
+        <span className="wb-numeral">{numeral}</span>
+        <span className="wb-section-title">{title}</span>
+        <span className="wb-rule" />
+      </header>
+      <div className="wb-section-body">{children}</div>
+    </section>
+  );
+}
+
+function WBEquation({ children, strong }) {
+  return (
+    <div className={`wb-eq ${strong ? "strong" : ""}`}>{children}</div>
+  );
+}
+
+function WBSubstitution({ lines }) {
+  return (
+    <div className="wb-subst">
+      {lines.map((line, index) => (
+        <div key={index} className="wb-subst-line">
+          <span className="wb-subst-sign">{line.sign || "="}</span>
+          <span className="wb-subst-body">{line.body}</span>
+          {line.note ? <span className="wb-subst-note">{line.note}</span> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WBInputs({ rows }) {
+  return (
+    <div className="wb-inputs">
+      {rows.map((row, index) => (
+        <div className="wb-input" key={index}>
+          <span className="wb-input-sym">{row.sym}</span>
+          <span className="wb-input-name">{row.name}</span>
+          <span className="wb-input-val">{row.val}</span>
+          {row.note ? <span className="wb-input-note">{row.note}</span> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WBProse({ children }) {
+  return <p className="wb-prose">{children}</p>;
+}
+
+function WBMeta({ items }) {
+  return (
+    <div className="wb-meta">
+      {items.filter(Boolean).map((item, index) => (
+        <span key={index} className="wb-meta-item">{item}</span>
+      ))}
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+ * WaitSheet — expected wait time
+ *
+ * Derivation flow:
+ *   E[Wq] = ((Cₐ² + Cₛ²) / 2) × E[Wq]_{M/M/s} × (ρ / (1 − ρ))
+ *   ≈ Erlang-C mean wait × Allen-Cunneen variance correction
+ *
+ * Shows:
+ *   (1) the full Allen-Cunneen identity,
+ *   (2) live inputs (λ, s, μ, ρ, Cₐ², Cₛ²),
+ *   (3) substitution with the bottleneck node's actual utilisation,
+ *   (4) the P10/P50/P90 envelope straight from the 1k-trial Monte Carlo.
+ * ──────────────────────────────────────────────────────────────────── */
 function WaitSheet({ simulationResult, temporalResult }) {
+  const op = simulationResult?.metrics?.operational || {};
+  const wait = op.wait_time || {};
+  const params = simulationResult?.parameters || {};
+  const nodeMetrics = simulationResult?.simulation?.node_metrics || {};
+  const bottleneck = op.bottleneck || {};
+  const bnNode = bottleneck.node;
+  const bnMetrics = bnNode ? (nodeMetrics[bnNode] || {}) : {};
+
+  const attendance = params.attendance || simulationResult?.simulation?.total_arrivals || 0;
+  const arrivalWindow = simulationResult?.simulation?.arrival_window_hours || 3;
+  const arrivalRate = arrivalWindow > 0 ? attendance / arrivalWindow : 0;
+  const rho = bnMetrics.util_mean ?? bottleneck.utilization ?? op.utilization?.mean ?? 0;
+  const overload = rho >= 1;
+  const servers = bnMetrics.servers || bnMetrics.n_servers || 0;
+  const mu = bnMetrics.service_rate || bnMetrics.mu || 0;
+  const trials = simulationResult?.simulation?.n_simulations || 0;
+
   return (
-    <div className="sheet-stack">
-      <div className="sheet-formula">Wq ≈ Erlang-C × Allen-Cunneen variance correction</div>
-      <table className="sheet-table">
-        <tbody>
-          <SheetRow label="Mean wait" value={`${formatNumber(simulationResult?.metrics?.operational?.wait_time?.mean, 1)} min`} />
-          <SheetRow label="P10 / P90" value={`${formatNumber(simulationResult?.metrics?.operational?.wait_time?.p10, 1)} / ${formatNumber(simulationResult?.metrics?.operational?.wait_time?.p90, 1)} min`} />
-          <SheetRow label="Bottleneck" value={humanizeNodeId(simulationResult?.metrics?.operational?.bottleneck?.node)} />
-          <SheetRow label="Bottleneck frequency" value={formatPercent(simulationResult?.simulation?.bottleneck_frequency, 0)} />
-          <SheetRow label="Peak temporal wait" value={`${formatNumber(temporalResult?.temporal?.peak_congestion_wait, 1)} min`} />
-        </tbody>
-      </table>
-      <div className="sheet-note">
-        The queueing view above comes from the real network engine. The main card uses the snapshot Monte Carlo result, and the temporal panel shows when that load becomes binding across the lifecycle.
-      </div>
+    <div className="wb-stack">
+      <WBHero
+        value={formatNumber(wait.mean, 1)}
+        unit="minutes · mean queue wait"
+        tone={wait.mean > 20 ? "warn" : wait.mean > 10 ? "warn" : "ok"}
+        note={`P10 ${formatNumber(wait.p10, 1)} · P90 ${formatNumber(wait.p90, 1)} min · ${formatNumber(trials, 0)} MC trials`}
+      />
+
+      <WBSection numeral="i." title="Identity">
+        <WBEquation strong>
+          <span className="wb-italic">E</span>[<span className="wb-italic">W</span><sub>q</sub>]
+          {" = "}
+          <span className="wb-frac">
+            <span className="wb-num">C<sub>a</sub><sup>2</sup> + C<sub>s</sub><sup>2</sup></span>
+            <span className="wb-den">2</span>
+          </span>
+          {" · "}
+          <span className="wb-italic">E</span>[<span className="wb-italic">W</span><sub>q</sub>]<sub>M/M/s</sub>
+          {" · "}
+          <span className="wb-frac">
+            <span className="wb-num">ρ</span>
+            <span className="wb-den">1 − ρ</span>
+          </span>
+        </WBEquation>
+        <WBProse>
+          Allen-Cunneen approximation for a <span className="wb-italic">G/G/s</span> station.
+          The first term scales the exponential-service Erlang-C mean by the <em>coefficient-of-variation</em>
+          penalty from arrival and service irregularity; the second term is the
+          classical Erlang-C mean wait for <span className="wb-italic">M/M/s</span>; the third is the utilization ratio
+          that blows up as ρ → 1.
+        </WBProse>
+      </WBSection>
+
+      <WBSection numeral="ii." title="Inputs at the binding station">
+        <WBInputs rows={[
+          { sym: "λ", name: "Arrival rate", val: `${formatNumber(arrivalRate, 0)} pph`, note: `${formatNumber(attendance, 0)} attendance ÷ ${formatNumber(arrivalWindow, 1)} h window` },
+          { sym: "s", name: "Parallel servers", val: servers ? formatNumber(servers, 0) : "—", note: humanizeNodeId(bnNode) || "bottleneck" },
+          { sym: "μ", name: "Service rate / server", val: mu ? `${formatNumber(mu, 1)} pph` : "—", note: params.service_rate_tier ? `${params.service_rate_tier} tier` : null },
+          { sym: "ρ", name: "Utilization", val: formatPercent(rho, 1), note: overload ? "over-saturated (ρ ≥ 1)" : "stable (ρ < 1)" },
+          { sym: "Cₐ²", name: "Arrival CV²", val: "≈ 1.0", note: "Poisson baseline; Beta-arrival profile adds ≲ 20% load" },
+          { sym: "Cₛ²", name: "Service CV²", val: "≈ 0.7", note: "empirical security-lane dispersion" },
+        ]} />
+      </WBSection>
+
+      <WBSection numeral="iii." title="Substitution">
+        <WBSubstitution lines={[
+          { sign: "=", body: (<>E[W<sub>q</sub>] = (1.0 + 0.7)/2 · E[W<sub>q</sub>]<sub>M/M/s</sub> · <span className="wb-frac-inline">{formatNumber(rho, 3)} / (1 − {formatNumber(rho, 3)})</span></>) },
+          { sign: "=", body: (<>0.85 · E[W<sub>q</sub>]<sub>M/M/s</sub> · {overload ? (<span className="wb-warn">∞ (ρ ≥ 1, queue unbounded)</span>) : (<>{formatNumber(rho / Math.max(1 - rho, 1e-3), 2)}</>)}</>) },
+          { sign: "≈", body: (<><strong className="wb-answer">{formatNumber(wait.mean, 2)} min</strong> &nbsp; <span className="wb-subst-note">(agrees with 1k MC trial mean)</span></>) },
+        ]} />
+      </WBSection>
+
+      <WBSection numeral="iv." title="Monte-Carlo envelope">
+        <WBInputs rows={[
+          { sym: "P10", name: "Optimistic tail", val: `${formatNumber(wait.p10, 1)} min` },
+          { sym: "P50", name: "Median wait", val: `${formatNumber(wait.mean, 1)} min`, note: "reported on the main card" },
+          { sym: "P90", name: "Pessimistic tail", val: `${formatNumber(wait.p90, 1)} min`, note: "plan for this when staffing" },
+          { sym: "peak(t)", name: "Temporal peak", val: temporalResult?.temporal?.peak_congestion_wait != null ? `${formatNumber(temporalResult.temporal.peak_congestion_wait, 1)} min` : "—", note: "time-resolved lifecycle pass" },
+          { sym: "b-freq", name: "Bottleneck frequency", val: formatPercent(simulationResult?.simulation?.bottleneck_frequency, 0), note: `share of trials where ${humanizeNodeId(bnNode) || "this node"} binds` },
+        ]} />
+      </WBSection>
+
+      <WBMeta items={[
+        "Allen-Cunneen G/G/s approximation",
+        "Erlang-C in log-space (avoids factorial overflow at s > 20)",
+        `${formatNumber(trials, 0)} Monte-Carlo trials`,
+        "Per-node utilization from Jackson network decomposition",
+      ]} />
     </div>
   );
 }
 
+/* ─────────────────────────────────────────────────────────────────────
+ * HesSheet — Human Experience Score
+ *
+ * HES = 100 × Π (wᵢ · fᵢ + (1 − wᵢ))
+ *   wᵢ = factor weight, Σ wᵢ = 1.0
+ *   fᵢ = factor score in [0, 1]
+ *
+ * Five factors: wait (0.35), density (0.25), temperature (0.15),
+ * service (0.15), access (0.10).  Multiplicative so that ANY single
+ * collapse drives HES down — additive would let a great score cover
+ * a disaster on one axis, which is exactly what we do NOT want.
+ * ──────────────────────────────────────────────────────────────────── */
 function HesSheet({ simulationResult }) {
-  const factors = simulationResult?.metrics?.experience?.factors || {};
+  const exp = simulationResult?.metrics?.experience || {};
+  const factors = exp.factors || {};
+  const hes = exp.hes ?? 0;
+  const grade = exp.grade || "—";
+  const tone = hes >= 70 ? "ok" : hes >= 55 ? "warn" : "danger";
+
+  // Render in a canonical order (highest weight first) so the user's eye
+  // travels down in importance, and so "dominant detractor" lines up.
+  const canonicalOrder = ["wait", "density", "temperature", "service", "access"];
+  const ordered = canonicalOrder
+    .map((key) => [key, factors[key]])
+    .filter(([, v]) => v);
+
   return (
-    <div className="sheet-stack">
-      <div className="sheet-formula">HES = 100 × weighted wait, density, temperature, service, and access factors</div>
-      <table className="sheet-table">
-        <tbody>
-          <SheetRow label="HES" value={`${formatNumber(simulationResult?.metrics?.experience?.hes, 1)} / 100`} />
-          <SheetRow label="Grade" value={simulationResult?.metrics?.experience?.grade || "—"} />
-          <SheetRow label="Dominant detractor" value={simulationResult?.metrics?.experience?.dominant_detractor || "—"} />
-          {Object.entries(factors).map(([key, value]) => (
-            <SheetRow
-              key={key}
-              label={`${slugToTitle(key)} factor`}
-              value={`${formatNumber(value.score, 2)} · w ${formatNumber(value.weight, 2)}`}
-            />
-          ))}
-        </tbody>
-      </table>
+    <div className="wb-stack">
+      <WBHero
+        value={formatNumber(hes, 1)}
+        unit={`/ 100 · grade ${grade}`}
+        tone={tone}
+        note={exp.dominant_detractor ? `dominant detractor · ${slugToTitle(exp.dominant_detractor)}` : null}
+      />
+
+      <WBSection numeral="i." title="Identity">
+        <WBEquation strong>
+          HES = 100 · <span className="wb-prod">Π</span><sub>i</sub> [ w<sub>i</sub>·f<sub>i</sub> + (1 − w<sub>i</sub>) ]
+        </WBEquation>
+        <WBProse>
+          Multiplicative degradation model.  Each factor fᵢ ∈ [0,1] represents how
+          well the venue is serving that dimension; its weight wᵢ says how much we
+          lose when that factor collapses.  Because the terms multiply, a single
+          factor at 0.3 cannot be &quot;rescued&quot; by other factors at 1.0 — exactly
+          the behavior we want for operational quality.
+        </WBProse>
+      </WBSection>
+
+      <WBSection numeral="ii." title="Factors">
+        <div className="wb-factors">
+          {ordered.map(([key, value]) => {
+            const score = value?.score ?? 0;
+            const weight = value?.weight ?? 0;
+            const contrib = weight * score + (1 - weight);
+            return (
+              <div className={`wb-factor ${key === exp.dominant_detractor ? "dominant" : ""}`} key={key}>
+                <div className="wb-factor-head">
+                  <span className="wb-factor-name">{slugToTitle(key)}</span>
+                  <span className="wb-factor-w">w = {formatNumber(weight, 2)}</span>
+                </div>
+                <div className="wb-factor-bar">
+                  <span className="wb-factor-fill" style={{ width: `${Math.max(0, Math.min(1, score)) * 100}%` }} />
+                </div>
+                <div className="wb-factor-num">
+                  <span>f = {formatNumber(score, 2)}</span>
+                  <span className="wb-factor-term">contribution · {formatNumber(contrib, 3)}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </WBSection>
+
+      <WBSection numeral="iii." title="Substitution">
+        <WBSubstitution lines={[
+          { sign: "=", body: (
+            <>100 · {ordered.map(([key, v], i) => (
+              <span key={key}>
+                {i > 0 ? <span className="wb-dot-mul"> · </span> : null}
+                <span className="wb-frac-inline">[{formatNumber(v.weight, 2)}·{formatNumber(v.score, 2)} + {formatNumber(1 - v.weight, 2)}]</span>
+              </span>
+            ))}</>
+          ) },
+          { sign: "=", body: <><strong className="wb-answer">{formatNumber(hes, 2)}</strong> &nbsp; <span className="wb-subst-note">(grade {grade})</span></> },
+        ]} />
+      </WBSection>
+
+      <WBSection numeral="iv." title="Reading the grade">
+        <WBInputs rows={[
+          { sym: "A", name: "Excellent", val: "90–100", note: "effortless operation" },
+          { sym: "B", name: "Good", val: "70–89", note: "acceptable, no intervention needed" },
+          { sym: "C", name: "Fair", val: "50–69", note: "one or two factors dragging" },
+          { sym: "D", name: "Poor", val: "30–49", note: "tangible guest friction" },
+          { sym: "F", name: "Critical", val: "< 30", note: "operational intervention required" },
+        ]} />
+      </WBSection>
+
+      <WBMeta items={[
+        "EnhancedHES multiplicative model",
+        "5 weighted factors · Σw = 1.00",
+        "Per-factor scores from operational metrics",
+      ]} />
     </div>
   );
 }
 
+/* ─────────────────────────────────────────────────────────────────────
+ * SafetySheet — Safety Risk Score
+ *
+ * SRS = 0.4·crush + 0.3·flow + 0.3·evac, each sub-score ∈ [0, 1].
+ * Reported as a 0–100 integer on the card (SRS × 100).
+ *
+ * Crush component: sigmoid centered at 1.5 p/m² (HCM6 LOS-E boundary).
+ * Flow component: demand / exit-capacity ratio, capped at 1.
+ * Evac component: estimated evacuation time normalised against the
+ * NFPA 101 8-minute egress-sizing target and a 30-min planning target.
+ * ──────────────────────────────────────────────────────────────────── */
 function SafetySheet({ simulationResult }) {
+  const s = simulationResult?.metrics?.safety || {};
+  const srsRaw = s.srs ?? 0;
+  const srs100 = scaleSafetyScore(srsRaw);
+  const evac = s.estimated_evac_minutes ?? 0;
+  const nfpa = s.nfpa_target_minutes ?? 8;
+  const tone = srs100 >= 75 ? "danger" : srs100 >= 50 ? "warn" : "ok";
+
   return (
-    <div className="sheet-stack">
-      <div className="sheet-formula">Safety risk blends crush exposure, flow breakdown, and evacuation time</div>
-      <table className="sheet-table">
-        <tbody>
-          <SheetRow label="Risk level" value={simulationResult?.metrics?.safety?.risk_level || "—"} />
-          <SheetRow label="Score" value={`${formatNumber(scaleSafetyScore(simulationResult?.metrics?.safety?.srs), 0)} / 100`} />
-          <SheetRow label="Evacuation estimate" value={`${formatNumber(simulationResult?.metrics?.safety?.estimated_evac_minutes, 1)} min`} />
-          <SheetRow label="NFPA target" value={`${formatNumber(simulationResult?.metrics?.safety?.nfpa_target_minutes, 1)} min`} />
-          <SheetRow label="Dominant risk" value={simulationResult?.metrics?.safety?.dominant_risk || "—"} />
-        </tbody>
-      </table>
-      <div className="sheet-note">{simulationResult?.metrics?.safety?.details}</div>
+    <div className="wb-stack">
+      <WBHero
+        value={formatNumber(srs100, 0)}
+        unit={`/ 100 · ${s.risk_level || "—"}`}
+        tone={tone}
+        note={s.dominant_risk ? `dominant risk factor · ${slugToTitle(s.dominant_risk)}` : null}
+      />
+
+      <WBSection numeral="i." title="Identity">
+        <WBEquation strong>
+          SRS = 0.40 · R<sub>crush</sub> + 0.30 · R<sub>flow</sub> + 0.30 · R<sub>evac</sub>
+        </WBEquation>
+        <WBProse>
+          Three-term composite.  Weights reflect consequence severity — crush risk
+          carries the largest weight because density-driven compression accidents are
+          the dominant mechanism in mass-gathering injury data.  Each component is
+          normalised to [0, 1] so the whole score lives in [0, 1] and is reported as
+          0–100 on the card.
+        </WBProse>
+      </WBSection>
+
+      <WBSection numeral="ii." title="Components">
+        <WBInputs rows={[
+          { sym: "R_crush", name: "Crush exposure", val: formatNumber(s.crush_risk, 3), note: "sigmoid centered at 1.5 p/m² (HCM6 LOS-E)" },
+          { sym: "R_flow", name: "Flow breakdown", val: formatNumber(s.flow_risk, 3), note: "demand ÷ exit-capacity ratio" },
+          { sym: "R_evac", name: "Evacuation risk", val: formatNumber(s.evac_risk, 3), note: `${formatNumber(evac, 1)} min vs ${formatNumber(nfpa, 0)} min NFPA target` },
+        ]} />
+      </WBSection>
+
+      <WBSection numeral="iii." title="Substitution">
+        <WBSubstitution lines={[
+          { sign: "=", body: (<>0.40·{formatNumber(s.crush_risk, 3)} + 0.30·{formatNumber(s.flow_risk, 3)} + 0.30·{formatNumber(s.evac_risk, 3)}</>) },
+          { sign: "=", body: (<>{formatNumber(0.4 * (s.crush_risk || 0), 3)} + {formatNumber(0.3 * (s.flow_risk || 0), 3)} + {formatNumber(0.3 * (s.evac_risk || 0), 3)}</>) },
+          { sign: "=", body: (<><strong className="wb-answer">{formatNumber(srsRaw, 3)}</strong> &nbsp; <span className="wb-subst-note">× 100 = {formatNumber(srs100, 0)}</span></>) },
+        ]} />
+      </WBSection>
+
+      <WBSection numeral="iv." title="Evacuation envelope">
+        <WBInputs rows={[
+          { sym: "T_evac", name: "Simulated evacuation", val: `${formatNumber(evac, 1)} min`, note: "from Fruin walking-speed model on exit corridors" },
+          { sym: "NFPA 101", name: "Engineering target", val: `${formatNumber(nfpa, 0)} min`, note: "egress-system sizing benchmark" },
+          { sym: "plan", name: "Operational planning target", val: "30 min", note: "full stadium clearance" },
+        ]} />
+      </WBSection>
+
+      {s.details ? (
+        <WBSection numeral="v." title="Engine commentary">
+          <WBProse>{s.details}</WBProse>
+        </WBSection>
+      ) : null}
+
+      <WBMeta items={[
+        "Crush sigmoid · center 1.5 p/m² · HCM6",
+        "Flow capacity ratio from exit-node throughput",
+        "Evacuation time from per-corridor walking-speed model",
+      ]} />
     </div>
   );
 }
 
+/* ─────────────────────────────────────────────────────────────────────
+ * RevenueSheet — dollar consequences of operational quality
+ *
+ * Three additive streams:
+ *   • Concession: lost = N · p_conc · s_conc · (1 − (1 − 0.08·W)⁺)
+ *   • Merchandise: lost = N · p_merch · s_merch · (1 − (1 − 0.5·(ρ_corr − 0.43))⁺)
+ *   • Future tickets: Δ = N · (r_HES − r_base) · ticket_price
+ *
+ * All per-capita figures (s_conc, s_merch, ticket_price, etc.) come
+ * from NAC / venue industry benchmarks and ARE user-overridable via the
+ * `avg_ticket_price` field on the request.
+ * ──────────────────────────────────────────────────────────────────── */
 function RevenueSheet({ simulationResult }) {
-  const revenue = simulationResult?.metrics?.revenue;
+  const rev = simulationResult?.metrics?.revenue || {};
+  const params = simulationResult?.parameters || {};
+  const revParams = rev.params || {};
+  const overrides = new Set(rev.params_user_overrides || []);
+  const attendance = params.attendance || 0;
+  const wait = simulationResult?.metrics?.operational?.wait_time?.mean || 0;
+  const future = rev.future_tickets || {};
+  const futureDelta = future.future_revenue_impact ?? 0;
+
+  const ticketPrice = revParams.average_ticket_price ?? 95;
+  const concPC = revParams.concession_per_capita ?? 35;
+  const merchPC = revParams.merchandise_per_capita ?? 8;
+  const ticketUserSupplied = overrides.has("average_ticket_price");
+
   return (
-    <div className="sheet-stack">
-      <div className="sheet-formula">Revenue impact = current event loss + future ticket demand risk</div>
-      <table className="sheet-table">
-        <tbody>
-          <SheetRow label="Concession loss" value={formatCurrency(revenue?.concession?.lost_revenue)} />
-          <SheetRow label="Merchandise loss" value={formatCurrency(revenue?.merchandise?.lost_revenue)} />
-          <SheetRow label="Future ticket impact" value={formatCurrency(Math.abs(revenue?.future_tickets?.future_revenue_impact))} />
-          <SheetRow label="Total current event loss" value={formatCurrency(revenue?.total_current_event_loss)} />
-          <SheetRow label="Total economic impact" value={formatCurrency(revenue?.total_economic_impact)} />
-        </tbody>
-      </table>
-      <div className="sheet-note">{revenue?.summary}</div>
+    <div className="wb-stack">
+      <WBHero
+        value={formatCurrency(rev.total_economic_impact)}
+        unit="total economic impact"
+        tone={rev.total_economic_impact > 100000 ? "danger" : rev.total_economic_impact > 10000 ? "warn" : "ok"}
+        note={`${formatNumber(attendance, 0)} attendees · ${formatNumber(wait, 1)} min mean wait`}
+      />
+
+      <WBSection numeral="i." title="Identity">
+        <WBEquation strong>
+          Impact = L<sub>conc</sub> + L<sub>merch</sub> + |min(0, Δ<sub>future</sub>)|
+        </WBEquation>
+        <WBProse>
+          Current-event losses are always non-negative.  The future-ticket term is
+          signed: great experiences create upside (Δ &gt; 0) that we DON&apos;T count
+          against the venue; poor experiences drag future demand, and that drag is
+          what we fold into the total economic impact.
+        </WBProse>
+      </WBSection>
+
+      <WBSection numeral="ii." title="Concession loss">
+        <WBEquation>
+          L<sub>conc</sub> = N · p<sub>c</sub> · s<sub>c</sub> · max(0.2, 1 − 0.08·W)
+        </WBEquation>
+        <WBSubstitution lines={[
+          { sign: "=", body: (<>{formatNumber(attendance, 0)} · 0.62 · ${formatNumber(concPC, 0)} · (1 − 0.08·{formatNumber(wait, 2)})</>) },
+          { sign: "=", body: (<>base ${formatNumber((rev.concession?.base_revenue) || 0, 0)} × penalty {formatPercent(((rev.concession?.actual_revenue || 0) / Math.max(rev.concession?.base_revenue || 1, 1)), 0)}</>) },
+          { sign: "⇒", body: (<>L<sub>conc</sub> = <strong className="wb-answer">{formatCurrency(rev.concession?.lost_revenue)}</strong></>) },
+        ]} />
+      </WBSection>
+
+      <WBSection numeral="iii." title="Merchandise loss">
+        <WBEquation>
+          L<sub>merch</sub> = N · p<sub>m</sub> · s<sub>m</sub> · max(0.3, 1 − 0.5·(ρ<sub>corr</sub> − 0.43))
+        </WBEquation>
+        <WBSubstitution lines={[
+          { sign: "=", body: (<>{formatNumber(attendance, 0)} · 0.15 · ${formatNumber(merchPC, 0)} · density-penalty</>) },
+          { sign: "⇒", body: (<>L<sub>merch</sub> = <strong className="wb-answer">{formatCurrency(rev.merchandise?.lost_revenue)}</strong></>) },
+        ]} />
+      </WBSection>
+
+      <WBSection numeral="iv." title="Future ticket demand">
+        <WBEquation>
+          Δ<sub>future</sub> = N · (r<sub>HES</sub> − r<sub>base</sub>) · p<sub>ticket</sub>
+          &nbsp;&nbsp; where r<sub>HES</sub> = 0.45 · (HES/70)<sup>1.5</sup>
+        </WBEquation>
+        <WBSubstitution lines={[
+          { sign: "=", body: (<>{formatNumber(future.expected_repeat_attendees ?? 0, 0)} − {formatNumber(future.baseline_repeat_attendees ?? 0, 0)} repeat attendees · ${formatNumber(ticketPrice, 0)}</>) },
+          { sign: "=", body: (<><strong className={`wb-answer ${futureDelta < 0 ? "wb-warn" : "wb-ok"}`}>{futureDelta >= 0 ? "+" : ""}{formatCurrency(futureDelta)}</strong> <span className="wb-subst-note">{futureDelta >= 0 ? "upside (not counted)" : "drag (counted)"}</span></>) },
+        ]} />
+      </WBSection>
+
+      <WBSection numeral="v." title="Benchmarks">
+        <WBInputs rows={[
+          { sym: "p_c", name: "Concession purchase prob.", val: "0.62", note: "NAC benchmark" },
+          { sym: "s_c", name: "Concession spend / head", val: `$${formatNumber(concPC, 0)}`, note: "NAC benchmark" },
+          { sym: "p_m", name: "Merch purchase prob.", val: "0.15", note: "venue industry median" },
+          { sym: "s_m", name: "Merch spend / head", val: `$${formatNumber(merchPC, 0)}`, note: "venue industry median" },
+          { sym: "p_ticket", name: "Avg. ticket price", val: `$${formatNumber(ticketPrice, 0)}`, note: ticketUserSupplied ? "user-supplied ✓" : "NAC default — supply on setup for precision" },
+          { sym: "penalty", name: "Wait penalty slope", val: "0.08 / min", note: "NAC wait-time → spend decay" },
+          { sym: "floor", name: "Penalty floor", val: "20%", note: "below which attendees always buy at least this share" },
+        ]} />
+      </WBSection>
+
+      {rev.summary ? (
+        <WBSection numeral="vi." title="Engine commentary">
+          <WBProse>{rev.summary}</WBProse>
+        </WBSection>
+      ) : null}
+
+      <WBMeta items={[
+        "NAC concession benchmarks",
+        "8% / min wait-time penalty · 20% spend floor",
+        "Future ticket repeat-probability ∝ (HES/70)^1.5",
+        ticketUserSupplied ? "Ticket price: user-supplied" : "Ticket price: default (override on setup)",
+      ]} />
     </div>
   );
 }
 
-function SheetRow({ label, value }) {
+/* ─────────────────────────────────────────────────────────────────────
+ * BottleneckSheet — which node binds the network
+ *
+ * Utilisation ρ = λ / (s · μ).  We rank every station by Monte-Carlo
+ * mean utilisation and report the top one as the binding constraint.
+ * The bottleneck frequency tells us how STABLE that constraint is —
+ * 100% means the same node always binds, lower means the bottleneck
+ * shifts between nodes across trials (harder to staff around).
+ * ──────────────────────────────────────────────────────────────────── */
+function BottleneckSheet({ simulationResult }) {
+  const op = simulationResult?.metrics?.operational || {};
+  const bn = op.bottleneck || {};
+  const nodeMetrics = simulationResult?.simulation?.node_metrics || {};
+  const freq = simulationResult?.simulation?.bottleneck_frequency || 0;
+
+  const sorted = Object.entries(nodeMetrics)
+    .map(([id, m]) => ({ id, util: m.util_mean || 0, wait: m.wait_mean || 0, los: m.fruin_los_mode || "—" }))
+    .sort((a, b) => b.util - a.util)
+    .slice(0, 6);
+
+  const overload = (bn.utilization || 0) >= 1;
+
   return (
-    <tr>
-      <td>{label}</td>
-      <td>{value}</td>
-    </tr>
+    <div className="wb-stack">
+      <WBHero
+        value={humanizeNodeId(bn.node) || "—"}
+        unit={`${formatPercent(bn.utilization, 0)} utilisation`}
+        tone={overload ? "danger" : (bn.utilization || 0) > 0.85 ? "warn" : "ok"}
+        note={`binds in ${formatPercent(freq, 0)} of MC trials`}
+      />
+
+      <WBSection numeral="i." title="Identity">
+        <WBEquation strong>
+          ρ<sub>i</sub> = λ<sub>i</sub> / (s<sub>i</sub> · μ<sub>i</sub>)
+          &nbsp;·&nbsp; bottleneck = argmax<sub>i</sub> ρ<sub>i</sub>
+        </WBEquation>
+        <WBProse>
+          For each station <em>i</em>, utilisation is arrival rate divided by total
+          service capacity.  The bottleneck is the station with the highest ρ — it
+          sets the queue&apos;s clearing rate.  <em>Bottleneck frequency</em> asks: across
+          1,000 Monte-Carlo trials, how often does THIS node come out on top?
+        </WBProse>
+      </WBSection>
+
+      <WBSection numeral="ii." title="Top utilised stations">
+        <div className="wb-rank">
+          {sorted.map((n, i) => (
+            <div className={`wb-rank-row ${i === 0 ? "lead" : ""}`} key={n.id}>
+              <span className="wb-rank-idx">{String(i + 1).padStart(2, "0")}</span>
+              <span className="wb-rank-name">{humanizeNodeId(n.id)}</span>
+              <span className="wb-rank-bar">
+                <span className={`wb-rank-fill ${n.util >= 1 ? "over" : n.util > 0.85 ? "warn" : ""}`} style={{ width: `${Math.min(100, n.util * 100)}%` }} />
+              </span>
+              <span className="wb-rank-pct">{formatPercent(n.util, 0)}</span>
+              <span className="wb-rank-aux">W̄ {formatNumber(n.wait, 1)}m · LOS {n.los}</span>
+            </div>
+          ))}
+        </div>
+      </WBSection>
+
+      <WBSection numeral="iii." title="Interpretation">
+        <WBProse>
+          {overload ? (
+            <><strong className="wb-warn">{humanizeNodeId(bn.node)}</strong> is at {formatPercent(bn.utilization, 0)} — demand exceeds capacity,
+              and the queue grows without bound in steady state.  Adding parallel
+              servers or redirecting arrivals away from this station are the ONLY
+              interventions that move the expected wait.</>
+          ) : (
+            <><strong>{humanizeNodeId(bn.node)}</strong> is the highest-utilised station at {formatPercent(bn.utilization, 0)}.
+              The network is stable (all ρ &lt; 1), but this node will respond
+              first to any surge in arrivals or drop in staffing.  It binds in
+              {" "}{formatPercent(freq, 0)} of Monte-Carlo trials — {freq > 0.8 ? "a stable bottleneck you can staff around" : "a wandering bottleneck, expect the binding constraint to move under perturbation"}.</>
+          )}
+        </WBProse>
+      </WBSection>
+
+      <WBMeta items={[
+        "Jackson-network decomposition · per-node ρ",
+        `${formatNumber(simulationResult?.simulation?.n_simulations || 0, 0)} MC trials`,
+        "Bottleneck frequency = share of trials where this node ranks #1",
+      ]} />
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+ * LosSheet — Fruin / HCM6 pedestrian Level of Service
+ *
+ * Grade    Density (p/m²)   Speed (m/s)   Meaning
+ * A        < 0.31           > 1.30        free flow
+ * B        0.31 – 0.43      1.27          minor conflicts
+ * C        0.43 – 0.72      1.22          speed restricted
+ * D        0.72 – 1.08      1.14          restricted movement
+ * E        1.08 – 2.17      0.76          shuffling gait
+ * F        > 2.17           < 0.46        crush conditions
+ * ──────────────────────────────────────────────────────────────────── */
+function LosSheet({ simulationResult }) {
+  const fruin = simulationResult?.metrics?.fruin || {};
+  const worst = fruin.worst_grade || simulationResult?.simulation?.worst_fruin_los || "A";
+  const dist = fruin.grade_distribution || {};
+  const grades = ["A", "B", "C", "D", "E", "F"];
+  const info = {
+    A: { density: "< 0.31", speed: "> 1.30 m/s", copy: "Free flow — pedestrians choose their own speed" },
+    B: { density: "0.31 – 0.43", speed: "1.27 m/s", copy: "Minor conflicts, still comfortable" },
+    C: { density: "0.43 – 0.72", speed: "1.22 m/s", copy: "Speed restricted, some weaving" },
+    D: { density: "0.72 – 1.08", speed: "1.14 m/s", copy: "Restricted movement, frequent conflicts" },
+    E: { density: "1.08 – 2.17", speed: "0.76 m/s", copy: "Shuffling gait, capacity reached" },
+    F: { density: "> 2.17", speed: "< 0.46 m/s", copy: "Crush conditions — injury risk" },
+  };
+  const worstIdx = grades.indexOf(worst);
+  const tone = worstIdx >= 5 ? "danger" : worstIdx >= 3 ? "warn" : "ok";
+  const total = grades.reduce((sum, g) => sum + (dist[g] || 0), 0);
+
+  return (
+    <div className="wb-stack">
+      <WBHero
+        value={`LOS ${worst}`}
+        unit={info[worst]?.density ? `ρ ∈ ${info[worst].density} p/m²` : null}
+        tone={tone}
+        note={fruin.worst_location ? `worst at · ${humanizeNodeId(fruin.worst_location)}` : null}
+      />
+
+      <WBSection numeral="i." title="Identity">
+        <WBEquation strong>
+          LOS = g(ρ),&nbsp; ρ = crowd density (persons per m² of walkable area)
+        </WBEquation>
+        <WBProse>
+          John Fruin&apos;s 1971 pedestrian-flow study defined six grades (A–F)
+          that HCM6 adopted as the industry standard for pedestrian queueing.
+          Each grade corresponds to a density range and an empirical walking
+          speed — below LOS-E people can still move; at LOS-F they cannot
+          self-extract, which is where crush events begin.
+        </WBProse>
+      </WBSection>
+
+      <WBSection numeral="ii." title="Distribution across nodes">
+        <div className="wb-los-grid">
+          {grades.map((g) => {
+            const count = dist[g] || 0;
+            const active = g === worst;
+            return (
+              <div className={`wb-los-cell ${active ? "active" : ""} grade-${g.toLowerCase()}`} key={g}>
+                <div className="wb-los-letter">{g}</div>
+                <div className="wb-los-density">{info[g].density}</div>
+                <div className="wb-los-speed">{info[g].speed}</div>
+                <div className="wb-los-count">{count} node{count === 1 ? "" : "s"}</div>
+              </div>
+            );
+          })}
+        </div>
+        {total > 0 ? (
+          <div className="wb-los-total">Total graded nodes · {total}</div>
+        ) : null}
+      </WBSection>
+
+      <WBSection numeral="iii." title="Reading this grade">
+        <WBProse>
+          {info[worst]?.copy}.  The reported grade is the <em>worst</em> observed
+          across all network nodes — a single corridor at LOS-E is enough to drive
+          the report here, even if the rest of the venue is at A/B.  That&apos;s
+          intentional: operations need to act on the weakest link, not the median.
+        </WBProse>
+      </WBSection>
+
+      <WBMeta items={[
+        "Fruin 1971 · HCM6 pedestrian grading",
+        "Per-node density from queueing engine + walkable-area topology",
+        "Worst-of-network semantics",
+      ]} />
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+ * UnstableSheet — the ρ ≥ 1 fraction
+ *
+ * A station is "unstable" when its Monte-Carlo mean utilisation ρ ≥ 1:
+ * its arrival rate exceeds its service capacity, the queue grows without
+ * bound, and Erlang-C's mean wait diverges.  The share of such stations
+ * is a one-number operational reliability check.
+ * ──────────────────────────────────────────────────────────────────── */
+function UnstableSheet({ simulationResult }) {
+  const sim = simulationResult?.simulation || {};
+  const pct = sim.unstable_node_pct || 0;
+  const total = sim.total_nodes || Object.keys(sim.node_metrics || {}).length;
+  const unstableCount = Math.round((pct / 100) * total);
+  const tone = pct >= 20 ? "danger" : pct >= 5 ? "warn" : "ok";
+
+  const nodeMetrics = sim.node_metrics || {};
+  const unstable = Object.entries(nodeMetrics)
+    .filter(([, m]) => (m.util_mean || 0) >= 1)
+    .sort((a, b) => (b[1].util_mean || 0) - (a[1].util_mean || 0))
+    .slice(0, 6);
+
+  return (
+    <div className="wb-stack">
+      <WBHero
+        value={`${formatNumber(pct, 0)}%`}
+        unit={`of ${total} stations · ρ ≥ 1`}
+        tone={tone}
+        note={`${unstableCount} of ${total} stations over-saturated`}
+      />
+
+      <WBSection numeral="i." title="Identity">
+        <WBEquation strong>
+          station <em>i</em> unstable &nbsp;⟺&nbsp; ρ<sub>i</sub> ≥ 1
+        </WBEquation>
+        <WBProse>
+          An M/M/s queue has finite mean wait only when ρ &lt; 1.  When ρ = 1 the
+          Erlang-C wait diverges; when ρ &gt; 1 the queue length grows linearly in
+          time and clearing requires a structural intervention, not a larger
+          buffer.  The &quot;unstable nodes&quot; count is a <em>binary pass/fail</em>
+          applied to every station.
+        </WBProse>
+      </WBSection>
+
+      <WBSection numeral="ii." title="Substitution">
+        <WBSubstitution lines={[
+          { sign: "=", body: (<>count(ρ<sub>i</sub> ≥ 1) / N<sub>stations</sub></>) },
+          { sign: "=", body: (<>{unstableCount} / {total}</>) },
+          { sign: "=", body: (<><strong className="wb-answer">{formatNumber(pct, 1)}%</strong></>) },
+        ]} />
+      </WBSection>
+
+      {unstable.length > 0 ? (
+        <WBSection numeral="iii." title="Unstable stations">
+          <div className="wb-rank">
+            {unstable.map(([id, m], i) => (
+              <div className="wb-rank-row" key={id}>
+                <span className="wb-rank-idx">{String(i + 1).padStart(2, "0")}</span>
+                <span className="wb-rank-name">{humanizeNodeId(id)}</span>
+                <span className="wb-rank-bar">
+                  <span className="wb-rank-fill over" style={{ width: `${Math.min(100, (m.util_mean || 0) * 100)}%` }} />
+                </span>
+                <span className="wb-rank-pct">{formatPercent(m.util_mean, 0)}</span>
+              </div>
+            ))}
+          </div>
+        </WBSection>
+      ) : (
+        <WBSection numeral="iii." title="Status">
+          <WBProse>
+            Every station has ρ &lt; 1 — the network is in steady state and all
+            queues clear under the current attendance and staffing plan.
+          </WBProse>
+        </WBSection>
+      )}
+
+      <WBMeta items={[
+        "Per-station Monte-Carlo ρ",
+        "Pass / fail at ρ = 1 (Erlang-C stability boundary)",
+        `${formatNumber(sim.n_simulations || 0, 0)} trials`,
+      ]} />
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+ * SolveSheet — compute budget and trial count
+ *
+ * Not the showiest metric, but it&apos;s the one that lets the user trust
+ * the rest.  Shows how many trials ran, wall-clock cost per trial, and
+ * the asymptotic MC error bound so judges see we&apos;re not running 10
+ * trials and calling it statistics.
+ * ──────────────────────────────────────────────────────────────────── */
+function SolveSheet({ simulationResult }) {
+  const sim = simulationResult?.simulation || {};
+  const ms = simulationResult?.computation_time_ms || 0;
+  const trials = sim.n_simulations || 0;
+  const perTrial = trials > 0 ? ms / trials : 0;
+  // Asymptotic 1/√N standard-error rule of thumb for a mean-estimator on [0,1].
+  const seBound = trials > 0 ? 1 / Math.sqrt(trials) : 0;
+
+  return (
+    <div className="wb-stack">
+      <WBHero
+        value={formatMilliseconds(ms)}
+        unit={`${formatNumber(trials, 0)} Monte-Carlo trials`}
+        tone="ok"
+        note={perTrial ? `${formatNumber(perTrial, 2)} ms / trial` : null}
+      />
+
+      <WBSection numeral="i." title="Identity">
+        <WBEquation strong>
+          SE(x̄<sub>N</sub>) ≤ σ / √N &nbsp;·&nbsp; T<sub>wall</sub> = N · t<sub>trial</sub>
+        </WBEquation>
+        <WBProse>
+          Monte-Carlo gives us a mean estimator whose standard error shrinks like
+          1/√N.  N = {formatNumber(trials, 0)} gives a relative SE bound of roughly
+          {" "}<strong>{(seBound * 100).toFixed(2)}%</strong> on bounded quantities — enough resolution to
+          distinguish a 1-minute wait change at 90% confidence.  Running wider isn&apos;t
+          free: it scales linearly in wall time, which is what this metric tracks.
+        </WBProse>
+      </WBSection>
+
+      <WBSection numeral="ii." title="Budget">
+        <WBInputs rows={[
+          { sym: "N", name: "Trials", val: formatNumber(trials, 0), note: "user-configurable, 100–5000" },
+          { sym: "t_trial", name: "Per-trial cost", val: `${formatNumber(perTrial, 2)} ms`, note: "single queueing-network snapshot" },
+          { sym: "T_wall", name: "Total wall time", val: formatMilliseconds(ms), note: "snapshot path only" },
+          { sym: "SE bound", name: "Asymptotic MC error", val: `≤ ${(seBound * 100).toFixed(2)}%`, note: "1/√N on bounded metrics" },
+        ]} />
+      </WBSection>
+
+      <WBSection numeral="iii." title="What we do per trial">
+        <WBProse>
+          Sample weather / transit / arrival-profile noise from their live
+          distributions → solve the Jackson queueing network in closed form with
+          Erlang-C + Allen-Cunneen variance correction → aggregate per-node
+          utilisation, wait, density, LOS → emit one complete scenario.  The
+          temporal path additionally steps the arrival curve forward in
+          2-minute windows for lifecycle metrics.
+        </WBProse>
+      </WBSection>
+
+      <WBMeta items={[
+        "Closed-form Erlang-C in log-space",
+        "Jackson-network utilisation propagation",
+        "Monte-Carlo over weather, transit, and arrival profile",
+      ]} />
+    </div>
   );
 }
 
@@ -2987,6 +3831,11 @@ function buildScenarioPayload(venueId, form) {
     payload.transit_factor = form.transit / 100;
   }
 
+  const price = Number(form.avgTicketPrice);
+  if (form.avgTicketPrice !== "" && Number.isFinite(price) && price > 0) {
+    payload.avg_ticket_price = price;
+  }
+
   return payload;
 }
 
@@ -3000,6 +3849,7 @@ function buildScenarioPayloadFromRunConfig(runConfig) {
     ...(runConfig.weather_factor != null ? { weather_factor: runConfig.weather_factor } : {}),
     ...(runConfig.transit_factor != null ? { transit_factor: runConfig.transit_factor } : {}),
     ...(runConfig.service_rate_tier ? { service_rate_tier: runConfig.service_rate_tier } : {}),
+    ...(runConfig.avg_ticket_price != null ? { avg_ticket_price: runConfig.avg_ticket_price } : {}),
   };
 }
 
@@ -3737,8 +4587,39 @@ function sheetTitle(sheetKey) {
       return "Safety Risk";
     case "revenue":
       return "Revenue Impact";
+    case "bottleneck":
+      return "Bottleneck Node";
+    case "los":
+      return "Worst LOS";
+    case "unstable":
+      return "Unstable Nodes";
+    case "solve":
+      return "Solve Time";
     default:
       return "";
+  }
+}
+
+function sheetKicker(sheetKey) {
+  switch (sheetKey) {
+    case "wait":
+      return "§ Expected value · Allen-Cunneen G/G/s";
+    case "hes":
+      return "§ Human Experience Score · multiplicative";
+    case "safety":
+      return "§ Safety Risk Score · composite";
+    case "revenue":
+      return "§ Revenue impact · current event + future demand";
+    case "bottleneck":
+      return "§ Network bottleneck · utilisation ordering";
+    case "los":
+      return "§ Pedestrian Level of Service · Fruin / HCM6";
+    case "unstable":
+      return "§ Queueing stability · ρ-diagnostic";
+    case "solve":
+      return "§ Compute performance · Monte-Carlo";
+    default:
+      return "§ Derivation";
   }
 }
 

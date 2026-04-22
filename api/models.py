@@ -50,6 +50,16 @@ class SimulationRequest(BaseModel):
     event_date: Optional[str] = Field(None, description="ISO date YYYY-MM-DD for auto weather/traffic fetch")
     event_time: Optional[str] = Field(None, description="HH:MM 24hr for time-of-day traffic adjustment")
     gate_distribution: Optional[dict[str, float]] = Field(None, description="Custom per-gate arrival fractions")
+    avg_ticket_price: Optional[float] = Field(
+        None,
+        ge=5,
+        le=10000,
+        description=(
+            "Average single-ticket face value in USD.  Feeds the future-ticket-"
+            "demand-risk component of revenue impact.  When omitted the model "
+            "uses its NAC-benchmark default ($95)."
+        ),
+    )
     n_simulations: Optional[int] = Field(1000, ge=100, le=5000)
     service_rate_tier: str = Field(
         "operational",

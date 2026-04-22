@@ -120,6 +120,22 @@ class EngineBridge:
         return cap.get("max") or cap.get("football") or cap.get("concert") or cap.get("app_py_value", 10000)
 
     @staticmethod
+    def _revenue_params(req) -> dict | None:
+        """
+        Build the optional `revenue_params` override dict for compute_full_metrics.
+
+        Only forwards fields the user explicitly supplied — so the NAC-benchmark
+        defaults in `RevenueImpact.DEFAULTS` stay authoritative when nothing is
+        passed.  Today the only knob exposed over HTTP is `avg_ticket_price`
+        (maps to `average_ticket_price` on the model).
+        """
+        overrides: dict = {}
+        ticket_price = getattr(req, "avg_ticket_price", None)
+        if ticket_price is not None:
+            overrides["average_ticket_price"] = float(ticket_price)
+        return overrides or None
+
+    @staticmethod
     def _weather_payload(severity: float, prov: dict | None) -> dict:
         """
         Build the `weather_data` payload for compute_full_metrics.
@@ -357,6 +373,7 @@ class EngineBridge:
             attendance=req.attendance,
             venue_capacity=capacity,
             weather_data=self._weather_payload(weather, weather_prov),
+            revenue_params=self._revenue_params(req),
         )
 
         elapsed = (time.time() - start) * 1000
@@ -444,6 +461,7 @@ class EngineBridge:
             attendance=req.attendance,
             venue_capacity=capacity,
             weather_data=self._weather_payload(weather, weather_prov),
+            revenue_params=self._revenue_params(req),
         )
 
         elapsed = (time.time() - start) * 1000

@@ -632,6 +632,64 @@ button {
   text-transform: none;
 }
 
+.setup-field-hint {
+  margin-top: 8px;
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.55;
+}
+
+.numeric-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  width: 100%;
+  border: 1px solid var(--line-2);
+  background: var(--bg-2);
+  color: var(--fg-0);
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.numeric-input:focus-within {
+  border-color: var(--acc);
+  background: var(--bg-1);
+}
+
+.numeric-input-prefix,
+.numeric-input-suffix {
+  color: var(--fg-3);
+  font-family: var(--font-data);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.numeric-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fg-0);
+  font-family: var(--font-data);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.numeric-input input::-webkit-outer-spin-button,
+.numeric-input input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.numeric-input input[type="number"] {
+  -moz-appearance: textfield;
+}
+
 .venue-select,
 .event-grid {
   display: grid;
@@ -981,6 +1039,7 @@ button {
 
 .run-bar-chip .k {
   color: var(--fg-2);
+  font-family: var(--font-ui);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -1103,7 +1162,8 @@ button {
   background: var(--bg-1);
 }
 
-.metric-clickable {
+.metric-clickable,
+.metric-mini-interactive {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1121,8 +1181,26 @@ button {
   font-size: 11px;
 }
 
-.metric-clickable:hover {
+.metric-mini-chev {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  color: var(--fg-3);
+  font-family: var(--font-prose);
+  font-size: 13px;
+  font-style: italic;
+  opacity: 0.55;
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+.metric-clickable:hover,
+.metric-mini-interactive:hover {
   background: var(--bg-2);
+}
+
+.metric-mini-interactive:hover .metric-mini-chev {
+  color: var(--acc);
+  opacity: 1;
 }
 
 .metric-value-row {
@@ -1136,12 +1214,16 @@ button {
   font-size: 52px;
 }
 
+/* Primary metric value — big hero number.  Serif heading register, not
+ * body text; keep tabular lining figures so 17.4 and 100 align. */
 .metric-big {
   color: var(--fg-0);
+  font-family: var(--font-serif);
   font-size: 38px;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .metric-big.ok {
@@ -1158,25 +1240,40 @@ button {
 
 .metric-unit {
   color: var(--fg-2);
+  font-family: var(--font-ui);
   font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
+/* Small caption under every metric (e.g. "P10 0.1 · P90 35.3", "Grade Good").
+ * User spec: straight (Inter) for normal/metadata text, serif only for
+ * headings & prose.  These are metadata, not headings → Inter. */
 .metric-subcopy,
 .metric-mini-sub {
   color: var(--fg-2);
+  font-family: var(--font-ui);
   font-size: 11px;
-  letter-spacing: 0.06em;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .metric-mini {
   min-height: 0;
 }
 
+/* Mini metric headline value (bottleneck name, LOS grade, %).  These are
+ * short display terms — keep the classy serif so the whole Network strip
+ * reads in the same typographic register as the main metric row above. */
 .metric-mini-value {
   margin-top: 8px;
   color: var(--fg-0);
-  font-size: 20px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 400;
   letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 .recommendations {
@@ -1538,6 +1635,181 @@ button {
 
 .applied-chip.danger .applied-chip-v {
   color: var(--danger);
+}
+
+/* ── What-If preview (pre-run empty state) ───────────────────────────
+ * Replaces the big blank rectangle with a typeset "here's what will
+ * happen" card: formula · baseline context · expected outputs.
+ * Whiteboard feel — bright white prose, mono in formula, serif for the
+ * "Δ_metric = ..." hero line.
+ */
+.whatif-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 4px 4px 8px;
+}
+
+.whatif-preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-0);
+}
+
+.whatif-preview-sub {
+  color: var(--fg-3);
+  font-family: var(--font-data);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.whatif-preview-formula {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 22px 16px;
+  border: 1px dashed var(--line-2);
+  background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 20px;
+  font-style: italic;
+  letter-spacing: 0.005em;
+  text-align: center;
+}
+
+.wpf-lhs {
+  color: var(--acc);
+  font-family: var(--font-prose);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 22px;
+}
+
+.wpf-sub {
+  font-size: 13px;
+  vertical-align: sub;
+  letter-spacing: 0.05em;
+}
+
+.wpf-eq {
+  color: var(--fg-2);
+  font-weight: 300;
+  font-size: 22px;
+}
+
+.wpf-rhs {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.wpf-term {
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 17px;
+  font-style: italic;
+}
+
+.wpf-minus {
+  color: var(--fg-2);
+  font-size: 18px;
+  padding: 0 4px;
+}
+
+.whatif-preview-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 780px) {
+  .whatif-preview-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.wp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-1);
+  background: var(--bg-2);
+}
+
+.wp-k {
+  color: var(--fg-3);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.wp-v {
+  color: var(--fg-0);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.whatif-preview-expect {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line-1);
+  background: var(--bg-2);
+}
+
+.whatif-preview-expect ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.whatif-preview-expect li {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  gap: 10px;
+  align-items: start;
+  color: var(--fg-0);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.wp-dot {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-top: 8px;
+  background: var(--acc);
+  opacity: 0.55;
+  border-radius: 1px;
+}
+
+.whatif-preview-foot {
+  color: var(--fg-3);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: center;
+  padding-top: 4px;
 }
 
 .slider-row {
@@ -2051,25 +2323,57 @@ button {
 
 .spec-sheet-head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 16px;
-  margin-bottom: 20px;
+  gap: 24px;
+  padding-bottom: 18px;
+  margin-bottom: 22px;
   border-bottom: 1px solid var(--line-1);
+}
+
+.spec-sheet-title {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.spec-sheet-version {
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
 }
 
 .spec-sheet-meta {
   display: inline-flex;
-  gap: 10px;
-  color: var(--fg-2);
-  font-family: var(--font-data);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums lining-nums;
+  gap: 24px;
 }
 
-.spec-sheet-sep {
+.spec-meta-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  line-height: 1;
+}
+
+.spec-meta-n {
+  color: var(--fg-0);
+  font-family: var(--font-data);
+  font-size: 18px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
+}
+
+.spec-meta-k {
   color: var(--fg-3);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .spec-grid {
@@ -2126,18 +2430,9 @@ button {
 .spec-block-head {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 10px;
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--line-0);
-}
-
-.spec-count {
-  color: var(--fg-3);
-  font-family: var(--font-data);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
 }
 
 .spec-list {
@@ -2146,28 +2441,32 @@ button {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .spec-list > li {
   display: grid;
-  grid-template-columns: 26px 1fr;
-  gap: 8px;
+  grid-template-columns: 10px 1fr;
+  gap: 10px;
   align-items: start;
   color: var(--fg-0);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 400;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
+/* Subtle square bullet — a visual tick, not a loud mono number.  Sits on
+ * the cap height and uses the accent color at low alpha so the eye
+ * tracks down the column but doesn't get pulled to the bullets. */
 .spec-bullet {
-  color: var(--fg-3);
-  font-family: var(--font-data);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums lining-nums;
-  letter-spacing: 0.02em;
-  padding-top: 1px;
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-top: 8px;
+  background: var(--acc);
+  opacity: 0.55;
+  border-radius: 1px;
 }
 
 .spec-item-text {
@@ -2227,7 +2526,7 @@ button {
   position: fixed;
   inset: 0 0 0 auto;
   z-index: 91;
-  width: min(520px, 92vw);
+  width: min(640px, 96vw);
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--acc);
@@ -2237,39 +2536,71 @@ button {
   transition: transform 240ms ease;
 }
 
+.sheet.whiteboard {
+  /* Slightly wider + a touch darker than the base drawer — gives the
+   * derivation content real breathing room without pushing main content
+   * too far off screen. */
+  width: min(720px, 96vw);
+  background: linear-gradient(180deg, #080a12 0%, #0a0d16 100%);
+}
+
 .sheet.open {
   transform: translateX(0);
 }
 
 .sheet-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
-  padding: 20px 24px;
+  padding: 22px 28px 18px;
   border-bottom: 1px solid var(--line-1);
+}
+
+.sheet-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sheet-kicker {
+  color: var(--acc);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
 .sheet-title {
   color: var(--fg-0);
   font-family: var(--font-serif);
-  font-size: 24px;
+  font-size: 28px;
   letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .sheet-close {
   padding: 6px 10px;
   border: 1px solid var(--line-2);
   color: var(--fg-2);
+  font-family: var(--font-ui);
   font-size: 11px;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+  background: transparent;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.sheet-close:hover {
+  border-color: var(--acc);
+  color: var(--acc);
 }
 
 .sheet-body {
   overflow-y: auto;
   flex: 1;
-  padding: 24px;
+  padding: 24px 28px 40px;
 }
 
 .sheet-stack {
@@ -2281,6 +2612,575 @@ button {
   color: var(--fg-2);
   font-size: 12px;
   line-height: 1.7;
+}
+
+/* ══ Whiteboard derivation panel ═════════════════════════════════════
+ * The drawer is modelled on a blackboard:
+ *   • Hero result, large, in Instrument Serif, bright white.
+ *   • Roman-numeral section headers with a rule.
+ *   • Display equations in STIX Two Text italic (looks like actual math
+ *     typesetting, not a code snippet).
+ *   • Substitution rows aligned on their equals signs.
+ *   • Inputs listed with symbol → name → value → note so they read like
+ *     a problem sheet from a textbook.
+ *   • Meta footer with model / trial / source lines.
+ * ═══════════════════════════════════════════════════════════════════ */
+.wb-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.wb-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 28px 16px 24px;
+  border: 1px solid var(--line-1);
+  background: radial-gradient(circle at 50% 0%, rgba(111, 227, 165, 0.08), transparent 70%), var(--bg-0);
+  text-align: center;
+}
+
+.wb-hero-value {
+  color: var(--fg-0);
+  font-family: var(--font-serif);
+  font-size: 68px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.wb-hero-value.ok {
+  color: var(--acc);
+}
+
+.wb-hero-value.warn {
+  color: var(--warn);
+}
+
+.wb-hero-value.danger {
+  color: var(--danger);
+}
+
+.wb-hero-unit {
+  margin-top: 4px;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.wb-hero-note {
+  margin-top: 6px;
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.wb-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wb-section-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wb-numeral {
+  color: var(--acc);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  min-width: 24px;
+}
+
+.wb-section-title {
+  color: var(--fg-0);
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.wb-rule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line-1), transparent 80%);
+}
+
+.wb-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Display equation — centered, large, STIX italic.  Uses the serif
+ * prose face because that&apos;s what the site already uses for math prose
+ * and it has italic + subscripts that actually look like textbook math. */
+.wb-eq {
+  display: block;
+  padding: 16px 18px;
+  text-align: center;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 19px;
+  font-style: normal;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0.005em;
+  border: 1px dashed var(--line-2);
+  background: rgba(14, 17, 28, 0.6);
+}
+
+.wb-eq.strong {
+  border-style: solid;
+  border-color: rgba(111, 227, 165, 0.28);
+  background: rgba(111, 227, 165, 0.04);
+  color: var(--fg-0);
+  font-size: 22px;
+}
+
+.wb-eq sub,
+.wb-eq sup,
+.wb-subst sub,
+.wb-subst sup {
+  font-size: 0.68em;
+}
+
+.wb-italic {
+  font-style: italic;
+  font-family: var(--font-prose);
+}
+
+.wb-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  line-height: 1;
+  margin: 0 4px;
+}
+
+.wb-frac .wb-num {
+  padding: 0 6px;
+  border-bottom: 1px solid var(--fg-1);
+  font-size: 0.92em;
+}
+
+.wb-frac .wb-den {
+  padding: 0 6px;
+  font-size: 0.92em;
+}
+
+.wb-frac-inline {
+  color: var(--fg-0);
+  font-family: var(--font-data);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.wb-prod {
+  font-size: 1.2em;
+  font-family: var(--font-prose);
+  font-style: italic;
+  padding: 0 2px;
+}
+
+.wb-dot-mul {
+  color: var(--fg-2);
+  padding: 0 2px;
+}
+
+.wb-subst {
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px;
+  background: rgba(8, 10, 18, 0.7);
+  border: 1px solid var(--line-1);
+}
+
+.wb-subst-line {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  color: var(--fg-0);
+  font-family: var(--font-data);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.6;
+}
+
+.wb-subst-sign {
+  color: var(--acc);
+  font-family: var(--font-prose);
+  font-size: 18px;
+  font-style: italic;
+  text-align: center;
+}
+
+.wb-subst-body {
+  color: var(--fg-0);
+}
+
+.wb-subst-note {
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+.wb-answer {
+  color: var(--acc);
+  font-family: var(--font-data);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.wb-warn {
+  color: var(--warn);
+}
+
+.wb-ok {
+  color: var(--acc);
+}
+
+.wb-inputs {
+  display: grid;
+  gap: 10px;
+}
+
+.wb-input {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;
+  grid-template-areas:
+    "sym name val"
+    "sym note note";
+  gap: 4px 14px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border: 1px solid var(--line-1);
+  background: rgba(14, 17, 28, 0.5);
+}
+
+.wb-input-sym {
+  grid-area: sym;
+  color: var(--acc);
+  font-family: var(--font-data);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0;
+}
+
+.wb-input-name {
+  grid-area: name;
+  color: var(--fg-0);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.wb-input-val {
+  grid-area: val;
+  color: var(--fg-0);
+  font-family: var(--font-data);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: right;
+}
+
+.wb-input-note {
+  grid-area: note;
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.55;
+  padding-right: 4px;
+}
+
+/* Human-readable prose inside a whiteboard section — bright white,
+ * serif, generous leading.  Italic/em bits inherit the serif italic. */
+.wb-prose {
+  margin: 0;
+  color: var(--fg-0);
+  font-family: var(--font-prose);
+  font-size: 14.5px;
+  line-height: 1.7;
+  letter-spacing: 0.005em;
+}
+
+.wb-prose strong {
+  color: var(--fg-0);
+  font-weight: 600;
+}
+
+.wb-prose em,
+.wb-prose .wb-italic {
+  color: var(--fg-0);
+  font-style: italic;
+}
+
+.wb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 14px 16px;
+  margin-top: 6px;
+  border-top: 1px solid var(--line-1);
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.wb-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wb-meta-item + .wb-meta-item::before {
+  content: "·";
+  color: var(--fg-3);
+}
+
+/* ── HES factor bars ──────────────────────────────────────────────── */
+.wb-factors {
+  display: grid;
+  gap: 8px;
+}
+
+.wb-factor {
+  padding: 10px 14px;
+  border: 1px solid var(--line-1);
+  background: rgba(14, 17, 28, 0.45);
+}
+
+.wb-factor.dominant {
+  border-color: rgba(232, 92, 92, 0.4);
+  background: rgba(232, 92, 92, 0.04);
+}
+
+.wb-factor-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.wb-factor-name {
+  color: var(--fg-0);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.wb-factor-w {
+  color: var(--fg-3);
+  font-family: var(--font-data);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.wb-factor-bar {
+  position: relative;
+  height: 4px;
+  background: var(--line-0);
+  overflow: hidden;
+}
+
+.wb-factor-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, var(--acc), var(--warn));
+  opacity: 0.75;
+}
+
+.wb-factor.dominant .wb-factor-fill {
+  background: linear-gradient(90deg, var(--danger), var(--warn));
+}
+
+.wb-factor-num {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--fg-2);
+  font-family: var(--font-data);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.wb-factor-term {
+  color: var(--fg-3);
+}
+
+/* ── Bottleneck rank table ────────────────────────────────────────── */
+.wb-rank {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wb-rank-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 180px 54px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-0);
+  background: rgba(14, 17, 28, 0.35);
+}
+
+.wb-rank-row.lead {
+  border-color: rgba(111, 227, 165, 0.35);
+  background: rgba(111, 227, 165, 0.04);
+}
+
+.wb-rank-idx {
+  color: var(--fg-3);
+  font-family: var(--font-data);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-rank-name {
+  color: var(--fg-0);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+}
+
+.wb-rank-bar {
+  position: relative;
+  height: 4px;
+  background: var(--line-0);
+  overflow: hidden;
+}
+
+.wb-rank-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--acc);
+  opacity: 0.8;
+}
+
+.wb-rank-fill.warn {
+  background: var(--warn);
+}
+
+.wb-rank-fill.over {
+  background: var(--danger);
+}
+
+.wb-rank-pct {
+  color: var(--fg-0);
+  font-family: var(--font-data);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: right;
+}
+
+.wb-rank-aux {
+  color: var(--fg-2);
+  font-family: var(--font-data);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+/* ── LOS grade grid ───────────────────────────────────────────────── */
+.wb-los-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .wb-los-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+.wb-los-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border: 1px solid var(--line-1);
+  background: var(--bg-2);
+  opacity: 0.55;
+  transition: opacity 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+
+.wb-los-cell.active {
+  opacity: 1;
+  border-color: var(--acc);
+  background: rgba(111, 227, 165, 0.06);
+}
+
+.wb-los-cell.active.grade-d,
+.wb-los-cell.active.grade-e {
+  border-color: var(--warn);
+  background: rgba(232, 181, 92, 0.06);
+}
+
+.wb-los-cell.active.grade-f {
+  border-color: var(--danger);
+  background: rgba(232, 92, 92, 0.06);
+}
+
+.wb-los-letter {
+  color: var(--fg-0);
+  font-family: var(--font-serif);
+  font-size: 26px;
+  line-height: 1;
+}
+
+.wb-los-cell.active .wb-los-letter {
+  color: var(--acc);
+}
+
+.wb-los-cell.active.grade-d .wb-los-letter,
+.wb-los-cell.active.grade-e .wb-los-letter {
+  color: var(--warn);
+}
+
+.wb-los-cell.active.grade-f .wb-los-letter {
+  color: var(--danger);
+}
+
+.wb-los-density,
+.wb-los-speed,
+.wb-los-count {
+  color: var(--fg-2);
+  font-family: var(--font-data);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.wb-los-total {
+  margin-top: 10px;
+  color: var(--fg-3);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: right;
 }
 
 .shimmer {
