@@ -180,6 +180,14 @@ class TestRevenueImpact:
         assert ch["base_revenue"] > cb["base_revenue"]
         assert "provenance" in base.total_impact(0.0, 0.15, 70.0, 10000)
 
+    def test_event_type_adjusts_revenue_benchmarks(self):
+        """Theater vs NFL should shift NAC midpoints differently (category priors)."""
+        theater = RevenueImpact(65000, event_type="theater")
+        nfl = RevenueImpact(65000, event_type="nfl")
+        assert theater.params["concession_per_capita"] < nfl.params["concession_per_capita"]
+        prov = theater.total_impact(0.0, 0.3, 70.0, 20000)["provenance"]
+        assert prov["event_type_context"]["event_type"] == "theater"
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  SafetyRiskScore

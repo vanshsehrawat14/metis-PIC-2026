@@ -123,6 +123,57 @@ class FruinLOS:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+#  Event-type priors for *revenue benchmarks* (not for queueing — that is already
+#  event-aware in `network.py` and `temporal.py`).  Modest multipliers (≈0.78–1.14)
+#  on NAC/Technomic *midpoints* so a theater and an NFL game do not claim the
+#  same per-capita attach.  Literature-informed category judgment, not POS data.
+#  Unknown event_type → unity.  See `RevenueImpact.__init__` + provenance.
+# ═══════════════════════════════════════════════════════════════════════════════
+_EVENT_TYPE_REVENUE_BENCHMARK_MULTS: dict[str, dict[str, float | str]] = {
+    "nfl": {
+        "concession_per_capita": 0.92,
+        "merchandise_per_capita": 1.10,
+        "rationale": "Tailgating displaces in-bowl F&B; very high team / apparel merch.",
+    },
+    "concert": {
+        "concession_per_capita": 1.07,
+        "merchandise_per_capita": 1.0,
+        "rationale": "Long dwell and bar/food; artist merch at industry norm.",
+    },
+    "concert_large": {
+        "concession_per_capita": 1.10,
+        "merchandise_per_capita": 0.98,
+        "rationale": "Stadium-scale shows; F&B very high, merch split across vendors.",
+    },
+    "sports": {
+        "concession_per_capita": 0.95,
+        "merchandise_per_capita": 1.08,
+        "rationale": "More in-venue eating than tailgate-heavy NFL; strong team retail.",
+    },
+    "boxing_mma": {
+        "concession_per_capita": 1.04,
+        "merchandise_per_capita": 0.94,
+        "rationale": "Beverage-heavy night events; less apparel than league sports.",
+    },
+    "convention": {
+        "concession_per_capita": 1.12,
+        "merchandise_per_capita": 1.10,
+        "rationale": "All-day floor traffic; exhibitor and badge-holder capture.",
+    },
+    "festival": {
+        "concession_per_capita": 1.12,
+        "merchandise_per_capita": 1.04,
+        "rationale": "Extended outdoor/multi-stage; high vendor F&B mix.",
+    },
+    "theater": {
+        "concession_per_capita": 0.82,
+        "merchandise_per_capita": 0.78,
+        "rationale": "Short intermission, seated show; lower attach than sports/arena pop.",
+    },
+}
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 #  RevenueImpact
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -172,11 +223,37 @@ class RevenueImpact:
     _SPEND_TIER_EXPONENT = 0.42
     _SPEND_TIER_CLAMP = (0.65, 1.45)
 
-    def __init__(self, venue_capacity: int, custom_params: dict = None):
+    def __init__(
+        self,
+        venue_capacity: int,
+        custom_params: dict = None,
+        event_type: str | None = None,
+    ):
         self.venue_capacity = venue_capacity
         self.params = self.DEFAULTS.copy()
         if custom_params:
             self.params.update(custom_params)
+        self._event_type: str | None = event_type
+        self._event_revenue_priors: dict | None = None
+        if event_type:
+            row = _EVENT_TYPE_REVENUE_BENCHMARK_MULTS.get(
+                event_type,
+                {
+                    "concession_per_capita": 1.0,
+                    "merchandise_per_capita": 1.0,
+                    "rationale": (
+                        f"Event type '{event_type}' has no dedicated row — "
+                        "unity multipliers on NAC/Technomic midpoints."
+                    ),
+                },
+            )
+            self._event_revenue_priors = {
+                "concession_per_capita": float(row["concession_per_capita"]),
+                "merchandise_per_capita": float(row["merchandise_per_capita"]),
+                "rationale": str(row.get("rationale", "")),
+            }
+            self.params["concession_per_capita"] *= self._event_revenue_priors["concession_per_capita"]
+            self.params["merchandise_per_capita"] *= self._event_revenue_priors["merchandise_per_capita"]
 
     def _spend_tier_multiplier(self) -> float:
         """
@@ -351,8 +428,8 @@ class RevenueImpact:
     def _build_provenance(self, spend_tier: float) -> dict:
         """Structured lineage for API + UI — what is benchmark, sim, or heuristic."""
         p = self.params
-        return {
-            "model": "revenue_impact_v2",
+        prov = {
+            "model": "revenue_impact_v2.1",
             "anchor_ticket_usd": self._ANCHOR_TICKET_USD,
             "spend_tier": {
                 "multiplier": round(spend_tier, 4),
@@ -375,18 +452,37 @@ class RevenueImpact:
                 "corridor_density": "Proxy from Fruin LOS midpoints on corridor nodes (or worst LOS if sparse).",
                 "hes_score": "Human Experience Score from weighted operational factors.",
             },
+            "event_type_context": (
+                {
+                    "event_type": self._event_type,
+                    "priors": self._event_revenue_priors,
+                    "kind": "category_benchmark_scaling",
+                    "note": (
+                        "Scales NAC/Technomic *midpoints* by event category. "
+                        "Network/temporal already use the same `event_type` for "
+                        "arrival windows and Beta arrival profiles; this block "
+                        "only affects revenue baselines."
+                    ),
+                }
+                if self._event_type
+                else None
+            ),
             "benchmarks": [
                 {
                     "parameter": "concession_per_capita",
-                    "default_usd": self.DEFAULTS["concession_per_capita"],
-                    "effective_usd": round(p["concession_per_capita"] * spend_tier, 4),
-                    "source": "NAC / Technomic-style industry range (midpoint); not live POS data.",
+                    "naive_nac_midpoint_usd": self.DEFAULTS["concession_per_capita"],
+                    "after_event_type_and_tau_effective": round(
+                        p["concession_per_capita"] * spend_tier, 4
+                    ),
+                    "source": "NAC / Technomic-style midpoint, then × event prior (if any), then × τ.",
                 },
                 {
                     "parameter": "merchandise_per_capita",
-                    "default_usd": self.DEFAULTS["merchandise_per_capita"],
-                    "effective_usd": round(p["merchandise_per_capita"] * spend_tier, 4),
-                    "source": "Venue retail surveys (midpoint); not your merch vendor feed.",
+                    "naive_nac_midpoint_usd": self.DEFAULTS["merchandise_per_capita"],
+                    "after_event_type_and_tau_effective": round(
+                        p["merchandise_per_capita"] * spend_tier, 4
+                    ),
+                    "source": "Same stacking as concession.",
                 },
                 {
                     "parameter": "purchase_probability / merch_purchase_probability",
@@ -423,6 +519,7 @@ class RevenueImpact:
                 "Spend-tier τ is a transparency feature so ticket price affects secondary baselines coherently; it is not peer-reviewed elasticity for your market.",
             ],
         }
+        return prov
 
     def total_impact(self, concession_wait: float, corridor_density: float,
                      hes_score: float, attendance: int) -> dict:
@@ -770,7 +867,8 @@ def compute_full_metrics(network_result: dict,
                          attendance: int = 0,
                          venue_capacity: int = 0,
                          weather_data: dict = None,
-                         revenue_params: dict = None) -> dict:
+                         revenue_params: dict = None,
+                         event_type: str | None = None) -> dict:
     """
     Master function that takes raw engine output and produces the complete
     metrics package for API responses and LLM consumption.
@@ -781,6 +879,10 @@ def compute_full_metrics(network_result: dict,
     - attendance: total attendees
     - venue_capacity: max venue capacity
     - weather_data: {"heat_index_f": float, "weather_severity": float}
+    - revenue_params: optional overrides for `RevenueImpact` (e.g. ticket price)
+    - event_type: same string as the queueing run (nfl, theater, …) — steers
+      revenue *benchmark* priors; network/temporal already use event type in
+      `simulation.network` and `simulation/temporal`
     """
     weather_data = weather_data or {}
     heat_index_f = weather_data.get("heat_index_f", 75.0)
@@ -914,7 +1016,11 @@ def compute_full_metrics(network_result: dict,
     # Accept per-request overrides for ticket price (and any other benchmark
     # param) so the revenue module can be calibrated to the actual event
     # being priced instead of the NAC default.
-    rev_calc = RevenueImpact(venue_capacity or 65000, custom_params=revenue_params or None)
+    rev_calc = RevenueImpact(
+        venue_capacity or 65000,
+        custom_params=revenue_params or None,
+        event_type=event_type,
+    )
     revenue = rev_calc.total_impact(
         concession_wait=concession_wait,
         corridor_density=corridor_density,

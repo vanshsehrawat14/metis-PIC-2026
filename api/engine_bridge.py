@@ -374,6 +374,7 @@ class EngineBridge:
             venue_capacity=capacity,
             weather_data=self._weather_payload(weather, weather_prov),
             revenue_params=self._revenue_params(req),
+            event_type=req.event_type.value,
         )
 
         elapsed = (time.time() - start) * 1000
@@ -462,6 +463,7 @@ class EngineBridge:
             venue_capacity=capacity,
             weather_data=self._weather_payload(weather, weather_prov),
             revenue_params=self._revenue_params(req),
+            event_type=req.event_type.value,
         )
 
         elapsed = (time.time() - start) * 1000
@@ -523,6 +525,8 @@ class EngineBridge:
                 attendance=req.modified.attendance,
                 venue_capacity=capacity,
                 weather_data=self._weather_payload(weather, weather_prov),
+                revenue_params=self._revenue_params(req.modified),
+                event_type=req.modified.event_type.value,
             )
             mod_result = {
                 "success": True,
@@ -617,6 +621,7 @@ class EngineBridge:
             attendance=req.attendance,
             venue_capacity=capacity,
             weather_data=self._weather_payload(weather, weather_prov),
+            event_type=req.event_type.value,
         )
         mod_result = {
             "success": True,
@@ -799,6 +804,7 @@ class EngineBridge:
                 attendance=test_attendance,
                 venue_capacity=capacity,
                 weather_data={"heat_index_f": 75 + test_weather * 50, "weather_severity": test_weather},
+                event_type=req.event_type.value,
             )
 
             # Compute delta from baseline

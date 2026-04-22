@@ -363,6 +363,7 @@ def run_event_backtest(
         attendance=event["attendance"],
         venue_capacity=venue_capacity,
         weather_data=weather_data,
+        event_type=event["event_type"],
     )
 
     # ── Extract comparison metrics ────────────────────────────────────────────

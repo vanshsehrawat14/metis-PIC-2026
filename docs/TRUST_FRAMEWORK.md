@@ -45,6 +45,24 @@ where possible, machine-tagged) with:
 `/data/sources` stays the single place to audit “what is real vs
 dataset.”
 
+### 2.1 Context layers — venue, event type, and time
+
+Metis is **not** one static spreadsheet. The same attendance number means
+different things at different places, for different programs, on
+different days. Three layers bound every run:
+
+| Layer | What it controls | Where it lives |
+|-------|------------------|----------------|
+| **Venue** (`venue_id`) | Topology: gates, security, corridors, capacities, routing | `data/venues/vegas_venues.json` → `VenueGraph` |
+| **Event type** (`event_type`) | Arrival **window length** and **Beta(α,β)** ingress curve; egress decay κ; peak-hour λ for MC | `simulation/network.py` (`PEAK_ARRIVAL_WINDOW_HOURS`), `simulation/temporal.py` (`ArrivalProfile.EVENT_PROFILES`) |
+| **Event type** (revenue) | **Category priors** on NAC/Technomic F&B and merch *midpoints* (theater vs NFL vs trade show) | `simulation/metrics.py` → `revenue.provenance.event_type_context` |
+| **Clock / calendar** (`event_date`, `event_time`) | Weather, traffic, holiday overlays | `api/engine_bridge.py` |
+
+If any of these were ignored, load and dollar “advice” would be
+systematically wrong. The mathematician’s standard is: **state the
+model, state the conditioning event, then integrate** — that is what
+the stack above is for.
+
 ---
 
 ## 3. How we “value” a calculation
