@@ -65,8 +65,7 @@
 html,
 body,
 #root {
-  height: 100%;
-  overflow: hidden;
+  min-height: 100%;
 }
 
 body {
@@ -78,6 +77,8 @@ body {
   font-feature-settings: "kern" 1, "liga" 1, "onum" 0, "lnum" 1;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* Brightest white for explanatory prose. Used on section-desc, math-formula,
@@ -185,8 +186,18 @@ button {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
+}
+
+.app.app-setup {
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: auto;
+  overflow: visible;
 }
 
 .main-scroll {
@@ -445,6 +456,7 @@ button {
 
 .setup-screen {
   min-height: calc(100vh - var(--header-height));
+  min-height: calc(100dvh - var(--header-height));
   display: grid;
   grid-template-columns: 1.08fr 1fr;
 }
@@ -457,10 +469,21 @@ button {
   border-right: 1px solid var(--line-1);
 }
 
+.setup-hero {
+  display: grid;
+  gap: 0;
+}
+
+.setup-support {
+  display: grid;
+  gap: 30px;
+}
+
 .setup-right {
   max-height: calc(100vh - var(--header-height));
+  max-height: calc(100dvh - var(--header-height));
   overflow-y: auto;
-  padding: 44px 44px 54px;
+  padding: 44px 44px calc(54px + env(safe-area-inset-bottom));
 }
 
 .setup-kicker {
@@ -500,6 +523,27 @@ button {
   line-height: 1.65;
 }
 
+.setup-mobile-intro {
+  display: none;
+}
+
+.setup-mobile-title {
+  margin-top: 16px;
+  color: var(--fg-0);
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 6vw, 42px);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
+.setup-mobile-sub {
+  margin-top: 12px;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
 .setup-meta {
   margin-top: 38px;
   padding-top: 24px;
@@ -531,6 +575,14 @@ button {
   font-size: 10px;
   letter-spacing: 0.15em;
   text-transform: uppercase;
+}
+
+.setup-support .setup-meta {
+  margin-top: 0;
+}
+
+.setup-support .setup-note {
+  margin-top: 18px;
 }
 
 /* ── Scenario Library Strip ────────────────────────────────────────────── */
@@ -918,6 +970,10 @@ button {
   justify-content: space-between;
   margin-top: 8px;
   padding: 18px 24px;
+}
+
+.setup-run-wrap {
+  margin-top: 8px;
 }
 
 .run-btn:hover,
@@ -3493,18 +3549,41 @@ button {
 
 @media (max-width: 1200px) {
   .setup-screen {
+    min-height: auto;
     grid-template-columns: 1fr;
   }
 
   .setup-left {
+    order: 2;
+    justify-content: flex-start;
+    gap: 32px;
     border-right: 0;
-    border-bottom: 1px solid var(--line-1);
-    padding: 56px 40px 40px;
+    border-top: 1px solid var(--line-1);
+    padding: 40px 40px 48px;
   }
 
   .setup-right {
     max-height: none;
-    padding: 36px 40px 48px;
+    overflow: visible;
+    padding: 40px 40px calc(56px + env(safe-area-inset-bottom));
+  }
+
+  .setup-title {
+    font-size: clamp(42px, 7vw, 64px);
+  }
+
+  .setup-sub {
+    max-width: none;
+  }
+
+  .venue-select {
+    max-height: none;
+    overflow: visible;
+    grid-template-columns: 1fr;
+  }
+
+  .event-grid-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .metric-grid-main,
@@ -3521,6 +3600,17 @@ button {
     flex-wrap: wrap;
     height: auto;
     padding: 12px 16px;
+    gap: 14px;
+  }
+
+  .wordmark {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .wordmark-sub {
+    padding-left: 8px;
+    margin-left: 2px;
   }
 
   .header-status {
@@ -3534,6 +3624,37 @@ button {
     width: 100%;
     flex-wrap: wrap;
     gap: 10px;
+  }
+
+  .setup-left {
+    gap: 24px;
+    padding: 28px 16px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .setup-hero {
+    display: none;
+  }
+
+  .setup-right {
+    padding: 18px 16px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .setup-mobile-intro {
+    display: block;
+    margin-bottom: 22px;
+    padding: 18px 18px 20px;
+    border: 1px solid var(--line-1);
+    background:
+      radial-gradient(circle at top right, rgba(111, 227, 165, 0.14), transparent 36%),
+      linear-gradient(180deg, rgba(14, 17, 28, 0.96), rgba(10, 12, 20, 0.98));
+  }
+
+  .setup-mobile-title {
+    font-size: clamp(32px, 10vw, 44px);
+  }
+
+  .setup-mobile-sub {
+    font-size: 12px;
   }
 
   .run-bar {
@@ -3560,9 +3681,72 @@ button {
   .stress-grid,
   .analysis-node-grid,
   .setup-date-grid,
-  .event-grid-wide,
   .venue-select {
     grid-template-columns: 1fr;
+  }
+
+  .event-grid-wide {
+    grid-template-columns: 1fr;
+  }
+
+  .setup-field {
+    margin-bottom: 22px;
+  }
+
+  .setup-field-label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .setup-meta {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding-top: 18px;
+  }
+
+  .setup-note {
+    line-height: 1.6;
+  }
+
+  .scenario-strip {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .scenario-strip-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tweak-options {
+    gap: 8px;
+  }
+
+  .tweak-opt {
+    padding: 8px 10px;
+  }
+
+  .numeric-input {
+    padding: 12px;
+  }
+
+  .setup-run-wrap {
+    position: sticky;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 5;
+    padding-top: 14px;
+    margin-top: 24px;
+    background: linear-gradient(180deg, rgba(6, 7, 12, 0), rgba(6, 7, 12, 0.9) 30%, rgba(6, 7, 12, 0.98));
+  }
+
+  .run-btn {
+    min-height: 56px;
+    padding: 16px 18px;
+  }
+
+  .run-meta {
+    font-size: 9px;
   }
 
   .recommendation-row {

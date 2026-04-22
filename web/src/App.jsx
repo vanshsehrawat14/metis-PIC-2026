@@ -747,7 +747,12 @@ export default function App() {
   if (bootLoading) {
     return (
       <div className="app">
-        <Header onNav={handleNav} health={health} bootComplete={!bootLoading} />
+        <Header
+          onNav={handleNav}
+          health={health}
+          bootComplete={!bootLoading}
+          showNav={false}
+        />
         <div className="loading-screen">
           <div className="loading-card">
             <div className="t-label accent">Boot Sequence</div>
@@ -760,8 +765,13 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <Header onNav={handleNav} health={health} bootComplete={!bootLoading} />
+    <div className={phase === "setup" ? "app app-setup" : "app"}>
+      <Header
+        onNav={handleNav}
+        health={health}
+        bootComplete={!bootLoading}
+        showNav={phase === "results"}
+      />
       {errorMessage ? <ErrorStrip message={errorMessage} onDismiss={() => setErrorMessage("")} /> : null}
 
       {phase === "setup" ? (
@@ -1008,7 +1018,7 @@ export default function App() {
   );
 }
 
-function Header({ onNav, health, bootComplete }) {
+function Header({ onNav, health, bootComplete, showNav = false }) {
   const [timestamp, setTimestamp] = useState(() => formatUtcClock(new Date()));
 
   useEffect(() => {
@@ -1041,13 +1051,15 @@ function Header({ onNav, health, bootComplete }) {
         <span className="wordmark-sub">Decision Intelligence · v2.4</span>
       </div>
 
-      <nav className="header-nav">
-        {SECTION_NAV.map((item) => (
-          <button key={item.id} className="header-link" onClick={() => onNav(item.id)}>
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      {showNav ? (
+        <nav className="header-nav">
+          {SECTION_NAV.map((item) => (
+            <button key={item.id} className="header-link" onClick={() => onNav(item.id)}>
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      ) : null}
 
       <div className="header-status">
         <div className="s-item">
@@ -1103,11 +1115,12 @@ function SetupScreen({
   onLoadScenario,
 }) {
   const selectedVenue = venues.find((venue) => venue.venue_id === selectedVenueId) || null;
+  const graphSummary = venueDetails[selectedVenueId]?.graph_summary;
 
   return (
     <div className="setup-screen">
       <div className="setup-left">
-        <div>
+        <div className="setup-hero">
           <div className="setup-kicker">Decision Intelligence · Venue Operations</div>
           <h1 className="setup-title">
             Describe a scenario.
@@ -1121,11 +1134,11 @@ function SetupScreen({
           </div>
         </div>
 
-        {scenarios.length > 0 ? (
-          <ScenarioLibraryStrip scenarios={scenarios} onLoad={onLoadScenario} />
-        ) : null}
+        <div className="setup-support">
+          {scenarios.length > 0 ? (
+            <ScenarioLibraryStrip scenarios={scenarios} onLoad={onLoadScenario} />
+          ) : null}
 
-        <div>
           <div className="setup-meta">
             <div className="setup-meta-item">
               <div className="k">Trials / eval</div>
@@ -1133,7 +1146,7 @@ function SetupScreen({
             </div>
             <div className="setup-meta-item">
               <div className="k">Network nodes</div>
-              <div className="v">{venueDetails[selectedVenueId]?.graph_summary?.total_nodes || "—"}</div>
+              <div className="v">{graphSummary?.total_nodes || "—"}</div>
             </div>
             <div className="setup-meta-item">
               <div className="k">Solve time</div>
@@ -1147,6 +1160,14 @@ function SetupScreen({
       </div>
 
       <div className="setup-right">
+        <div className="setup-mobile-intro">
+          <div className="setup-kicker">Live demo ready</div>
+          <div className="setup-mobile-title">Build the scenario.</div>
+          <div className="setup-mobile-sub">
+            Pick a venue, set the event profile, and run a shareable simulation directly from your phone.
+          </div>
+        </div>
+
         <div className="setup-field">
           <div className="setup-field-label">
             <span>Venue</span>
@@ -1424,10 +1445,12 @@ function SetupScreen({
           </div>
         </div>
 
-        <button type="button" className="run-btn" onClick={onRun}>
-          <span>▸ Run simulation</span>
-          <span className="run-meta">Monte Carlo · temporal · chat-ready</span>
-        </button>
+        <div className="setup-run-wrap">
+          <button type="button" className="run-btn" onClick={onRun}>
+            <span>▸ Run simulation</span>
+            <span className="run-meta">Monte Carlo · temporal · chat-ready</span>
+          </button>
+        </div>
       </div>
     </div>
   );

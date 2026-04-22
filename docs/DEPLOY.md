@@ -169,3 +169,6 @@ After all four steps:
    `conversation_id`; backend rehydrates from Supabase).
 5. Sentry receives a forced error (if configured).
 6. The landing page shows all five canonical scenarios from the seed.
+7. On a phone-sized viewport, the landing page lets you reach venue selection,
+   event type, and `Run simulation` without getting trapped in an inner scroll
+   pane. This is the pre-demo check for QR-based access.

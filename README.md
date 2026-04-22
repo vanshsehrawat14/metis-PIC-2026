@@ -42,6 +42,19 @@ cd web && npm run dev
 
 ---
 
+## Mobile Demo Readiness
+
+The landing screen is now mobile-first for QR-code demo traffic:
+
+- On desktop, the setup screen keeps the split hero + controls composition.
+- On tablet and phone widths, the setup form is prioritized ahead of the hero copy.
+- Venue selection no longer depends on a trapped inner pane; the landing page can scroll naturally on mobile.
+- The primary `Run simulation` CTA stays reachable near the bottom of the viewport with safe-area-aware spacing.
+
+Before any live presentation, verify the home screen once on a real phone or emulator at roughly `390x844` or `430x932` so the venue picker, event type buttons, and run CTA are all reachable without horizontal scrolling.
+
+---
+
 ## Architecture
 
 ```
@@ -181,6 +194,11 @@ The frontend follows a precision-instrument aesthetic:
 | Status | 6px colored dots — no full-color backgrounds |
 | Animation | Opacity fades 200ms; one staggered bar animation |
 | Processing | 2px pulse bar + thinking dots in chat |
+
+Landing behavior:
+
+- Results mode uses the fixed app shell with internal scrolling for the command-center dashboard.
+- Setup mode uses a document-style mobile shell so QR visitors can scroll directly through venue and scenario controls.
 
 ---
 
