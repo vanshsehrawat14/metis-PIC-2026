@@ -60,8 +60,10 @@ class SimulationRequest(BaseModel):
         ge=5,
         le=10000,
         description=(
-            "Average single-ticket face value in USD.  Feeds the future-ticket-"
-            "demand-risk component of revenue impact.  When omitted the model "
+            "Average single-ticket face value in USD. When supplied, Metis uses "
+            "it both for revenue-layer ticket economics and for the ticket-price "
+            "turnout-feasibility check that can reduce effective attendance. "
+            "When omitted, turnout is left unchanged and the revenue module "
             "uses its NAC-benchmark default ($95)."
         ),
     )
@@ -95,6 +97,12 @@ class TemporalRequest(BaseModel):
     event_date: Optional[str] = None
     event_time: Optional[str] = None
     gate_distribution: Optional[dict[str, float]] = None
+    avg_ticket_price: Optional[float] = Field(
+        None,
+        ge=5,
+        le=10000,
+        description="Optional average ticket price in USD for turnout-feasibility and revenue modeling.",
+    )
     mode: str = Field("fast", pattern="^(fast|deep)$")
     dt_minutes: Optional[float] = Field(2.0, ge=0.5, le=10)
     service_rate_tier: ServiceRateTier = Field(
@@ -124,6 +132,20 @@ class WhatIfRequest(BaseModel):
     transit_factor: Optional[float] = Field(None, ge=0, le=1)
     event_date: Optional[str] = None
     event_time: Optional[str] = None
+    avg_ticket_price: Optional[float] = Field(
+        None,
+        ge=5,
+        le=10000,
+        description="Optional average ticket price in USD for turnout-feasibility and revenue modeling.",
+    )
+    service_rate_tier: ServiceRateTier = Field(
+        ServiceRateTier.operational,
+        description=(
+            "Service rate calibration tier: 'operational' (default) uses empirically "
+            "back-calibrated rates reflecting real-world venue throughput; 'literature' "
+            "uses conservative DHS/Fruin/HCM6 published values for worst-case planning."
+        ),
+    )
     changes: dict = Field(..., description="Changes: disable_gates, add_servers, reduce_staffing_pct, close_section")
 
 
@@ -135,6 +157,20 @@ class StressTestRequest(BaseModel):
     weather_factor: Optional[float] = Field(None, ge=0, le=1)
     transit_factor: Optional[float] = Field(None, ge=0, le=1)
     event_date: Optional[str] = None
+    avg_ticket_price: Optional[float] = Field(
+        None,
+        ge=5,
+        le=10000,
+        description="Optional average ticket price in USD for turnout-feasibility and revenue modeling.",
+    )
+    service_rate_tier: ServiceRateTier = Field(
+        ServiceRateTier.operational,
+        description=(
+            "Service rate calibration tier: 'operational' (default) uses empirically "
+            "back-calibrated rates reflecting real-world venue throughput; 'literature' "
+            "uses conservative DHS/Fruin/HCM6 published values for worst-case planning."
+        ),
+    )
     tests: Optional[list[StressTestType]] = Field(None, description="Specific tests to run. If omitted, runs all.")
 
 

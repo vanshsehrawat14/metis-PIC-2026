@@ -318,12 +318,14 @@ export default function App() {
           venue_id: req.venue_id,
           venue_name: resp.venue_name,
           attendance: req.attendance,
+          attendance_requested: req.attendance,
           event_type: req.event_type,
           event_date: req.event_date,
           event_time: req.event_time,
           weather_factor: resp.parameters?.weather_factor ?? req.weather_factor,
           transit_factor: resp.parameters?.transit_factor ?? req.transit_factor,
           service_rate_tier: resp.parameters?.service_rate_tier || req.service_rate_tier || "operational",
+          avg_ticket_price: req.avg_ticket_price ?? resp.parameters?.avg_ticket_price,
           event_duration_hours: 3,
         };
 
@@ -338,6 +340,10 @@ export default function App() {
           weather: req.weather_factor != null ? Math.round(req.weather_factor * 100) : current.weather,
           transit: req.transit_factor != null ? Math.round(req.transit_factor * 100) : current.transit,
           serviceRateTier: scenarioDescriptor.service_rate_tier,
+          avgTicketPrice:
+            req.avg_ticket_price != null
+              ? String(req.avg_ticket_price)
+              : current.avgTicketPrice,
         }));
         setRunConfig(scenarioDescriptor);
         setSimulationResult(resp);
@@ -516,11 +522,15 @@ export default function App() {
         venue_id: simulationResponse.venue_id,
         venue_name: simulationResponse.venue_name,
         attendance: simulationResponse.parameters?.attendance || scenarioPayload.attendance,
+        attendance_requested:
+          simulationResponse.parameters?.attendance_requested || scenarioPayload.attendance,
         event_type: simulationResponse.parameters?.event_type || scenarioPayload.event_type,
         weather_factor:
           simulationResponse.parameters?.weather_factor ?? scenarioPayload.weather_factor,
         transit_factor:
           simulationResponse.parameters?.transit_factor ?? scenarioPayload.transit_factor,
+        avg_ticket_price:
+          simulationResponse.parameters?.avg_ticket_price ?? scenarioPayload.avg_ticket_price,
         event_duration_hours:
           temporalResponse.parameters?.event_duration_hours ||
           scenarioDescriptor.event_duration_hours,
@@ -822,7 +832,7 @@ export default function App() {
               </div>
 
               <div className="section-stack">
-                <div className="div-label">Recommendations · Priority Order</div>
+                <div className="div-label">Model-Based Recommendations · Priority Order</div>
                 <RecommendationsList
                   recommendations={simulationResult?.metrics?.recommendations || []}
                 />
@@ -1408,8 +1418,9 @@ function SetupScreen({
             <span className="numeric-input-suffix">per ticket</span>
           </label>
           <div className="setup-field-hint">
-            Scales current-event concession / merch benchmarks and the future-demand
-            term. Leave blank to use the benchmark anchor.
+            When supplied, Metis checks whether this price can realistically support
+            the requested turnout, then simulates on the feasible attendance. It also
+            scales secondary-spend benchmarks and future-ticket value.
           </div>
         </div>
 
@@ -1472,6 +1483,11 @@ function RunningOverlay({ config }) {
 }
 
 function RunBar({ config, summary, onNewRun }) {
+  const requestedAttendance = summary?.requestedAttendance || config?.attendance_requested;
+  const effectiveAttendance = summary?.effectiveAttendance || config?.attendance;
+  const attendanceDelta = summary?.attendanceDelta || 0;
+  const isPriceConstrained = Boolean(summary?.isPriceConstrained);
+
   return (
     <div className="run-bar">
       <div className="run-bar-label">Run</div>
@@ -1484,9 +1500,21 @@ function RunBar({ config, summary, onNewRun }) {
         <span className="v">{eventName(config?.event_type)}</span>
       </div>
       <div className="run-bar-chip">
-        <span className="k">attendance</span>
-        <span className="v">{formatNumber(config?.attendance, 0)}</span>
+        <span className="k">{isPriceConstrained ? "attendance eff" : "attendance"}</span>
+        <span className="v">{formatNumber(effectiveAttendance, 0)}</span>
       </div>
+      {requestedAttendance && requestedAttendance !== effectiveAttendance ? (
+        <div className="run-bar-chip">
+          <span className="k">requested</span>
+          <span className="v">{formatNumber(requestedAttendance, 0)}</span>
+        </div>
+      ) : null}
+      {isPriceConstrained ? (
+        <div className="run-bar-chip">
+          <span className="k">price delta</span>
+          <span className="v">-{formatNumber(attendanceDelta, 0)}</span>
+        </div>
+      ) : null}
       <div className="run-bar-chip">
         <span className="k">weather</span>
         <span className="v">{config?.weather_factor != null ? formatNumber(config.weather_factor * 100, 0) : "auto"}</span>
@@ -2552,6 +2580,7 @@ function MathPanel({ simulationResult, temporalResult, specs, dataSources }) {
   const factors = simulationResult?.metrics?.experience?.factors || {};
   const sim = simulationResult?.simulation || {};
   const params = simulationResult?.parameters || {};
+  const demand = simulationResult?.metrics?.demand || {};
   const window = sim.arrival_window_hours;
   const peakRate = sim.peak_arrival_rate_per_hour;
   const nSims = sim.n_simulations || params.n_simulations;
@@ -2579,6 +2608,22 @@ function MathPanel({ simulationResult, temporalResult, specs, dataSources }) {
             <MathRow label="Peak utilization ρ*" value={utilMax != null ? formatNumber(utilMax, 2) : "—"} />
             <MathRow label="Congestion probability" value={congProb != null ? `${formatNumber(congProb * 100, 0)}%` : "—"} />
             <MathRow label="Unstable node fraction" value={unstablePct != null ? `${formatNumber(unstablePct * 100, 0)}%` : "—"} />
+          </tbody>
+        </table>
+      </div>
+
+      <div className="panel math-card">
+        <div className="t-label accent">Demand · pricing</div>
+        <div className="math-formula">
+          N_eff = min(N_req, capacity · clamp(fill_ref · (P / P_ref)^(-ε), floor, 1.0))
+        </div>
+        <table className="math-table">
+          <tbody>
+            <MathRow label="Requested attendance" value={formatNumber(demand.requested_attendance ?? params.attendance_requested ?? params.attendance, 0)} />
+            <MathRow label="Effective attendance" value={formatNumber(demand.effective_attendance ?? params.attendance, 0)} />
+            <MathRow label="Ticket price" value={demand.avg_ticket_price != null ? `$${formatNumber(demand.avg_ticket_price, 0)}` : "not applied"} />
+            <MathRow label="Price-implied fill" value={demand.price_implied_fill_rate != null ? formatPercent(demand.price_implied_fill_rate, 0) : "—"} />
+            <MathRow label="Pricing posture" value={slugToTitle(demand.pricing_posture || "not_applied")} />
           </tbody>
         </table>
       </div>
@@ -3408,11 +3453,13 @@ function SafetySheet({ simulationResult }) {
  * ──────────────────────────────────────────────────────────────────── */
 function RevenueSheet({ simulationResult }) {
   const rev = simulationResult?.metrics?.revenue || {};
+  const demand = simulationResult?.metrics?.demand || {};
   const prov = rev.provenance || {};
   const params = simulationResult?.parameters || {};
   const revParams = rev.params || {};
   const overrides = new Set(rev.params_user_overrides || []);
   const attendance = params.attendance || 0;
+  const requestedAttendance = demand.requested_attendance ?? params.attendance_requested ?? attendance;
   const wait = simulationResult?.metrics?.operational?.wait_time?.mean || 0;
   const future = rev.future_tickets || {};
   const futureDelta = future.future_revenue_impact ?? 0;
@@ -3439,7 +3486,7 @@ function RevenueSheet({ simulationResult }) {
         value={formatImpactCurrency(downside)}
         unit="modeled downside at risk"
         tone={downside > 100000 ? "danger" : downside > 10000 ? "warn" : "ok"}
-        note={`${formatNumber(attendance, 0)} attendees · ${formatSignedCurrency(futureDelta)} future demand delta`}
+        note={`${formatNumber(attendance, 0)} effective attendees${requestedAttendance !== attendance ? ` · requested ${formatNumber(requestedAttendance, 0)}` : ""} · ${formatSignedCurrency(futureDelta)} future demand delta`}
       />
 
       <WBSection numeral="i." title="Identity">
@@ -3450,7 +3497,8 @@ function RevenueSheet({ simulationResult }) {
           The card is not gross event revenue. It is downside only. Current-event
           losses are non-negative; the future-ticket term is signed; and only
           negative future demand is folded into the downside total. Positive lift is
-          shown separately.
+          shown separately. If price constrained turnout, every N in this sheet is
+          the effective attendance actually passed into the simulation engine.
         </WBProse>
       </WBSection>
 
@@ -3512,7 +3560,7 @@ function RevenueSheet({ simulationResult }) {
           { sym: "p_m", name: "Merch purchase prob.", val: "0.15", note: "venue industry median" },
           { sym: "s_m", name: "Raw s_m (before τ)", val: `$${formatNumber(merchPC, 0)}`, note: "benchmark" },
           { sym: "s′_m", name: "Effective s′ after τ", val: `$${formatNumber(merchEff, 2)}`, note: `τ = ${formatNumber(tier, 3)}` },
-          { sym: "p_ticket", name: "Avg. ticket price P", val: `$${formatNumber(ticketPrice, 0)}`, note: ticketUserSupplied ? "user-supplied — drives τ and future $ directly" : "default anchor $95; set on setup" },
+          { sym: "p_ticket", name: "Avg. ticket price P", val: `$${formatNumber(ticketPrice, 0)}`, note: ticketUserSupplied ? "user-supplied — can also constrain effective turnout before revenue math runs" : "default anchor $95; set on setup" },
           { sym: "penalty", name: "Wait penalty slope", val: "0.08 / min", note: "wait-time → capture decay" },
           { sym: "floor", name: "Penalty floor", val: "20%", note: "minimum concession capture share" },
         ]} />
@@ -4048,6 +4096,8 @@ function buildStressPayload(runConfig) {
     ...(runConfig.event_date ? { event_date: runConfig.event_date } : {}),
     ...(runConfig.weather_factor != null ? { weather_factor: runConfig.weather_factor } : {}),
     ...(runConfig.transit_factor != null ? { transit_factor: runConfig.transit_factor } : {}),
+    ...(runConfig.service_rate_tier ? { service_rate_tier: runConfig.service_rate_tier } : {}),
+    ...(runConfig.avg_ticket_price != null ? { avg_ticket_price: runConfig.avg_ticket_price } : {}),
   };
 }
 
@@ -4128,11 +4178,13 @@ function buildChatScenarioContext(runConfig) {
     venue_id: runConfig.venue_id,
     venue_name: runConfig.venue_name,
     attendance: runConfig.attendance,
+    attendance_requested: runConfig.attendance_requested,
     event_type: runConfig.event_type,
     ...(runConfig.event_date ? { event_date: runConfig.event_date } : {}),
     ...(runConfig.event_time ? { event_time: runConfig.event_time } : {}),
     ...(runConfig.weather_factor != null ? { weather_factor: runConfig.weather_factor } : {}),
     ...(runConfig.transit_factor != null ? { transit_factor: runConfig.transit_factor } : {}),
+    ...(runConfig.avg_ticket_price != null ? { avg_ticket_price: runConfig.avg_ticket_price } : {}),
   };
 }
 
@@ -4161,9 +4213,13 @@ function applyChatResults(results, setters) {
           venue_id: result.modified.venue_id || current?.venue_id,
           venue_name: result.modified.venue_name || current?.venue_name,
           attendance: result.modified.parameters?.attendance || current?.attendance,
+          attendance_requested:
+            result.modified.parameters?.attendance_requested || current?.attendance_requested,
           event_type: result.modified.parameters?.event_type || current?.event_type,
           weather_factor: result.modified.parameters?.weather_factor ?? current?.weather_factor,
           transit_factor: result.modified.parameters?.transit_factor ?? current?.transit_factor,
+          avg_ticket_price:
+            result.modified.parameters?.avg_ticket_price ?? current?.avg_ticket_price,
         }));
       }
       continue;
@@ -4181,9 +4237,13 @@ function applyChatResults(results, setters) {
           venue_id: result.venue_id || current?.venue_id,
           venue_name: result.venue_name || current?.venue_name,
           attendance: result.parameters.attendance || current?.attendance,
+          attendance_requested:
+            result.parameters.attendance_requested || current?.attendance_requested,
           event_type: result.parameters.event_type || current?.event_type,
           weather_factor: result.parameters.weather_factor ?? current?.weather_factor,
           transit_factor: result.parameters.transit_factor ?? current?.transit_factor,
+          avg_ticket_price:
+            result.parameters.avg_ticket_price ?? current?.avg_ticket_price,
           event_duration_hours:
             result.parameters.event_duration_hours || current?.event_duration_hours || 3,
         }));
@@ -4203,9 +4263,13 @@ function applyChatResults(results, setters) {
           venue_id: result.venue_id || current?.venue_id,
           venue_name: result.venue_name || current?.venue_name,
           attendance: result.parameters.attendance || current?.attendance,
+          attendance_requested:
+            result.parameters.attendance_requested || current?.attendance_requested,
           event_type: result.parameters.event_type || current?.event_type,
           weather_factor: result.parameters.weather_factor ?? current?.weather_factor,
           transit_factor: result.parameters.transit_factor ?? current?.transit_factor,
+          avg_ticket_price:
+            result.parameters.avg_ticket_price ?? current?.avg_ticket_price,
           service_rate_tier:
             result.parameters.service_rate_tier || current?.service_rate_tier || "operational",
         }));
@@ -4277,6 +4341,13 @@ function buildTickerItems(runConfig, simulationResult, stressResult, health) {
     items.push({
       label: `safety ${simulationResult.metrics.safety.risk_level} · evac ${formatNumber(simulationResult.metrics.safety.estimated_evac_minutes, 0)}m`,
       tone: safetyTone(simulationResult.metrics.safety.risk_level),
+    });
+  }
+
+  if (simulationResult?.metrics?.demand?.price_is_binding) {
+    items.push({
+      label: `pricing binds turnout · ${formatNumber(simulationResult.metrics.demand.effective_attendance, 0)} effective vs ${formatNumber(simulationResult.metrics.demand.requested_attendance, 0)} requested`,
+      tone: "warn",
     });
   }
 
@@ -4463,6 +4534,7 @@ function getSimulationSummary(simulationResult) {
   const experience = simulationResult?.metrics?.experience || {};
   const safety = simulationResult?.metrics?.safety || {};
   const revenue = simulationResult?.metrics?.revenue || {};
+  const demand = simulationResult?.metrics?.demand || {};
 
   const simBlock = simulationResult?.simulation || {};
   return {
@@ -4485,6 +4557,24 @@ function getSimulationSummary(simulationResult) {
     peakRatePerHour: simBlock.peak_arrival_rate_per_hour || 0,
     utilMax: simBlock.util_max,
     congestionProb: simBlock.congestion_probability,
+    requestedAttendance:
+      demand.requested_attendance ??
+      simulationResult?.parameters?.attendance_requested ??
+      simulationResult?.parameters?.attendance ??
+      0,
+    effectiveAttendance:
+      demand.effective_attendance ??
+      simulationResult?.parameters?.attendance ??
+      0,
+    attendanceDelta:
+      demand.attendance_delta_total ??
+      Math.max(
+        0,
+        (simulationResult?.parameters?.attendance_requested || 0)
+          - (simulationResult?.parameters?.attendance || 0),
+      ),
+    isPriceConstrained: Boolean(demand.price_is_binding),
+    pricePosture: demand.pricing_posture || "not_applied",
   };
 }
 
@@ -4684,7 +4774,10 @@ function safetyTone(label) {
 function toneForRecommendation(category = "") {
   const normalized = category.toLowerCase();
   if (normalized.includes("safety")) return "danger";
+  if (normalized.includes("security")) return "danger";
   if (normalized.includes("experience")) return "info";
+  if (normalized.includes("staff")) return "info";
+  if (normalized.includes("pricing")) return "warn";
   if (normalized.includes("revenue")) return "warn";
   return "acc";
 }

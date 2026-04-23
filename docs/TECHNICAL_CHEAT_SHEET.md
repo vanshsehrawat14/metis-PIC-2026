@@ -36,7 +36,7 @@ Every result is conditioned on five things:
 2. How many people are coming
 3. What kind of event it is
 4. What date and time it happens
-5. Whether the user overrides weather, transit, or service-rate assumptions
+5. Whether the user overrides weather, transit, service-rate, or ticket-price assumptions
 
 ### Technical
 
@@ -44,6 +44,8 @@ Every result is conditioned on five things:
 - Weather, holiday, event, and traffic context are resolved in
   `api/engine_bridge.py`
 - Service-rate tier is `operational` or `literature`
+- If `avg_ticket_price` is supplied, Metis first resolves a price-feasible
+  turnout ceiling before running queueing and revenue math
 - The backend then calls:
   - `simulation/network.py` for the snapshot engine
   - `simulation/temporal.py` for lifecycle behavior
@@ -302,22 +304,29 @@ How to explain it:
 Intuition:
 
 Revenue is modeled downside-at-risk, not audited event P&L.
+If ticket price is supplied, Metis first computes an effective attendance
+`N_eff` so revenue is not calculated off an impossible sell-through assumption.
 
 Technical:
+
+- Price-feasible turnout:
+  `fill_price = clamp(fill_ref * (P / P_ref)^(-epsilon), fill_floor, 1.0)`
+- Effective attendance:
+  `N_eff = min(N_req, capacity, capacity * fill_price)`
 
 - Spend-tier multiplier:
   `tau = clamp((P / 95)^0.42, 0.65, 1.45)`
   where `P` is average ticket price in USD
 
 - Concession baseline:
-  `base = attendance * purchase_probability * concession_per_capita * tau`
+  `base = N_eff * purchase_probability * concession_per_capita * tau`
 - Concession penalty:
   `wait_penalty = max(0.2, 1 - 0.08 * concession_wait_minutes)`
 - Concession actual:
   `actual = base * wait_penalty`
 
 - Merchandise baseline:
-  `base = attendance * merch_purchase_probability * merchandise_per_capita * tau`
+  `base = N_eff * merch_purchase_probability * merchandise_per_capita * tau`
 - Merchandise penalty:
   `density_penalty = max(0.3, 1 - 0.5 * max(0, density - 0.43))`
 
@@ -327,6 +336,8 @@ Technical:
 How to explain it:
 
 - Current-event revenue is benchmark-driven
+- Ticket price now matters twice: once through turnout feasibility, and again
+  through spend tier / future-ticket value
 - Future-demand lift is modeled separately
 - This layer is useful for prioritization, but it is the least empirical part
   of the stack unless client POS/CRM data is added

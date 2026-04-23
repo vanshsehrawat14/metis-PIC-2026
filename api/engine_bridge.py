@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 from simulation.network import VenueGraph, NetworkMonteCarloEngine
 from simulation.temporal import ArrivalProfile, TemporalSimulator
 from simulation.metrics import compute_full_metrics
+from simulation.demand import resolve_ticket_demand
 from data.sources.service_rates import ServiceRateDatabase
 
 if TYPE_CHECKING:
@@ -130,9 +131,47 @@ class EngineBridge:
         return self._graph_cache[cache_key]
 
     def _get_venue_capacity(self, venue_id: str) -> int:
-        """Extract max capacity from venue profile."""
+        """Backward-compatible generic capacity lookup."""
+        return self._get_event_capacity(venue_id)[0]
+
+    def _get_event_capacity(self, venue_id: str, event_type: str | None = None) -> tuple[int, str]:
+        """Extract the event-appropriate sellable capacity from the venue profile."""
         cap = self.venues[venue_id]["capacity"]
-        return cap.get("max") or cap.get("football") or cap.get("concert") or cap.get("app_py_value", 10000)
+        basis_map = {
+            "nfl": ["football", "max", "app_py_value"],
+            "concert": ["concert_with_floor", "concert", "seated_concert", "standing", "max", "app_py_value"],
+            "concert_large": ["concert_with_floor", "concert", "standing", "max", "app_py_value"],
+            "sports": ["basketball", "hockey_nhl", "concert", "max", "app_py_value"],
+            "boxing_mma": ["concert", "basketball", "standing", "max", "app_py_value"],
+            "convention": ["app_py_value", "max"],
+            "festival": ["standing", "max", "app_py_value"],
+            "theater": ["theater", "seated_concert", "concert", "max", "app_py_value"],
+        }
+        keys = basis_map.get(event_type or "", [])
+        keys += [
+            "max", "football", "concert_with_floor", "concert", "basketball",
+            "hockey_nhl", "seated_concert", "standing", "app_py_value",
+        ]
+        seen: set[str] = set()
+        for key in keys:
+            if key in seen:
+                continue
+            seen.add(key)
+            value = cap.get(key)
+            if isinstance(value, (int, float)) and value > 0:
+                return int(value), key
+        return 10000, "fallback_default"
+
+    def _resolve_demand(self, req, venue_id: str, event_type: str) -> tuple[dict, int, str]:
+        capacity, capacity_basis = self._get_event_capacity(venue_id, event_type)
+        demand = resolve_ticket_demand(
+            requested_attendance=getattr(req, "attendance", 0),
+            venue_capacity=capacity,
+            event_type=event_type,
+            avg_ticket_price=getattr(req, "avg_ticket_price", None),
+            capacity_basis=capacity_basis,
+        )
+        return demand, capacity, capacity_basis
 
     @staticmethod
     def _revenue_params(req) -> dict | None:
@@ -372,24 +411,26 @@ class EngineBridge:
         graph = self._get_graph(req.venue_id, tier=tier)
         weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
         transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
+        demand, capacity, capacity_basis = self._resolve_demand(req, req.venue_id, req.event_type.value)
+        effective_attendance = demand["effective_attendance"]
 
         engine = NetworkMonteCarloEngine(graph, n_simulations=req.n_simulations or 1000)
         raw_result = engine.run(
-            total_attendance=req.attendance,
+            total_attendance=effective_attendance,
             event_type=req.event_type.value,
             weather_factor=weather,
             transit_factor=transit,
             gate_distribution=req.gate_distribution,
         )
 
-        capacity = self._get_venue_capacity(req.venue_id)
         metrics = compute_full_metrics(
             network_result=raw_result,
-            attendance=req.attendance,
+            attendance=effective_attendance,
             venue_capacity=capacity,
             weather_data=self._weather_payload(weather, weather_prov),
             revenue_params=self._revenue_params(req),
             event_type=req.event_type.value,
+            demand_model=demand,
         )
 
         elapsed = (time.time() - start) * 1000
@@ -399,12 +440,16 @@ class EngineBridge:
             "venue_id": req.venue_id,
             "venue_name": self.venues[req.venue_id]["name"],
             "parameters": {
-                "attendance": req.attendance,
+                "attendance": effective_attendance,
+                "attendance_requested": req.attendance,
                 "event_type": req.event_type.value,
                 "weather_factor": weather,
                 "transit_factor": transit,
                 "n_simulations": req.n_simulations or 1000,
                 "service_rate_tier": tier,
+                "avg_ticket_price": getattr(req, "avg_ticket_price", None),
+                "venue_capacity": capacity,
+                "capacity_basis": capacity_basis,
             },
             "simulation": raw_result,
             "metrics": metrics,
@@ -412,6 +457,7 @@ class EngineBridge:
                 "weather": weather_prov,
                 "transit": transit_prov,
                 "service_rates": _service_rate_provenance(tier),
+                "pricing_demand": demand.get("provenance"),
                 "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             },
             "computation_time_ms": round(elapsed, 1),
@@ -428,12 +474,14 @@ class EngineBridge:
         graph = self._get_graph(req.venue_id, tier=tier)
         weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
         transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
+        demand, capacity, capacity_basis = self._resolve_demand(req, req.venue_id, req.event_type.value)
+        effective_attendance = demand["effective_attendance"]
 
         dt = req.dt_minutes or 2.0
         simulator = TemporalSimulator(graph, dt_minutes=dt)
 
         params = dict(
-            total_attendance=req.attendance,
+            total_attendance=effective_attendance,
             event_type=req.event_type.value,
             event_duration_hours=req.event_duration_hours,
             weather_factor=weather,
@@ -462,10 +510,9 @@ class EngineBridge:
             temporal_data = fast_result.to_dict()
 
         # Compute metrics at peak congestion point using a snapshot simulation
-        capacity = self._get_venue_capacity(req.venue_id)
         snapshot_engine = NetworkMonteCarloEngine(graph, n_simulations=200)
         snapshot = snapshot_engine.run(
-            total_attendance=req.attendance,
+            total_attendance=effective_attendance,
             event_type=req.event_type.value,
             weather_factor=weather,
             transit_factor=transit,
@@ -474,11 +521,12 @@ class EngineBridge:
         metrics = compute_full_metrics(
             network_result=snapshot,
             temporal_result=fast_result,
-            attendance=req.attendance,
+            attendance=effective_attendance,
             venue_capacity=capacity,
             weather_data=self._weather_payload(weather, weather_prov),
             revenue_params=self._revenue_params(req),
             event_type=req.event_type.value,
+            demand_model=demand,
         )
 
         elapsed = (time.time() - start) * 1000
@@ -491,7 +539,8 @@ class EngineBridge:
             "venue_id": req.venue_id,
             "venue_name": self.venues[req.venue_id]["name"],
             "parameters": {
-                "attendance": req.attendance,
+                "attendance": effective_attendance,
+                "attendance_requested": req.attendance,
                 "event_type": req.event_type.value,
                 "event_duration_hours": req.event_duration_hours,
                 "weather_factor": weather,
@@ -499,6 +548,9 @@ class EngineBridge:
                 "mode": req.mode,
                 "dt_minutes": dt,
                 "service_rate_tier": tier,
+                "avg_ticket_price": getattr(req, "avg_ticket_price", None),
+                "venue_capacity": capacity,
+                "capacity_basis": capacity_basis,
             },
             "mode": req.mode,
             "temporal": temporal_data,
@@ -507,6 +559,7 @@ class EngineBridge:
                 "weather": weather_prov,
                 "transit": transit_prov,
                 "service_rates": _service_rate_provenance(tier),
+                "pricing_demand": demand.get("provenance"),
                 "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             },
             "computation_time_ms": round(elapsed, 1),
@@ -534,34 +587,42 @@ class EngineBridge:
                 req.modified.transit_factor, req.modified.venue_id,
                 req.modified.event_date, req.modified.event_time,
             )
+            demand, capacity, capacity_basis = self._resolve_demand(
+                req.modified, req.modified.venue_id, req.modified.event_type.value
+            )
+            effective_attendance = demand["effective_attendance"]
             engine = NetworkMonteCarloEngine(mod_graph, n_simulations=req.modified.n_simulations or 1000)
             raw = engine.run(
-                total_attendance=req.modified.attendance,
+                total_attendance=effective_attendance,
                 event_type=req.modified.event_type.value,
                 weather_factor=weather,
                 transit_factor=transit,
                 gate_distribution=req.modified.gate_distribution,
             )
-            capacity = self._get_venue_capacity(req.venue_id)
             metrics = compute_full_metrics(
                 network_result=raw,
-                attendance=req.modified.attendance,
+                attendance=effective_attendance,
                 venue_capacity=capacity,
                 weather_data=self._weather_payload(weather, weather_prov),
                 revenue_params=self._revenue_params(req.modified),
                 event_type=req.modified.event_type.value,
+                demand_model=demand,
             )
             mod_result = {
                 "success": True,
                 "venue_id": req.modified.venue_id,
                 "venue_name": self.venues[req.modified.venue_id]["name"],
                 "parameters": {
-                    "attendance": req.modified.attendance,
+                    "attendance": effective_attendance,
+                    "attendance_requested": req.modified.attendance,
                     "event_type": req.modified.event_type.value,
                     "weather_factor": weather,
                     "transit_factor": transit,
                     "n_simulations": req.modified.n_simulations or 1000,
                     "service_rate_tier": tier,
+                    "avg_ticket_price": getattr(req.modified, "avg_ticket_price", None),
+                    "venue_capacity": capacity,
+                    "capacity_basis": capacity_basis,
                 },
                 "simulation": raw,
                 "metrics": metrics,
@@ -569,6 +630,7 @@ class EngineBridge:
                     "weather": weather_prov,
                     "transit": transit_prov,
                     "service_rates": _service_rate_provenance(tier),
+                    "pricing_demand": demand.get("provenance"),
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 },
                 "computation_time_ms": 0,
@@ -583,7 +645,7 @@ class EngineBridge:
         """Apply a perturbation and compare against baseline."""
         from api.models import SimulationRequest
 
-        tier = "operational"
+        tier = _tier_value(getattr(req, "service_rate_tier", "operational"))
         graph = self._get_graph(req.venue_id, tier=tier)
         node_ids = {nd.node_id for nd in graph.nodes}
         base_req = SimulationRequest(
@@ -594,6 +656,7 @@ class EngineBridge:
             transit_factor=req.transit_factor,
             event_date=req.event_date,
             event_time=req.event_time,
+            avg_ticket_price=req.avg_ticket_price,
             n_simulations=500,
             service_rate_tier=tier,
         )
@@ -649,33 +712,40 @@ class EngineBridge:
         mod_graph = graph.modify(graph_changes)
         weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
         transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
+        demand, capacity, capacity_basis = self._resolve_demand(req, req.venue_id, req.event_type.value)
+        effective_attendance = demand["effective_attendance"]
 
         engine = NetworkMonteCarloEngine(mod_graph, n_simulations=500)
         raw = engine.run(
-            total_attendance=req.attendance,
+            total_attendance=effective_attendance,
             event_type=req.event_type.value,
             weather_factor=weather,
             transit_factor=transit,
         )
-        capacity = self._get_venue_capacity(req.venue_id)
         metrics = compute_full_metrics(
             network_result=raw,
-            attendance=req.attendance,
+            attendance=effective_attendance,
             venue_capacity=capacity,
             weather_data=self._weather_payload(weather, weather_prov),
+            revenue_params=self._revenue_params(req),
             event_type=req.event_type.value,
+            demand_model=demand,
         )
         mod_result = {
             "success": True,
             "venue_id": req.venue_id,
             "venue_name": self.venues[req.venue_id]["name"],
             "parameters": {
-                "attendance": req.attendance,
+                "attendance": effective_attendance,
+                "attendance_requested": req.attendance,
                 "event_type": req.event_type.value,
                 "weather_factor": weather,
                 "transit_factor": transit,
                 "n_simulations": 500,
                 "service_rate_tier": tier,
+                "avg_ticket_price": getattr(req, "avg_ticket_price", None),
+                "venue_capacity": capacity,
+                "capacity_basis": capacity_basis,
             },
             "simulation": raw,
             "metrics": metrics,
@@ -683,6 +753,7 @@ class EngineBridge:
                 "weather": weather_prov,
                 "transit": transit_prov,
                 "service_rates": _service_rate_provenance(tier),
+                "pricing_demand": demand.get("provenance"),
                 "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             },
             "computation_time_ms": 0,
@@ -753,6 +824,7 @@ class EngineBridge:
         ]
         tests_to_run = req.tests or all_tests
 
+        tier = _tier_value(getattr(req, "service_rate_tier", "operational"))
         weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, None)
         transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, None)
 
@@ -763,13 +835,15 @@ class EngineBridge:
             event_type=req.event_type,
             weather_factor=weather,
             transit_factor=transit,
+            avg_ticket_price=req.avg_ticket_price,
             n_simulations=500,
+            service_rate_tier=tier,
         )
         base_result = self.run_simulation(base_req)
         base_hes = _canonical_hes(base_result)
 
-        graph = self._get_graph(req.venue_id, tier="operational")
-        capacity = self._get_venue_capacity(req.venue_id)
+        graph = self._get_graph(req.venue_id, tier=tier)
+        capacity, capacity_basis = self._get_event_capacity(req.venue_id, req.event_type.value)
 
         stress_results = {}
         worst_degradation = -1.0
@@ -838,16 +912,24 @@ class EngineBridge:
             else:
                 mod_graph = graph
 
+            demand = resolve_ticket_demand(
+                requested_attendance=test_attendance,
+                venue_capacity=capacity,
+                event_type=req.event_type.value,
+                avg_ticket_price=req.avg_ticket_price,
+                capacity_basis=capacity_basis,
+            )
+            effective_attendance = demand["effective_attendance"]
             engine = NetworkMonteCarloEngine(mod_graph, n_simulations=500)
             raw = engine.run(
-                total_attendance=test_attendance,
+                total_attendance=effective_attendance,
                 event_type=req.event_type.value,
                 weather_factor=test_weather,
                 transit_factor=test_transit,
             )
             if test_type == StressTestType.mass_egress:
                 temporal_result = TemporalSimulator(mod_graph, dt_minutes=2.0).run_fast(
-                    total_attendance=test_attendance,
+                    total_attendance=effective_attendance,
                     event_type=req.event_type.value,
                     event_duration_hours=3.0,
                     weather_factor=test_weather,
@@ -856,10 +938,12 @@ class EngineBridge:
             metrics = compute_full_metrics(
                 network_result=raw,
                 temporal_result=temporal_result,
-                attendance=test_attendance,
+                attendance=effective_attendance,
                 venue_capacity=capacity,
                 weather_data=self._weather_payload(test_weather, None),
+                revenue_params=self._revenue_params(req),
                 event_type=req.event_type.value,
+                demand_model=demand,
             )
 
             # Compute delta from baseline
@@ -889,6 +973,9 @@ class EngineBridge:
                 "parameters": {
                     "weather_factor": test_weather,
                     "transit_factor": test_transit,
+                    "attendance_requested": test_attendance,
+                    "attendance": effective_attendance,
+                    "avg_ticket_price": getattr(req, "avg_ticket_price", None),
                     "graph_changes": test_graph_changes if has_changes else None,
                 },
             }
@@ -920,6 +1007,7 @@ class EngineBridge:
             "data_provenance": {
                 "weather": weather_prov,
                 "transit": transit_prov,
+                "service_rates": _service_rate_provenance(tier),
                 "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             },
         }

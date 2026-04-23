@@ -912,7 +912,8 @@ def compute_full_metrics(network_result: dict,
                          venue_capacity: int = 0,
                          weather_data: dict = None,
                          revenue_params: dict = None,
-                         event_type: str | None = None) -> dict:
+                         event_type: str | None = None,
+                         demand_model: dict | None = None) -> dict:
     """
     Master function that takes raw engine output and produces the complete
     metrics package for API responses and LLM consumption.
@@ -943,6 +944,49 @@ def compute_full_metrics(network_result: dict,
         if temporal_result is None or isinstance(temporal_result, dict):
             return []
         return getattr(temporal_result, "time_steps", []) or []
+
+    def humanize_node_id(node_id: str) -> str:
+        return node_id.replace("_", " ") if node_id else "the bottleneck"
+
+    def additional_servers_needed(node: dict, target_util: float = 0.82) -> int:
+        current_servers = int(node.get("num_servers", 0) or 0)
+        util = float(node.get("util_p90", node.get("util_mean", 0.0)) or 0.0)
+        if current_servers < 1 or util <= target_util:
+            return 0
+        required_servers = math.ceil(current_servers * util / target_util)
+        return max(0, required_servers - current_servers)
+
+    def targeted_ops_recommendation(node_id: str, node: dict, *, target_util: float = 0.82) -> dict | None:
+        node_type = node.get("node_type")
+        if node_type not in ("security", "ticketing", "gate", "concession"):
+            return None
+        extra = additional_servers_needed(node, target_util=target_util)
+        if extra <= 0:
+            return None
+        service_rate = float(node.get("service_rate_per_hr", 0.0) or 0.0)
+        util = float(node.get("util_p90", node.get("util_mean", 0.0)) or 0.0)
+        label = humanize_node_id(node_id)
+        if node_type in ("security", "ticketing", "gate"):
+            category = "security" if node_type in ("security", "gate") else "staffing"
+            unit = "lanes"
+            action = (
+                f"Add {extra} {unit} at {label} to bring modeled utilization toward "
+                f"{target_util * 100:.0f}%."
+            )
+            impact = (
+                f"Adds about {extra * service_rate:,.0f} persons/hour of screening or entry "
+                f"capacity and relieves a {util * 100:.0f}% utilization bottleneck."
+            )
+            return {"category": category, "action": action, "expected_impact": impact}
+        action = (
+            f"Add {extra} points of service at {label} to keep concession queues from "
+            f"dominating current-event revenue leakage."
+        )
+        impact = (
+            f"Adds about {extra * service_rate:,.0f} persons/hour of service capacity at a "
+            f"{util * 100:.0f}% utilized commercial node."
+        )
+        return {"category": "staffing", "action": action, "expected_impact": impact}
 
     # ── Operational metrics ──────────────────────────────────────────────────
     wait_mean = network_result.get("wait_mean", 0.0)
@@ -1149,6 +1193,18 @@ def compute_full_metrics(network_result: dict,
     # "avg_ticket_price = $X (user-supplied)" vs "default $95".
     revenue["params"] = dict(rev_calc.params)
     revenue["params_user_overrides"] = sorted((revenue_params or {}).keys())
+    demand = demand_model or {
+        "model_applied": False,
+        "requested_attendance": attendance or 30000,
+        "effective_attendance": attendance or 30000,
+        "attendance_delta_due_to_price": 0,
+        "attendance_delta_due_to_capacity": 0,
+        "attendance_delta_total": 0,
+        "price_is_binding": False,
+        "capacity_is_binding": False,
+        "pricing_posture": "not_applied",
+        "pricing_recommendation": None,
+    }
 
     # ── Temporal ─────────────────────────────────────────────────────────────
     temporal = None
@@ -1163,10 +1219,50 @@ def compute_full_metrics(network_result: dict,
     # ── Recommendations ──────────────────────────────────────────────────────
     recommendations = []
 
+    if demand.get("model_applied") and demand.get("pricing_posture") in ("constrained", "headroom", "capacity_capped"):
+        ticket_delta = float(demand.get("ticket_revenue_delta") or 0.0)
+        recommendations.append({
+            "priority": len(recommendations) + 1,
+            "category": "pricing",
+            "action": demand.get("pricing_recommendation") or "Revisit ticket pricing assumptions.",
+            "expected_impact": (
+                f"Turnout delta {int(demand.get('attendance_delta_total', 0)):+,} attendees and "
+                f"{ticket_delta:+,.0f} gross ticket dollars versus the requested scenario."
+            ),
+        })
+
+    security_candidates = [
+        (nid, nd) for nid, nd in node_detail.items()
+        if nd.get("node_type") in ("security", "ticketing", "gate")
+    ]
+    if security_candidates:
+        security_node_id, security_node = max(
+            security_candidates,
+            key=lambda item: item[1].get("util_p90", item[1].get("util_mean", 0.0)),
+        )
+        security_rec = targeted_ops_recommendation(security_node_id, security_node)
+        if security_rec:
+            security_rec["priority"] = len(recommendations) + 1
+            recommendations.append(security_rec)
+
+    service_candidates = [
+        (nid, nd) for nid, nd in node_detail.items()
+        if nd.get("node_type") == "concession"
+    ]
+    if service_candidates:
+        service_node_id, service_node = max(
+            service_candidates,
+            key=lambda item: item[1].get("util_p90", item[1].get("util_mean", 0.0)),
+        )
+        service_rec = targeted_ops_recommendation(service_node_id, service_node)
+        if service_rec:
+            service_rec["priority"] = len(recommendations) + 1
+            recommendations.append(service_rec)
+
     # Safety recommendations (highest priority)
     if safety["risk_level"] in ("HIGH", "CRITICAL"):
         recommendations.append({
-            "priority": 1,
+            "priority": len(recommendations) + 1,
             "category": "safety",
             "action": safety["recommendation"],
             "expected_impact": f"Reduce SRS from {safety['srs']:.2f} to safe levels",
@@ -1176,7 +1272,7 @@ def compute_full_metrics(network_result: dict,
     conc_loss = revenue["concession"]["lost_revenue"]
     if conc_loss > 1000:
         recommendations.append({
-            "priority": 2 if not recommendations else len(recommendations) + 1,
+            "priority": len(recommendations) + 1,
             "category": "revenue",
             "action": revenue["concession"]["recommendation"],
             "expected_impact": f"Recover up to ${conc_loss:,.0f} per event",
@@ -1184,7 +1280,6 @@ def compute_full_metrics(network_result: dict,
 
     # Experience recommendations
     if experience["hes"] < 70:
-        det = experience["dominant_detractor"]
         recommendations.append({
             "priority": len(recommendations) + 1,
             "category": "experience",
@@ -1223,6 +1318,7 @@ def compute_full_metrics(network_result: dict,
         "safety": safety,
         "experience": experience,
         "revenue": revenue,
+        "demand": demand,
         "fruin": fruin,
         "recommendations": recommendations,
     }

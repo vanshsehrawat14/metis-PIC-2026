@@ -97,6 +97,33 @@ def test_simulate():
     assert data["engine_version"] == "network_v1"
 
 
+def test_simulate_ticket_price_can_reduce_effective_attendance():
+    r = client.post("/simulate", json={
+        "venue_id": "allegiant_stadium",
+        "attendance": 65000,
+        "event_type": "concert",
+        "weather_factor": 0.3,
+        "transit_factor": 0.5,
+        "avg_ticket_price": 10000,
+        "n_simulations": 200,
+    })
+    assert r.status_code == 200
+    data = r.json()
+    assert data["parameters"]["attendance_requested"] == 65000
+    assert data["parameters"]["attendance"] < 65000
+    assert data["metrics"]["demand"]["price_is_binding"] is True
+
+
+def test_simulate_rejects_out_of_range_ticket_price():
+    r = client.post("/simulate", json={
+        "venue_id": "allegiant_stadium",
+        "attendance": 45000,
+        "event_type": "nfl",
+        "avg_ticket_price": 4,
+    })
+    assert r.status_code == 422
+
+
 def test_allegiant_baseline_snapshot_metrics_are_sane():
     r = client.post("/simulate", json={
         "venue_id": "allegiant_stadium",
@@ -171,6 +198,24 @@ def test_simulate_temporal_fast():
     assert data["temporal"]["peak_congestion_wait"] >= 0
     assert "metrics" in data
     assert data["computation_time_ms"] < 5000
+
+
+def test_simulate_temporal_propagates_ticket_price_demand_model():
+    r = client.post("/simulate/temporal", json={
+        "venue_id": "t_mobile_arena",
+        "attendance": 20000,
+        "event_type": "concert",
+        "event_duration_hours": 4.0,
+        "weather_factor": 0.2,
+        "transit_factor": 0.6,
+        "avg_ticket_price": 10000,
+        "mode": "fast",
+    })
+    assert r.status_code == 200
+    data = r.json()
+    assert data["metrics"]["demand"]["model_applied"] is True
+    assert data["parameters"]["attendance_requested"] == 20000
+    assert data["parameters"]["attendance"] <= 20000
 
 
 def test_simulate_temporal_deep_reports_total_runtime_and_uncertainty():
@@ -275,6 +320,22 @@ def test_what_if_staffing_cut():
     assert data["delta"].get("wait_mean", 0) >= 0
 
 
+def test_what_if_preserves_ticket_price_demand_logic():
+    r = client.post("/scenario/what-if", json={
+        "venue_id": "allegiant_stadium",
+        "attendance": 65000,
+        "event_type": "concert",
+        "weather_factor": 0.3,
+        "transit_factor": 0.5,
+        "avg_ticket_price": 10000,
+        "changes": {"disable_gates": ["gate_0"]},
+    })
+    assert r.status_code == 200
+    data = r.json()
+    assert data["modified"]["metrics"]["demand"]["model_applied"] is True
+    assert data["modified"]["parameters"]["attendance"] < 65000
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Stress Test Endpoint
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -316,6 +377,24 @@ def test_stress_test_all():
     assert data["success"]
     # All 6 tests should run
     assert len(data["stress_results"]) == 6
+
+
+def test_stress_test_propagates_ticket_price_demand_logic():
+    r = client.post("/stress-test", json={
+        "venue_id": "allegiant_stadium",
+        "attendance": 65000,
+        "event_type": "concert",
+        "weather_factor": 0.3,
+        "transit_factor": 0.5,
+        "avg_ticket_price": 10000,
+        "tests": ["gate_failure"],
+    })
+    assert r.status_code == 200
+    data = r.json()
+    result = data["stress_results"]["gate_failure"]
+    assert result["metrics"]["demand"]["model_applied"] is True
+    assert result["parameters"]["attendance_requested"] == 65000
+    assert result["parameters"]["attendance"] < 65000
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

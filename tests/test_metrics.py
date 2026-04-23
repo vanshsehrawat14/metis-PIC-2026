@@ -17,6 +17,7 @@ if _PROJECT_ROOT not in sys.path:
 
 import pytest
 
+from simulation.demand import resolve_ticket_demand
 from simulation.metrics import (
     FruinLOS,
     RevenueImpact,
@@ -640,3 +641,59 @@ class TestComputeFullMetrics:
         assert result["safety"]["temporal_peak_srs"] == 0.82
         assert result["safety"]["srs"] == 0.82
         assert result["safety"]["risk_level"] == "HIGH"
+
+    def test_demand_and_targeted_ops_recommendations_surface_when_price_binds(self):
+        nr = self._make_network_result(
+            node_metrics={
+                "security_0": {
+                    "node_type": "security",
+                    "wait_mean": 15.0,
+                    "util_mean": 0.94,
+                    "util_p90": 0.98,
+                    "fruin_los_mode": None,
+                    "num_servers": 4,
+                    "service_rate_per_hr": 900.0,
+                },
+                "concession_0": {
+                    "node_type": "concession",
+                    "wait_mean": 8.0,
+                    "util_mean": 0.91,
+                    "util_p90": 0.95,
+                    "fruin_los_mode": None,
+                    "num_servers": 3,
+                    "service_rate_per_hr": 180.0,
+                },
+                "concourse_main": {
+                    "node_type": "corridor",
+                    "wait_mean": 0.1,
+                    "util_mean": 0.1,
+                    "fruin_los_mode": "B",
+                },
+                "exit_0": {
+                    "node_type": "exit",
+                    "wait_mean": 0.2,
+                    "util_mean": 0.3,
+                    "fruin_los_mode": None,
+                    "num_servers": 6,
+                    "service_rate_per_hr": 6000.0,
+                },
+            },
+            bottleneck_node="security_0",
+        )
+        demand = resolve_ticket_demand(
+            requested_attendance=65000,
+            venue_capacity=65000,
+            event_type="concert",
+            avg_ticket_price=10000,
+            capacity_basis="concert_with_floor",
+        )
+        result = compute_full_metrics(
+            nr,
+            attendance=demand["effective_attendance"],
+            venue_capacity=65000,
+            demand_model=demand,
+        )
+        assert result["demand"]["price_is_binding"] is True
+        categories = {rec["category"] for rec in result["recommendations"]}
+        assert "pricing" in categories
+        assert "security" in categories or "staffing" in categories
