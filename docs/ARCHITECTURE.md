@@ -34,9 +34,11 @@ that contract, not bypass it.
                                           └──▶ Sentry (optional)
 ```
 
-Single-process FastAPI. No message queue, no Redis, no worker pool — every
-request is CPU-bound Monte Carlo that finishes inside the HTTP timeout (FAST
-mode ≈ 450ms, DEEP mode ≈ 8s).
+Single-process FastAPI. No message queue, no Redis, no worker pool. Every
+request is CPU-bound Monte Carlo that finishes inside the HTTP timeout. On
+this machine the current benchmark range is roughly 0.5-1.6s for FAST temporal
+mode, 7-14s for DEEP temporal mode, and about 1.5-3.0s for 1,000-trial
+snapshot simulations depending on venue size.
 
 ---
 
@@ -78,9 +80,9 @@ latency doesn't pay for Supabase on every turn.
 
 ### 2c. `GET /runs/:id`
 
-Read-only fetch from Supabase `runs` table. Frontend hydrates the same UI
-as a fresh run — the "Fork this scenario" button lets a viewer edit and
-re-run.
+Fetch from Supabase `runs` table. Frontend hydrates the main UI from the saved
+request/response pair so a viewer can inspect the original state, edit inputs,
+and re-run from that baseline.
 
 ---
 
@@ -90,7 +92,7 @@ The core math lives under `simulation/`:
 
 | File | Responsibility |
 |---|---|
-| `network.py` | `QueueingNetworkSolver` — 39-node G/G/s graph per venue. Erlang-C in log-space (log-sum-exp over iterative `log(a^k/k!)`). Allen-Cunneen correction `(c_a² + c_s²)/2`. Whitt QNA fixed-point iteration to propagate variance across routing matrix. |
+| `network.py` | `QueueingNetworkSolver` — venue-specific G/G/s graph per venue, currently ranging from 17 to 71 nodes. Erlang-C in log-space (log-sum-exp over iterative `log(a^k/k!)`). Allen-Cunneen correction `(c_a² + c_s²)/2`. Whitt QNA fixed-point iteration to propagate variance across routing matrix. |
 | `temporal.py` | `TemporalSimulator` — Beta-distribution arrival profiles per event type (NFL, concert, convention, …). Exponential egress with early-leaver trickle. FAST vs DEEP mode. |
 | `metrics.py` | `compute_full_metrics` — Fruin HCM6 LOS A–F, Safety Risk (crush sigmoid + flow capacity + evacuation time), Revenue Impact (concession/merch/future-ticket with NAC benchmarks), Enhanced HES (multiplicative Human Experience Score). Generates prioritized recommendations. |
 | `engine.py` | Legacy single-node Kingman — kept for unit-testing the math primitives. Not on the hot path. |
@@ -151,12 +153,12 @@ hidden defaults.
 
 ## 6. Frontend
 
-React 18 + Vite. Single-page app, three routes, zero framework bloat:
+React 18 + Vite. Single-page app, two routes, zero framework bloat:
 
 | Route | Component |
 |---|---|
 | `/` | Setup + run UI. Fetches `/scenarios` on mount and renders `ScenarioLibraryStrip`. |
-| `/runs/:id` | Hydrates a saved run via `GET /runs/:id`. Same presentation as a fresh run, with "Fork this scenario" CTA. |
+| `/runs/:id` | Hydrates a saved run via `GET /runs/:id` and reconstructs the main UI state from the persisted request/response pair. |
 
 Design system: **MONOLITH**.
 
@@ -194,7 +196,7 @@ Run the full suite:
 
 ```bash
 pytest tests/ -q
-# → 164 passed
+# -> 178 passed
 ```
 
 The intelligence tests expect `ANTHROPIC_API_KEY` to be **unset** — they

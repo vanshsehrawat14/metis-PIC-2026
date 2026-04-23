@@ -173,6 +173,27 @@ def test_simulate_temporal_fast():
     assert data["computation_time_ms"] < 5000
 
 
+def test_simulate_temporal_deep_reports_total_runtime_and_uncertainty():
+    r = client.post("/simulate/temporal", json={
+        "venue_id": "thomas_mack_center",
+        "attendance": 17000,
+        "event_type": "concert",
+        "event_duration_hours": 3.0,
+        "weather_factor": 0.2,
+        "transit_factor": 0.6,
+        "mode": "deep",
+    })
+    assert r.status_code == 200
+    data = r.json()
+    assert data["success"]
+    assert data["mode"] == "deep"
+    assert "critical_points" in data["temporal"]
+    assert "uncertainty_summary" in data["temporal"]
+    assert data["temporal"]["fast_curve_computation_time_ms"] > 0
+    assert data["temporal"]["computation_time_ms"] >= data["temporal"]["fast_curve_computation_time_ms"]
+    assert abs(data["temporal"]["computation_time_ms"] - data["computation_time_ms"]) < 0.2
+
+
 def test_allegiant_temporal_metrics_surface_peak_safety_without_criticalizing_baseline():
     r = client.post("/simulate/temporal", json={
         "venue_id": "allegiant_stadium",

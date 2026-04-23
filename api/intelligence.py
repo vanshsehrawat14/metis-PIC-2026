@@ -114,10 +114,10 @@ When translating factors, always tell the user what adjustment you're making and
 "CES is running concurrently at the Convention Center, about 2 miles north on the same Strip corridor. I'm increasing the traffic congestion factor by 0.15 to account for the additional 130,000 visitors affecting shared roadways."
 
 ## Available Venues
-You have simulation models for 16 Las Vegas venues. When the user mentions a venue by name, match it to the closest venue_id. Common aliases:
+You have simulation models for 17 Las Vegas venues. When the user mentions a venue by name, match it to the closest venue_id. Common aliases:
 - "Allegiant" / "the stadium" / "Raiders stadium" → allegiant_stadium
 - "T-Mobile" / "the arena" → t_mobile_arena
-- "The Sphere" / "MSG Sphere" → the_sphere
+- "The Sphere" / "MSG Sphere" → sphere_las_vegas
 - "MGM Grand" / "Grand Garden" → mgm_grand_garden_arena
 - "Convention Center" / "LVCC" → las_vegas_convention_center
 - "Mandalay Bay" → mandalay_bay_events_center
@@ -165,7 +165,7 @@ TOOLS = [
             "properties": {
                 "venue_id": {
                     "type": "string",
-                    "description": "Venue identifier. Must be one of the available venue IDs (e.g., 'allegiant_stadium', 't_mobile_arena', 'the_sphere').",
+                    "description": "Venue identifier. Must be one of the available venue IDs (e.g., 'allegiant_stadium', 't_mobile_arena', 'sphere_las_vegas').",
                 },
                 "attendance": {
                     "type": "integer",
@@ -223,7 +223,7 @@ TOOLS = [
                 "mode": {
                     "type": "string",
                     "enum": ["fast", "deep"],
-                    "description": "'fast' for interactive sub-second results. 'deep' for full stochastic analysis with uncertainty bands (~8 seconds). Default 'fast'.",
+                    "description": "'fast' for interactive results. 'deep' for full stochastic analysis with temporal uncertainty bands. Runtime depends on venue size and mode. Default 'fast'.",
                 },
             },
             "required": ["venue_id", "attendance", "event_type"],

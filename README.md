@@ -1,6 +1,6 @@
 # METIS INDUSTRIES — Decision Intelligence Engine
 
-> **Describe a scenario in plain English. Metis simulates it. In seconds.**
+> **Describe a scenario in plain English. Metis runs 1,000 Monte Carlo trials, resolves venue context, and returns a defensible operational answer.**
 
 Built for the **UNLV President's Innovation Challenge 2026** by **Metis Industries**.
 
@@ -52,32 +52,32 @@ api/
   engine_bridge.py            EngineBridge — parameter resolution, venue loading, graph cache
   models.py                   Pydantic request/response schemas
 simulation/
-  network.py                  QueueingNetworkSolver — Erlang-C Allen-Cunneen, 39-node graph
+  network.py                  QueueingNetworkSolver — venue-specific queueing network (17-71 nodes), Erlang-C + Allen-Cunneen + Whitt QNA
   temporal.py                 TemporalSimulator — Beta-distribution arrivals, egress, HES/SRS
   metrics.py                  compute_full_metrics() — Fruin LOS, revenue, safety, recommendations
   engine.py                   MonteCarloEngine — legacy single-node Kingman (kept for reference)
 data/
-  venues/vegas_venues.json    16 Las Vegas venue profiles with sourced capacities
+  venues/vegas_venues.json    17 Las Vegas venue profiles with confidence-tagged capacities and infrastructure
   sources/weather.py          Open-Meteo ERA5 + forecast; heat index; weather_severity
   sources/traffic.py          NDOT AADT + RTC transit; get_traffic_context()
   sources/service_rates.py    DHS/Fruin/HCM6 service rates + Kingman helper
   calibration/                Theory-grounded calibration pipeline (V2)
-tests/                        164 tests across all layers (network, temporal, metrics, API, LLM)
+tests/                        178 tests across all layers (network, temporal, metrics, API, LLM)
 ```
 
 ---
 
 ## The Simulation Engine
 
-**Queueing network** — 39-node graph per venue. Security gates, entry corridors, seating zones, concessions, restrooms, exit corridors. Each node modeled as a G/G/s queue.
+**Queueing network** — Every venue is compiled into its own queueing network, with graph size ranging from 17 to 71 nodes in the current catalog. Security gates, corridors, seating zones, concessions, restrooms, and exits are modeled as G/G/s service stations or flow links.
 
 **Erlang-C in log-space** — s=100+ servers cause factorial overflow. Log-sum-exp with iterative log(a^k/k!) avoids this. Allen-Cunneen correction adjusts for general service via (c_a² + c_s²)/2 factor.
 
 **Monte Carlo** — 1,000 correlated trials per evaluation. Weather degrades service rates *and* inflates arrival variance simultaneously. Departure variance propagates through the routing matrix via Jackson network departure theorem.
 
-**Temporal simulation** — Beta-distribution arrival profiles for 9 event types (NFL, concert, convention, etc.). Exponential egress with early-leaver trickle. Full event lifecycle in ~450ms (FAST mode) or ~8s with uncertainty bands at 8 critical time points (DEEP mode).
+**Temporal simulation** — Beta-distribution arrival profiles for 9 event types (NFL, concert, convention, etc.). Exponential egress with early-leaver trickle. FAST mode is interactive; DEEP mode adds stochastic checkpoint bands and takes several seconds on larger venues. On this machine, FAST benchmarks ranged from ~0.5s (Thomas & Mack) to ~1.6s (Allegiant), while DEEP ranged from ~7s to ~14s.
 
-**Metrics** — FruinLOS (HCM6 pedestrian density A–F), RevenueImpact (concession/merch/future-ticket with NAC benchmarks), SafetyRiskScore (crush sigmoid + flow capacity + evacuation time), EnhancedHES (multiplicative Human Experience Score).
+**Metrics** — FruinLOS (HCM6 pedestrian density A-F), RevenueImpact (concession/merch/future-ticket with NAC benchmarks), SafetyRiskScore (crush sigmoid + flow capacity + evacuation time), EnhancedHES (multiplicative Human Experience Score). Uncertainty bands are explicit on the core operational outputs (for example wait and congestion P10/P90), not every derived metric.
 
 ---
 
@@ -113,7 +113,7 @@ Claude translates real-world factors (concurrent events, road closures, demograp
 | GET | `/runs/{run_id}` | Fetch a persisted run (shareable URL backend) |
 | GET | `/scenarios` | Curated canonical scenario library |
 | GET | `/scenarios/{slug}` | Single scenario preset |
-| GET | `/venues` | All 16 Las Vegas venue profiles |
+| GET | `/venues` | All 17 Las Vegas venue profiles |
 | GET | `/venues/{venue_id}` | Venue detail + graph topology |
 | GET | `/specs` | Engine technical specification |
 | GET | `/data/sources` | Full data-source registry with freshness + provenance |
@@ -127,12 +127,16 @@ Interactive docs at **http://localhost:8000/docs**.
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — topology, request
   lifecycles, simulation math, persistence schema, frontend structure.
+- [`docs/BENCHMARKS_AND_VALIDATION.md`](docs/BENCHMARKS_AND_VALIDATION.md) — measured runtimes, historical back-test results, and model limitations.
 - [`docs/DEPLOY.md`](docs/DEPLOY.md) — end-to-end hosting walkthrough
   (Cloudflare Pages + Railway + Supabase + Sentry), ~1 hour to live URL.
 - [`docs/data_sources.md`](docs/data_sources.md) — every external data
   source with license, coverage, and which module consumes it.
 - [`docs/competitive.md`](docs/competitive.md) — positioning vs. existing
   crowd-simulation tools.
+- [`docs/PITCH_DECK_FACT_CHECK.md`](docs/PITCH_DECK_FACT_CHECK.md) — redlines for claims that need softer wording or explicit evidence.
+- [`docs/TECHNICAL_CHEAT_SHEET.md`](docs/TECHNICAL_CHEAT_SHEET.md) — formulas, data lineage, metric logic, and judge-facing technical notes.
+- [`TECHNICAL_CHEAT_SHEET.pdf`](TECHNICAL_CHEAT_SHEET.pdf) — printable PDF version of the technical cheat sheet.
 
 ## Hosting & Persistence
 
@@ -149,16 +153,16 @@ checklist.
 
 Every simulation is persisted with a `run_id` when Supabase is configured.
 The SPA reflects this in the URL as `/runs/<uuid>` — copy that URL to share
-a scenario with anyone; they'll see the exact same result page with a
-"Fork this scenario" option.
+a scenario with anyone; they'll see the same scenario state and can rerun
+from that baseline in the main UI.
 
 ---
 
 ## Venues
 
-16 Las Vegas venues with sourced capacities, gate counts, and infrastructure profiles:
+17 Las Vegas venues with sourced capacities, gate counts, and infrastructure profiles:
 
-Allegiant Stadium · T-Mobile Arena · Michelob Ultra Arena · MGM Grand Garden Arena · Dolby Live at Park MGM · Thomas & Mack Center · Orleans Arena · Las Vegas Convention Center · Mandalay Bay Convention Center · Caesars Forum · Resorts World Theatre · Alea Las Vegas · The Pearl at The Palms · The Colosseum at Caesars Palace · Encore Theater · The Sphere
+Allegiant Stadium · T-Mobile Arena · Sphere Las Vegas · Las Vegas Convention Center · Las Vegas Festival Grounds · Thomas & Mack Center · MGM Grand Garden Arena · Mandalay Bay Events Center · Caesars Palace Colosseum · Resorts World Theatre · Las Vegas Motor Speedway · Michelob Ultra Arena · Dolby Live at Park MGM · Encore Theater · The Venetian Expo · The Theater at Virgin Hotels Las Vegas · Orleans Arena
 
 All venue data includes `confidence` fields (`high` / `medium` / `low`) and provenance sources. Model confidence overall: **LOW-MEDIUM** — theory-grounded, no empirical validation from real LV events.
 
@@ -184,7 +188,7 @@ The frontend follows a precision-instrument aesthetic:
 
 This system is **theory-grounded but not empirically validated**. Service rates are from DHS crowd management standards, Fruin LOS, and HCM6. Arrival profiles are calibrated to crowd management literature. No direct queue measurement data from Las Vegas venues exists in the model.
 
-Output should be treated as decision-support intelligence, not ground truth. The system is explicit about uncertainty bands (P10/P90) on all metrics.
+Output should be treated as decision-support intelligence, not ground truth. The system is explicit about uncertainty bands on core operational outputs, and the validation docs call out where the model is weaker.
 
 ---
 

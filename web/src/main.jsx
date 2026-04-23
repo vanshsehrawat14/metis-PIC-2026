@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import * as Sentry from '@sentry/react';
 import App from './App';
 import './styles/globals.css';
@@ -28,7 +28,10 @@ if (sentryDsn) {
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <Routes>
+        <Route path="/" element={<App />} />
+        <Route path="/runs/:runId" element={<App />} />
+      </Routes>
     </BrowserRouter>
   </React.StrictMode>
 );

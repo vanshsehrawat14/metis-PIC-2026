@@ -311,14 +311,14 @@ class TestChatLoop:
         final_response = {
             "stop_reason": "end_turn",
             "content": [
-                {"type": "text", "text": "There are 16 venues available."}
+                {"type": "text", "text": "There are 17 venues available."}
             ],
         }
 
         with patch.object(mi, "_call_anthropic", side_effect=[tool_response, final_response]):
             result = run_async(mi.chat("What venues do you have?"))
 
-        assert "16 venues" in result["response"]
+        assert "17 venues" in result["response"]
         assert "get_venue_info" in result["tool_calls_made"]
 
     def test_max_iterations_cap(self, mi):

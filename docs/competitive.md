@@ -38,7 +38,7 @@ Last updated: 2026-04-10
 - Vegas-specific venue knowledge is thin (UK-centric practice)
 - No real-time operational intelligence
 
-**Where Metis differentiates:** Metis is a decision-support tool for event operators, not a regulatory sign-off product. Our delivery is instant (Monte Carlo in-browser, <1 sec), not weeks. We target venue ops managers making day-to-day decisions, not civil engineers designing stadiums. We are not competing for Green Guide submission work.
+**Where Metis differentiates:** Metis is a decision-support tool for event operators, not a regulatory sign-off product. Our delivery is browser-based and measured in seconds for typical arena-scale cases, not weeks. We target venue ops managers making day-to-day decisions, not civil engineers designing stadiums. We are not competing for Green Guide submission work.
 
 ---
 
@@ -173,7 +173,7 @@ Last updated: 2026-04-10
 | Riskpal | SaaS | ❌ (compliance docs) | ❌ | ❌ | ✅ | £50–£200/month |
 | Pathfinder (Thunderhead) | Licensed software | ✅ Egress only | ❌ | ❌ | ⚠️ | $2k–$4k/year |
 | SimWalk (Savannah) | Licensed software | ✅ High-fidelity | ❌ | ❌ | ⚠️ (needs engineer) | $10k–$25k/year |
-| **METIS** | **SaaS (browser)** | **✅ Monte Carlo + Kingman** | **✅ ERA5 + NDOT** | **✅** | **✅** | **TBD** |
+| **METIS** | **SaaS (browser)** | **✅ Monte Carlo + queueing network** | **✅ ERA5 + NDOT** | **✅** | **✅** | **TBD** |
 
 ---
 
@@ -191,13 +191,13 @@ Last updated: 2026-04-10
 
 ## Where Metis Differentiates
 
-1. **Speed-to-insight:** No other tool delivers queueing + weather + traffic + venue intelligence in a single browser session, in under 5 seconds, without CAD files or consulting engagements.
+1. **Speed-to-insight:** No other tool in this set delivers queueing + weather + traffic + venue intelligence in a single browser session without CAD files or consulting engagements.
 
 2. **External data integration:** ERA5 weather, NDOT traffic, venue profiles, and transit data are baked in. No other platform in this category does this for Las Vegas venues specifically.
 
 3. **Decision framing:** We output actionable recommendations ("add 2 security lanes" or "this staffing level has 34% breakdown probability") — not simulation videos or risk registers.
 
-4. **Las Vegas specialization:** Deep venue intelligence for the 15 major LV venues is a defensible moat. We know Allegiant Stadium's AADT corridor, the Monorail station walking distances, and F1 weekend traffic multipliers. No competitor has this baked into their product.
+4. **Las Vegas specialization:** Deep venue intelligence for 17 modeled Las Vegas venue profiles is a defensible moat. We know Allegiant Stadium's AADT corridor, Monorail walking access, and event-corridor traffic multipliers. No competitor has this baked into their product.
 
 5. **Cost:** We will be dramatically cheaper than MASS Motion or Crowd Dynamics for operational use cases. A venue operations team can afford a METIS subscription; they cannot afford a Mott MacDonald engagement for every event.
 

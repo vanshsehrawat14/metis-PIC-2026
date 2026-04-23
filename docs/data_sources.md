@@ -2,7 +2,7 @@
 
 Master list of all external data sources used in the METIS simulation platform.
 
-Last updated: 2026-04-10
+Last updated: 2026-04-22
 
 ---
 
@@ -36,7 +36,7 @@ Last updated: 2026-04-10
 | IAAM Venue Operations Manual (2007) | service_rate | International Association of Assembly Managers (now IAVM) | https://www.iavm.org/ | U.S. arena and stadium operations benchmarks | Static (industry manual) | Industry publication (IAVM membership) | Ticketing: 15–20 persons/min/turnstile (barcode). Concession: 0.8–1.2 transactions/min/register (full menu). | `data/sources/service_rates.py` |
 | Whitt, W. (1993) — Approximations for the GI/G/m Queue | service_rate | Operations Research journal | DOI: 10.1287/opre.41.3.442 | Queueing theory | Static (peer-reviewed literature) | Academic journal (INFORMS) | c_a² ≈ 1.2–1.5 for event ingress (hyper-Poisson). Used for arrival process characterization. | `data/calibration/calibration_pipeline.py` |
 | Lakens, D. (2013) — Crowd management meta-analysis | service_rate | Journal of Crowd Science | Internal citation in calibration pipeline | Human behavior adjustment | Static | Academic | Actual waits ≈ 60–80% of theoretical Kingman predictions due to adaptive behavior. Used for human_adjustment_factor = 0.70. | `data/calibration/calibration_pipeline.py` |
-| Venue Operator Official Specifications | venue | Various (MGM Resorts, AEG, Caesars, UNLV, Boyd Gaming, Genting, Wynn, MSG Entertainment, LVCVA, Virgin Hotels, Las Vegas Stadium Authority, Speedway Motorsports Inc) | See individual entries in data/venues/vegas_venues.json | 16 Las Vegas venues | Static (per-venue; updated when venues publish new specs) | Public records / press releases | Capacities marked 'high' confidence sourced from official documentation. Infrastructure (gates, security lanes) often 'medium' or 'low' confidence — estimated from comparable venues or operational guides where building plans not public. | `data/venues/vegas_venues.json`, `data/calibration/calibration_pipeline.py` |
+| Venue Operator Official Specifications | venue | Various (MGM Resorts, AEG, Caesars, UNLV, Boyd Gaming, Genting, Wynn, Sphere Entertainment, LVCVA, Virgin Hotels, Las Vegas Stadium Authority, Speedway Motorsports Inc) | See individual entries in data/venues/vegas_venues.json | 17 Las Vegas venue profiles | Static (per-venue; updated when venues publish new specs) | Public records / press releases | Capacities marked `high` or `medium` confidence sourced from official documentation, venue operator materials, or well-reported public figures. Infrastructure (gates, security lanes) is often `medium` or `low` confidence because building plans are not public for most venues. | `data/venues/vegas_venues.json`, `data/calibration/calibration_pipeline.py` |
 
 ---
 
@@ -46,10 +46,10 @@ Last updated: 2026-04-10
 |-----------|--------|
 | Weather (ERA5) | **High confidence** — reanalysis product, well-validated for Las Vegas flat terrain |
 | Traffic (NDOT AADT) | **Medium confidence** — official counts for main corridors; 2 of 6 corridors estimated |
-| Venue capacities | **High confidence** for 11/16 venues; **medium/low** for 5 (Encore Theater, Resorts World, Festival Grounds, Motor Speedway, Virgin Hotels) |
-| Gate/infrastructure counts | **Low–medium confidence** for 13/16 venues — building plans not publicly available |
+| Venue capacities | **High confidence** for 10/17 profiles; **medium confidence** for 7/17. No venue capacity in the current file is tagged `low`. |
+| Gate/infrastructure counts | **Mostly low-medium confidence**. Gate counts are `medium` for 5 venues, `low` for 10, `n/a` for The Venetian Expo, and one legacy duplicate profile (Michelob Ultra Arena) lacks structured infrastructure fields. |
 | Service rates (DHS/HCM6) | **High confidence** — peer-reviewed and regulatory sources |
-| Queue wait times | **No direct measurement** — all wait times are theory-derived (Kingman model) |
+| Queue wait times | **No direct measurement** — wait outputs are theory-derived from the queueing network and only lightly back-checked against public event reporting |
 | Transit ridership | **Medium confidence** — system totals available; per-route estimates for some routes |
 
 ---

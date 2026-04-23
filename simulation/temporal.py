@@ -643,6 +643,7 @@ class TemporalSimulator:
             max_wait = 0.0
             total_lam = 0.0
             weighted_wait = 0.0
+            queue_length_total = 0.0
             worst_los = None
             bottleneck_id = ""
             max_util = -1.0
@@ -654,13 +655,14 @@ class TemporalSimulator:
                 if node.node_type in ("security", "ticketing", "concession", "restroom"):
                     total_lam += m.arrival_rate
                     weighted_wait += m.arrival_rate * m.expected_wait_minutes
+                    queue_length_total += m.expected_queue_length
                     if m.utilization > max_util:
                         max_util = m.utilization
                         bottleneck_id = nid
                 worst_los = _worst_los(worst_los, m.fruin_los)
 
             mean_wait = weighted_wait / total_lam if total_lam > 0 else 0.0
-            cumulative_pw += mean_wait * dt  # person-minutes (approximate integral)
+            cumulative_pw += queue_length_total * dt  # person-minutes via ∫Lq(t)dt
 
             hes = self._compute_hes(nm, weather_factor)
             srs = self._compute_safety_risk(nm, int(round(on_site_attendance)))

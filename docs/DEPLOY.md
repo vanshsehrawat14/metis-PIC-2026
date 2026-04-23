@@ -122,7 +122,7 @@ All components have free tiers sufficient for the pitch window.
 5. Deploy. First build takes ~3 minutes.
 6. Verify at `https://<project>.pages.dev`:
    - landing page shows the canonical scenario strip (means Supabase is reachable)
-   - click one, press Run, confirm a Share button appears with a `/runs/<uuid>` URL
+   - click one, press Run, confirm the browser URL updates to `/runs/<uuid>`
    - open that URL in an incognito window — should render the same result
 
 SPA routing is handled by [`web/public/_redirects`](../web/public/_redirects)

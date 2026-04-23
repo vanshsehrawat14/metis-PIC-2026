@@ -80,6 +80,21 @@ def _service_rate_provenance(tier: str) -> dict:
     }
 
 
+def _tier_value(tier) -> str:
+    """Normalize Pydantic enums / strings to the canonical tier label."""
+    return getattr(tier, "value", tier) or "operational"
+
+
+def _canonical_hes(result: dict) -> float:
+    """Use the user-facing HES definition when comparing scenarios."""
+    return float(
+        result.get("metrics", {}).get("experience", {}).get(
+            "hes",
+            result.get("simulation", {}).get("hes_mean", 50.0),
+        )
+    )
+
+
 class EngineBridge:
     """
     Bridges API requests to simulation engines.
@@ -353,7 +368,7 @@ class EngineBridge:
         """Execute a full Monte Carlo simulation."""
         start = time.time()
 
-        tier = getattr(req, "service_rate_tier", "operational") or "operational"
+        tier = _tier_value(getattr(req, "service_rate_tier", "operational"))
         graph = self._get_graph(req.venue_id, tier=tier)
         weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
         transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
@@ -409,7 +424,7 @@ class EngineBridge:
         """Execute a temporal simulation (fast or deep mode)."""
         start = time.time()
 
-        tier = getattr(req, "service_rate_tier", "operational") or "operational"
+        tier = _tier_value(getattr(req, "service_rate_tier", "operational"))
         graph = self._get_graph(req.venue_id, tier=tier)
         weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
         transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
@@ -467,6 +482,9 @@ class EngineBridge:
         )
 
         elapsed = (time.time() - start) * 1000
+        if req.mode == "deep":
+            temporal_data["fast_curve_computation_time_ms"] = temporal_data.get("computation_time_ms")
+            temporal_data["computation_time_ms"] = round(elapsed, 1)
 
         return {
             "success": True,
@@ -498,10 +516,15 @@ class EngineBridge:
 
     def compare_scenarios(self, req: ScenarioCompareRequest) -> dict:
         """Run two simulations and compute the delta."""
+        if req.base.venue_id != req.venue_id or req.modified.venue_id != req.venue_id:
+            raise ValueError(
+                "ScenarioCompareRequest venue_id must match both base.venue_id and modified.venue_id."
+            )
+
         base_result = self.run_simulation(req.base)
 
         if req.graph_changes:
-            tier = getattr(req.modified, "service_rate_tier", "operational") or "operational"
+            tier = _tier_value(getattr(req.modified, "service_rate_tier", "operational"))
             graph = self._get_graph(req.venue_id, tier=tier)
             mod_graph = graph.modify(req.graph_changes)
             weather, weather_prov = self._resolve_weather(
@@ -561,6 +584,8 @@ class EngineBridge:
         from api.models import SimulationRequest
 
         tier = "operational"
+        graph = self._get_graph(req.venue_id, tier=tier)
+        node_ids = {nd.node_id for nd in graph.nodes}
         base_req = SimulationRequest(
             venue_id=req.venue_id,
             attendance=req.attendance,
@@ -577,37 +602,50 @@ class EngineBridge:
         # Build graph changes from the changes dict
         graph_changes: dict = {"disable_nodes": [], "modify_servers": {}}
         changes = req.changes
+        allowed_change_keys = {"disable_gates", "add_servers", "reduce_staffing_pct", "close_section"}
+        unknown_keys = set(changes) - allowed_change_keys
+        if unknown_keys:
+            raise ValueError(f"Unknown what-if change keys: {sorted(unknown_keys)}")
 
         if "disable_gates" in changes:
             for gate_id in changes["disable_gates"]:
+                if gate_id not in node_ids or not gate_id.startswith("gate_"):
+                    raise ValueError(f"Unknown gate id in disable_gates: {gate_id}")
                 graph_changes["disable_nodes"].append(gate_id)
                 # Also disable the paired security checkpoint
                 sec_id = gate_id.replace("gate_", "security_")
-                graph_changes["disable_nodes"].append(sec_id)
+                if sec_id in node_ids:
+                    graph_changes["disable_nodes"].append(sec_id)
 
         if "add_servers" in changes:
-            graph = self._get_graph(req.venue_id, tier=tier)
             for node_id, extra in changes["add_servers"].items():
+                if node_id not in node_ids:
+                    raise ValueError(f"Unknown node id in add_servers: {node_id}")
+                if extra < 0:
+                    raise ValueError("add_servers values must be non-negative")
                 current = graph.get_node(node_id).num_servers
                 graph_changes["modify_servers"][node_id] = current + extra
 
         if "reduce_staffing_pct" in changes:
-            graph = self._get_graph(req.venue_id, tier=tier)
             pct = changes["reduce_staffing_pct"]
+            if pct < 0 or pct >= 1:
+                raise ValueError("reduce_staffing_pct must be in [0, 1).")
             for nd in graph.nodes:
                 if nd.node_type in ("security", "ticketing", "concession", "restroom"):
                     new_s = max(1, int(nd.num_servers * (1 - pct)))
                     graph_changes["modify_servers"][nd.node_id] = new_s
 
         if "close_section" in changes:
-            graph = self._get_graph(req.venue_id, tier=tier)
             prefix = changes["close_section"]
+            matched = False
             for nd in graph.nodes:
                 if nd.node_id.startswith(prefix):
                     graph_changes["disable_nodes"].append(nd.node_id)
+                    matched = True
+            if not matched:
+                raise ValueError(f"close_section prefix matched no nodes: {prefix}")
 
         # Run modified scenario
-        graph = self._get_graph(req.venue_id, tier=tier)
         mod_graph = graph.modify(graph_changes)
         weather, weather_prov = self._resolve_weather(req.weather_factor, req.event_date, req.event_time)
         transit, transit_prov = self._resolve_traffic(req.transit_factor, req.venue_id, req.event_date, req.event_time)
@@ -661,6 +699,7 @@ class EngineBridge:
         for key in base_sim:
             if isinstance(base_sim.get(key), (int, float)) and isinstance(mod_sim.get(key), (int, float)):
                 delta[key] = mod_sim[key] - base_sim[key]
+        delta["hes"] = _canonical_hes(modified) - _canonical_hes(base)
 
         # Identify improved/degraded nodes
         improved = []
@@ -678,7 +717,7 @@ class EngineBridge:
 
         # Summary
         wait_delta = delta.get("wait_mean", 0)
-        hes_delta = delta.get("hes_mean", 0)
+        hes_delta = delta.get("hes", delta.get("hes_mean", 0))
         if wait_delta < -1:
             summary = f"Modified scenario reduces average wait by {abs(wait_delta):.1f} min."
         elif wait_delta > 1:
@@ -727,7 +766,7 @@ class EngineBridge:
             n_simulations=500,
         )
         base_result = self.run_simulation(base_req)
-        base_hes = base_result["simulation"].get("hes_mean", 50)
+        base_hes = _canonical_hes(base_result)
 
         graph = self._get_graph(req.venue_id, tier="operational")
         capacity = self._get_venue_capacity(req.venue_id)
@@ -741,6 +780,7 @@ class EngineBridge:
             test_transit = transit
             test_graph_changes: dict = {"disable_nodes": [], "modify_servers": {}}
             test_attendance = req.attendance
+            temporal_result = None
 
             if test_type == StressTestType.gate_failure:
                 # Disable 1 random gate + its security checkpoint
@@ -770,8 +810,8 @@ class EngineBridge:
                         test_graph_changes["modify_servers"][nd.node_id] = new_s
 
             elif test_type == StressTestType.mass_egress:
-                # Mass egress uses temporal engine — simulate with fast egress
-                # For simplicity in the MC framework, model as high-attendance spike
+                # Emergency release is primarily an egress problem, so this
+                # scenario gets an additional temporal pass later in the loop.
                 test_attendance = min(req.attendance, 100000)
 
             elif test_type == StressTestType.compound:
@@ -805,11 +845,20 @@ class EngineBridge:
                 weather_factor=test_weather,
                 transit_factor=test_transit,
             )
+            if test_type == StressTestType.mass_egress:
+                temporal_result = TemporalSimulator(mod_graph, dt_minutes=2.0).run_fast(
+                    total_attendance=test_attendance,
+                    event_type=req.event_type.value,
+                    event_duration_hours=3.0,
+                    weather_factor=test_weather,
+                    transit_factor=test_transit,
+                )
             metrics = compute_full_metrics(
                 network_result=raw,
+                temporal_result=temporal_result,
                 attendance=test_attendance,
                 venue_capacity=capacity,
-                weather_data={"heat_index_f": 75 + test_weather * 50, "weather_severity": test_weather},
+                weather_data=self._weather_payload(test_weather, None),
                 event_type=req.event_type.value,
             )
 
@@ -820,8 +869,14 @@ class EngineBridge:
                 mv = raw.get(key)
                 if isinstance(bv, (int, float)) and isinstance(mv, (int, float)):
                     test_delta[key] = mv - bv
+            if temporal_result is not None:
+                test_delta["wait_mean"] = (
+                    metrics.get("temporal", {}).get("peak_wait", raw.get("wait_mean", 0.0))
+                    - base_result["metrics"]["operational"]["wait_time"]["mean"]
+                )
 
-            test_hes = raw.get("hes_mean", 50)
+            test_hes = _canonical_hes({"simulation": raw, "metrics": metrics})
+            test_delta["hes"] = test_hes - base_hes
             degradation = base_hes - test_hes
             if degradation > worst_degradation:
                 worst_degradation = degradation
@@ -837,6 +892,8 @@ class EngineBridge:
                     "graph_changes": test_graph_changes if has_changes else None,
                 },
             }
+            if temporal_result is not None:
+                stress_results[test_type.value]["temporal"] = temporal_result.to_dict()
 
         # Resilience score semantics:
         #   Each row's bar shows  100 − max(0, base_hes − stressed_hes)   (i.e. "HES preserved,
@@ -923,8 +980,8 @@ class EngineBridge:
                     "pedestrian": "Fruin Level of Service (HCM6) for corridor density assessment",
                 },
                 "capabilities": [
-                    "Steady-state queueing network analysis (1000 Monte Carlo trials, ~1.8s)",
-                    "Time-resolved event simulation (arrival -> event -> egress, ~0.5s fast mode)",
+                    "Steady-state queueing network analysis (1000 Monte Carlo trials per scenario)",
+                    "Time-resolved event simulation (arrival -> event -> egress, FAST and DEEP modes)",
                     "Scenario comparison and what-if analysis",
                     "Automated stress testing (gate failure, extreme heat, transit shutdown, staffing cuts)",
                     "Safety risk scoring (crush risk, flow capacity, evacuation time)",

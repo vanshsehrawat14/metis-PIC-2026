@@ -977,6 +977,12 @@ export default function App() {
                 <div className="t-label-sm">Live Stack</div>
                 <div>FastAPI · React · Anthropic Claude via backend</div>
               </div>
+              {lastRunId ? (
+                <div className="footer-meta">
+                  <div className="t-label-sm">Replay URL</div>
+                  <div>/runs/{lastRunId}</div>
+                </div>
+              ) : null}
             </footer>
           </div>
         </>
@@ -1015,7 +1021,7 @@ function Header({ onNav, health, bootComplete }) {
     if (health) {
       return "Engine Syncing";
     }
-    return "API offline (fix CORS + VITE_API_URL)";
+    return "API offline (check CORS + VITE_API_URL)";
   })();
 
   return (
@@ -1099,9 +1105,9 @@ function SetupScreen({
             <span className="accent-copy">Get an answer.</span>
           </h1>
           <div className="setup-sub">
-            Configure a live venue scenario and run the real queueing-network backend.
-            The frontend now mirrors the supplied command-center layout while preserving
-            wait, safety, revenue, temporal, what-if, stress, and Claude-backed chat flows.
+            Configure a venue scenario and run the queueing-network backend.
+            Auto mode pulls dated weather and traffic overlays when available; manual mode
+            keeps those factors as explicit user overrides with provenance.
           </div>
         </div>
 
@@ -1121,7 +1127,7 @@ function SetupScreen({
             </div>
             <div className="setup-meta-item">
               <div className="k">Solve time</div>
-              <div className="v">~1.8s</div>
+              <div className="v">varies by venue</div>
             </div>
           </div>
           <div className="setup-note">
@@ -1140,7 +1146,7 @@ function SetupScreen({
             {venues.length === 0 ? (
               <div className="venue-empty">
                 No venues loaded from the API. If an error is shown in the red strip above, fix the API
-                URL (Vercel <code className="inline-code">VITE_API_URL</code>) and Railway CORS for this
+                URL (<code className="inline-code">VITE_API_URL</code>) and Railway CORS for this
                 site, then hard-refresh.
               </div>
             ) : null}
@@ -1267,8 +1273,8 @@ function SetupScreen({
           <>
             <div className="setup-field">
               <div className="setup-field-label">
-                <span>Weather severity</span>
-                <span className="setup-field-val">{weatherDescriptor(form.weather)} · idx {form.weather}</span>
+                <span>Weather factor</span>
+                <span className="setup-field-val">{weatherDescriptor(form.weather)} · {form.weather}% override</span>
               </div>
               <input
                 className="slider"
@@ -1288,8 +1294,8 @@ function SetupScreen({
 
             <div className="setup-field">
               <div className="setup-field-label">
-                <span>Transit quality</span>
-                <span className="setup-field-val">{transitDescriptor(form.transit)} · idx {form.transit}</span>
+                <span>Transit factor</span>
+                <span className="setup-field-val">{transitDescriptor(form.transit)} · {form.transit}% override</span>
               </div>
               <input
                 className="slider"
@@ -2262,6 +2268,41 @@ function WhatIfPreview({ attendance, eventType, graphSummary }) {
 }
 
 function ComparePanel({ form, onChange, baseConfig, capacity, loading, onRun, result }) {
+  const baselineAttendance = Math.max(baseConfig?.attendance || 1000, 100);
+  const nominalCapacity = Math.max(capacity || 0, 100);
+  const compareMaxAttendance = resolveCompareAttendanceMax(baselineAttendance, nominalCapacity);
+  const attendanceDelta = (form.attendance || 0) - baselineAttendance;
+  const loadPct = nominalCapacity > 0 ? (form.attendance / nominalCapacity) * 100 : null;
+  const overloadCount = nominalCapacity > 0 ? Math.max(0, form.attendance - nominalCapacity) : 0;
+  const attendanceHintParts = [];
+
+  if (baselineAttendance > 0) {
+    if (attendanceDelta === 0) {
+      attendanceHintParts.push("Matches baseline demand");
+    } else {
+      const deltaPrefix = attendanceDelta > 0 ? "+" : "-";
+      attendanceHintParts.push(
+        `${deltaPrefix}${formatNumber(Math.abs(attendanceDelta), 0)} vs baseline`,
+      );
+    }
+  }
+
+  if (loadPct != null) {
+    attendanceHintParts.push(`${formatNumber(loadPct, 0)}% of nominal capacity`);
+  }
+
+  if (overloadCount > 0) {
+    attendanceHintParts.push(`${formatNumber(overloadCount, 0)} above nominal capacity`);
+  } else {
+    attendanceHintParts.push("Within nominal capacity");
+  }
+
+  const attendanceHint = attendanceHintParts.join(" - ");
+  const comparePresets = [5000, 10000, 20000].map((delta) => ({
+    delta,
+    target: Math.min(compareMaxAttendance, roundAttendance(baselineAttendance + delta)),
+  }));
+
   return (
     <div className="analysis-grid">
       <div className="analysis-controls">
@@ -2276,7 +2317,7 @@ function ComparePanel({ form, onChange, baseConfig, capacity, loading, onRun, re
             <span className="setup-field-val">{eventName(form.eventType)}</span>
           </div>
           <div className="event-grid">
-            {EVENT_OPTIONS.slice(0, 4).map((option) => (
+            {EVENT_OPTIONS.map((option) => (
               <button
                 type="button"
                 key={option.id}
@@ -2294,10 +2335,34 @@ function ComparePanel({ form, onChange, baseConfig, capacity, loading, onRun, re
           label="Attendance"
           value={form.attendance}
           min={100}
-          max={Math.max(capacity || 1000, 100)}
+          max={compareMaxAttendance}
           step={500}
+          hint={attendanceHint}
           onChange={(value) => onChange((current) => ({ ...current, attendance: value }))}
         />
+        <div className="tweak-options">
+          <button
+            type="button"
+            className={`tweak-opt ${form.attendance === baselineAttendance ? "active" : ""}`}
+            onClick={() => onChange((current) => ({ ...current, attendance: baselineAttendance }))}
+          >
+            Baseline
+          </button>
+          {comparePresets.map((preset) => (
+            <button
+              type="button"
+              key={preset.delta}
+              className={`tweak-opt ${form.attendance === preset.target ? "active" : ""}`}
+              onClick={() => onChange((current) => ({ ...current, attendance: preset.target }))}
+            >
+              +{preset.delta / 1000}k
+            </button>
+          ))}
+        </div>
+        <div className="setup-field-hint">
+          Quick presets are relative to the active baseline. Overload scenarios are allowed;
+          slider max is {formatNumber(compareMaxAttendance, 0)} attendees.
+        </div>
         <SliderRow
           label="Weather"
           value={form.weather}
@@ -2409,8 +2474,8 @@ function ChatConsole({ messages, thinking, input, onInputChange, onSubmit, promp
   return (
     <div className="panel chat-panel">
       <div className="panel-head">
-        <span>▸ NL command · ask Metis</span>
-        <span>Claude via backend · scenario context attached</span>
+        <span>▸ Scenario-aware chat</span>
+        <span>Claude via backend when configured · current scenario attached</span>
       </div>
 
       <div className="chat-scroll" ref={scrollRef}>
@@ -4243,13 +4308,18 @@ function buildStressRows(stressResult) {
     return [];
   }
 
+  const baseHes =
+    stressResult.base_scenario?.metrics?.experience?.hes ??
+    stressResult.base_scenario?.simulation?.hes_mean ??
+    0;
+
   return Object.entries(stressResult.stress_results).map(([id, item]) => ({
     id,
     label: STRESS_META[id]?.label || slugToTitle(id),
     detail: STRESS_META[id]?.detail || "Stress scenario",
     resilience: clamp(
-      stressResult.base_scenario?.simulation?.hes_mean
-        ? 100 - Math.max(0, stressResult.base_scenario.simulation.hes_mean - (item.simulation?.hes_mean || 0))
+      baseHes
+        ? 100 - Math.max(0, baseHes - (item.metrics?.experience?.hes ?? item.simulation?.hes_mean ?? 0))
         : 0,
       0,
       100,
@@ -4468,6 +4538,17 @@ function recommendedAttendance(capacity) {
 
 function roundAttendance(value) {
   return Math.max(100, Math.round(value / 500) * 500);
+}
+
+function resolveCompareAttendanceMax(baseAttendance, nominalCapacity) {
+  const base = Math.max(baseAttendance || 1000, 100);
+  const capacity = Math.max(nominalCapacity || 1000, 1000);
+  const overloadHeadroom = Math.max(20000, capacity * 0.25);
+
+  return Math.min(
+    250000,
+    roundAttendance(Math.max(base + 20000, capacity + overloadHeadroom)),
+  );
 }
 
 function formatUtcClock(date) {

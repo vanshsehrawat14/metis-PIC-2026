@@ -242,7 +242,7 @@ async def data_sources():
 async def get_run(run_id: str):
     """
     Fetch a persisted simulation run by uuid. Used by the /runs/:id route in
-    the SPA to render a read-only replay of a shared scenario.
+    the SPA to hydrate the shared scenario back into the main UI state.
     """
     if not persistence.configured:
         raise HTTPException(status_code=503, detail="Persistence is not configured on this server.")

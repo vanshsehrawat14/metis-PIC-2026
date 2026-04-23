@@ -36,6 +36,11 @@ class StressTestType(str, Enum):
     compound = "compound"
 
 
+class ServiceRateTier(str, Enum):
+    operational = "operational"
+    literature = "literature"
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Request Models
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -61,8 +66,8 @@ class SimulationRequest(BaseModel):
         ),
     )
     n_simulations: Optional[int] = Field(1000, ge=100, le=5000)
-    service_rate_tier: str = Field(
-        "operational",
+    service_rate_tier: ServiceRateTier = Field(
+        ServiceRateTier.operational,
         description=(
             "Service rate calibration tier: 'operational' (default) uses empirically "
             "back-calibrated rates reflecting real-world venue throughput; 'literature' "
@@ -92,8 +97,8 @@ class TemporalRequest(BaseModel):
     gate_distribution: Optional[dict[str, float]] = None
     mode: str = Field("fast", pattern="^(fast|deep)$")
     dt_minutes: Optional[float] = Field(2.0, ge=0.5, le=10)
-    service_rate_tier: str = Field(
-        "operational",
+    service_rate_tier: ServiceRateTier = Field(
+        ServiceRateTier.operational,
         description=(
             "Service rate calibration tier: 'operational' (default) uses empirically "
             "back-calibrated rates reflecting real-world venue throughput; 'literature' "

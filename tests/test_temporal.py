@@ -274,6 +274,29 @@ class TestFastMode:
         assert r.total_egress_time_minutes > 0
         assert len(r.node_timeseries) > 0
 
+    def test_total_person_hours_waiting_matches_queue_length_integral(self, allegiant_fast_result, allegiant_graph):
+        """Waiting person-hours should integrate queue length over time."""
+        service_ids = {
+            nd.node_id
+            for nd in allegiant_graph.nodes
+            if nd.node_type in ("security", "ticketing", "concession", "restroom")
+        }
+        dt_minutes = (
+            allegiant_fast_result.time_steps[1].t_minutes - allegiant_fast_result.time_steps[0].t_minutes
+        )
+        manual_person_hours = sum(
+            sum(
+                step.node_metrics[nid].expected_queue_length
+                for nid in service_ids
+                if nid in step.node_metrics
+            ) * (dt_minutes / 60.0)
+            for step in allegiant_fast_result.time_steps
+        )
+        assert allegiant_fast_result.total_person_hours_waiting == pytest.approx(
+            manual_person_hours,
+            rel=1e-6,
+        )
+
     def test_fast_mode_to_dict(self, allegiant_fast_result):
         """to_dict should produce a JSON-serializable dict."""
         d = allegiant_fast_result.to_dict()

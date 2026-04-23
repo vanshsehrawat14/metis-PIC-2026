@@ -417,17 +417,17 @@ def run_event_backtest(
 
     # ── Qualitative notes ─────────────────────────────────────────────────────
     doc_mid = (doc_min + doc_max) / 2 if (doc_min is not None and doc_max is not None) else None
-    primary_val = temp_peak if temp_peak is not None else pred_mean
+    primary_val = pred_mean
     direction = ""
     if doc_mid is not None:
-        if primary_val < doc_min:
+        if overlap:
+            direction = (f"[{primary_method}] Predicted P10-P90 interval overlaps the documented range.")
+        elif primary_val < doc_min:
             direction = (f"[{primary_method}] Model UNDER-PREDICTS by "
                          f"{doc_min - primary_val:.1f}-{doc_max - primary_val:.1f} min.")
         elif primary_val > doc_max:
             direction = (f"[{primary_method}] Model OVER-PREDICTS by "
                          f"{primary_val - doc_max:.1f}-{primary_val - doc_min:.1f} min.")
-        else:
-            direction = (f"[{primary_method}] Predicted peak falls within documented range.")
 
     comparison_notes = (
         f"{direction} "
@@ -494,7 +494,7 @@ def run_event_backtest(
             "hes": hes,
             "fruin_worst": full.get("fruin", {}).get("worst_grade"),
             "top_recommendations": [
-                r.get("recommendation", "") for r in
+                r.get("action", "") for r in
                 full.get("recommendations", [])[:3]
             ],
         },
@@ -635,9 +635,17 @@ def main():
     }
 
     report_path = Path(__file__).parent / "backtest_report.json"
-    with open(report_path, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2)
-    print(f"  Report saved -> {report_path}")
+    try:
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(
+                report,
+                f,
+                indent=2,
+                default=lambda value: value.item() if hasattr(value, "item") else str(value),
+            )
+        print(f"  Report saved -> {report_path}")
+    except Exception as exc:
+        print(f"  Report write skipped -> {report_path} ({type(exc).__name__}: {exc})")
 
     # ── Print summary ─────────────────────────────────────────────────────────
     print_summary_table(records)
