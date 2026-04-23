@@ -3658,7 +3658,8 @@ button {
   }
 
   .run-bar {
-    top: 92px;
+    /* Keep the sticky run bar flush under the ticker on mobile. */
+    top: 0;
     flex-wrap: wrap;
   }
 
