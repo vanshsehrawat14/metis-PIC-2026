@@ -107,7 +107,7 @@ from data.sources.traffic_live import get_live_congestion as _live_congestion
 # Normalized hourly traffic load (0-1) for Las Vegas.
 # Source: derived from NDOT standard diurnal distribution for urban arterials
 # (Nevada DOT Traffic Data Collection Handbook, Appendix D — Las Vegas MSA profile)
-# and validated against pipeline.py traffic_stress() function peaks.
+# and aligned with the legacy pipeline.py traffic_stress() peak shape.
 # Values represent fraction of daily AADT occurring in each hour × 24
 # (so sum ≈ 24 if uniform, skewed toward peaks in practice).
 _DIURNAL_FRACTION: list[float] = [

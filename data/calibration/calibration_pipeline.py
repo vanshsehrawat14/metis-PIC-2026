@@ -1,19 +1,19 @@
 """
-data/calibration/calibration_pipeline.py — Upgraded calibration pipeline.
+data/calibration/calibration_pipeline.py — Offline calibration / audit helper.
 
-Constructs a theory-grounded calibration of the METIS simulation engine using:
+Constructs a theory-grounded calibration note for a simplified single-node
+queueing approximation using:
   1. Open-Meteo ERA5 weather data (2022-2024) — real measured/reanalysis data
   2. NDOT traffic corridor counts — real public traffic counts
   3. Published service rate parameters (DHS, Fruin, HCM6) — literature-sourced
   4. Venue profiles from data/venues/vegas_venues.json — sourced public records
 
-IMPORTANT: This calibration does NOT use directly measured queue times from any
+IMPORTANT: This helper does NOT use directly measured queue times from any
 Las Vegas venue — such data does not exist in the public domain. Instead, we:
-  a. Derive theoretically expected wait times from the Kingman G/G/1 model using
+  a. Derive theoretically expected wait times from a Kingman-style helper using
      literature service rates.
-  b. Fit adjustment weights that map theoretical predictions to operationally
-     plausible ranges (accounting for human behavior deviation from Poisson
-     assumptions, adaptive staffing, crowd self-regulation).
+  b. Assemble low-confidence planning coefficients that map those theoretical
+     predictions toward operationally plausible ranges.
   c. Document exactly what is sourced vs. assumed in the audit report.
 
 Outputs:
@@ -146,7 +146,7 @@ def _theory_wait_minutes(
 
     Returns dict with wait_min, utilization, is_stable, and all inputs.
     """
-    db = ServiceRateDatabase()
+    db = ServiceRateDatabase(tier="literature")
     arrival_rate = (attendance * PEAK_HOUR_ARRIVAL_FRACTION) / (entry_window_hr * 0.5)
     # Peak-hour arrival rate: PEAK_HOUR_ARRIVAL_FRACTION of total in 30 min → × 2 for hourly rate
     total_lanes = n_gates * lanes_per_gate
@@ -288,7 +288,7 @@ def build_calibration_dataset(venues: list[dict]) -> list[dict]:
 
 def fit_adjustment_weights(records: list[dict]) -> dict:
     """
-    Fit the 5 engine adjustment weights from the theoretical calibration dataset.
+    Assemble the five planning coefficients from the theoretical calibration dataset.
 
     The weights bridge: theory (Kingman model) → operationally realistic values.
     Human factors not in the model:
@@ -297,10 +297,11 @@ def fit_adjustment_weights(records: list[dict]) -> dict:
       - Pre-screening: clear bags, have tickets ready (reduces c_s²)
       - Seasonal adaptation: staff more experienced in summer (heat events common)
 
-    Empirical adjustment direction (sourced from operations research):
-      Actual waits ≈ 0.60-0.80 × theoretical Kingman prediction for organized events.
-      Source: Lakens (2013) crowd management meta-analysis; Thompson & Marchant (1994)
-              "A relational database for crowd management" (industry benchmark study).
+    Human-adjustment direction (heuristic, not venue-measured):
+      Actual waits are often lower than raw Kingman predictions once adaptive
+      staffing, patron self-sorting, and operational intervention are taken into
+      account. We therefore carry a low-confidence scalar in the middle of a
+      broad planning range rather than claiming a venue-specific empirical fit.
     """
     if not records:
         return {}
@@ -351,7 +352,7 @@ def fit_adjustment_weights(records: list[dict]) -> dict:
 
     # ── Human adjustment factor ────────────────────────────────────────────────
     # Actual wait ≈ theoretical × 0.70 due to adaptive behavior.
-    # Source: Lakens (2013); Thompson & Marchant (1994). Conservative estimate.
+    # This is an internal planning heuristic, not a published Las Vegas estimate.
     human_adjustment_factor = 0.70
 
     return {
@@ -437,10 +438,10 @@ def run_calibration() -> tuple[dict, dict]:
         "schema_version"  : "2.0",
         "generated"       : datetime.now(timezone.utc).isoformat(),
         "calibration_method": (
-            "Theory-derived: Kingman G/G/1 queueing model with literature service rates "
-            "(DHS 2018, Fruin 1993, HCM6 2016). Adjustment weights fitted to bridge "
-            "theoretical prediction to operationally realistic values. "
-            "No direct measurement data from Las Vegas venues used."
+            "Theory-derived offline helper: single-node Kingman-style queueing "
+            "approximation with literature service rates (DHS 2018, Fruin 1993, "
+            "HCM6 2016). Coefficients are planning heuristics, not runtime-fitted "
+            "weights from venue measurements. No direct Las Vegas queue data used."
         ),
         "data_sources": {
             "weather" : era5_summary["source"],
@@ -476,7 +477,7 @@ def run_calibration() -> tuple[dict, dict]:
         "limitations": [
             "No direct measurement of queue times at any Las Vegas venue — calibration is theory-grounded, not empirically validated.",
             "Gate counts for many venues are medium/low confidence estimates (see data/venues/vegas_venues.json).",
-            "Human adjustment factor (0.70) derived from literature, not Las Vegas-specific measurement.",
+            "Human adjustment factor (0.70) is a low-confidence internal planning heuristic, not Las Vegas-specific measurement.",
             "Service rates are literature medians; actual venue-level rates depend on staff training, layout, and equipment.",
             "Weather effects on throughput are extrapolated from DHS summer event guidance, not locally measured.",
             "Traffic model uses AADT baseline + synthetic diurnal profile; event-day multipliers are estimates.",
@@ -499,8 +500,8 @@ def _build_audit_report(
         "pedestrian_los_e"              : {"value": "0.5 m/s at 2.17 p/m²", "source": "HCM6 Chapter 24", "confidence": "high"},
         "heat_advisory_threshold"       : {"value": "HI ≥ 105°F", "source": "NWS Heat Index Chart", "confidence": "high"},
         "c_a_squared_arrivals"          : {"value": C_A_SQUARED, "source": "Whitt (1993), Operations Research", "confidence": "medium"},
-        "human_adjustment_factor"       : {"value": 0.70, "source": "Lakens (2013); Thompson & Marchant (1994)", "confidence": "low",
-                                           "notes": "Not Las Vegas-specific. Wide range in literature (0.55-0.85)."},
+        "human_adjustment_factor"       : {"value": 0.70, "source": "Metis planning heuristic anchored to a conservative 0.55-0.85 adjustment range", "confidence": "low",
+                                           "notes": "Not Las Vegas-specific. Not fit to venue logs or scanner data."},
     }
 
     assumed_params = {

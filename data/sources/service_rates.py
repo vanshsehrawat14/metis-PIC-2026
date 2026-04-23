@@ -48,8 +48,8 @@ _DB["security_magnetometer_only"] = {
     "c_s_squared_range": (0.4, 0.6),
     "source"      : (
         "DHS (2018), 'Best Practices for Venue Security Screening', Table 2-1. "
-        "Also cited in Fruin (1993) crowd management chapter as 300 p/lane/hr baseline. "
-        "Validated operationally at NFL/MLB venues per IAAM 2007."
+        "Also consistent with conservative venue-screening planning guidance in "
+        "Fruin-era crowd management literature."
     ),
     "confidence"  : "high",
     "notes"       : (
@@ -115,8 +115,8 @@ _DB["ticketing_barcode_scan"] = {
     "c_s_squared_range": (0.10, 0.20),
     "source"      : (
         "IAAM Venue Operations Manual (2007), Section 4.3: Ticketing throughput benchmarks. "
-        "Also: Ticketmaster/AXS turnstile throughput specifications, cited in venue "
-        "design literature (Populous Architecture, 2015 white paper on stadium ingress)."
+        "Operational notes in venue-design literature support the same order of magnitude, "
+        "but the IAAM benchmark is the primary cited basis here."
     ),
     "confidence"  : "high",
     "notes"       : (

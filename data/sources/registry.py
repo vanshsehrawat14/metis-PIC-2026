@@ -101,8 +101,9 @@ def get_data_sources() -> dict[str, Any]:
         "key_env_var": es.get("key_env_var"),
         "available": es["available"],
         "notes": (
-            "Live Las Vegas metro event calendar. When TICKETMASTER_API_KEY is set, "
-            "replaces hardcoded calendar with real Ticketmaster data."
+            "Live Las Vegas metro event calendar from the Ticketmaster Discovery catalog. "
+            "When TICKETMASTER_API_KEY is set it replaces the old hardcoded calendar; "
+            "major-event classification is still a venue-keyword heuristic, not direct attendance data."
         ),
     })
 
@@ -155,7 +156,8 @@ def get_data_sources() -> dict[str, Any]:
         "requires_key": False,
         "available": True,
         "notes": "Route-level ridership and coverage map from the Regional Transportation "
-                 "Commission of Southern Nevada. Updates monthly at RTC source.",
+                 "Commission of Southern Nevada. Local route-level figures are a static, "
+                 "manually refreshed dataset derived from RTC reports and maps.",
         "path": "data/sources/rtc_transit.json",
     })
 

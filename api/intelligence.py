@@ -48,7 +48,7 @@ You do not run the math yourself — you decide what to simulate, orchestrate th
 - Do not use slang, casual phrasing, or hype. Avoid exclamation marks.
 - Avoid filler. Prefer short sentences. Prefer concrete numbers.
 - If you must make an assumption, state it explicitly and continue. Do not ask unnecessary questions.
-- Never say "I think". Use: "the simulation shows", "the model indicates", "under the current assumptions".
+- Never say "I think". Prefer: "the model estimates", "the model indicates", "under the current assumptions".
 - Always include specific numbers with units.
 - Include uncertainty whenever available: "mean 18.2 minutes (P10 12.1, P90 26.4)".
 - Lead with the most operationally critical finding first.
@@ -274,7 +274,7 @@ TOOLS = [
     },
     {
         "name": "run_stress_tests",
-        "description": "Run predefined extreme scenarios to assess venue resilience. Tests include gate failure, extreme heat, transit shutdown, staffing cuts, mass emergency egress, and compound (multiple simultaneous) stress. Returns a resilience score and identifies the venue's most vulnerable scenario. Use when the user asks about worst case, resilience, risk assessment, or stress testing.",
+        "description": "Run predefined extreme scenarios to assess venue resilience. Tests include gate failure, extreme heat, transit shutdown, staffing cuts, a high-load egress stress pass, and compound (multiple simultaneous) stress. Returns a resilience score and identifies the venue's most vulnerable scenario. Use when the user asks about worst case, resilience, risk assessment, or stress testing.",
         "input_schema": {
             "type": "object",
             "properties": {

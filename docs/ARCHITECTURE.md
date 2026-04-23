@@ -139,11 +139,11 @@ All implemented under `data/sources/`, each exposing a uniform
 
 | Module | What it fetches | Failure mode |
 |---|---|---|
-| `weather.py` | Open-Meteo ERA5 (history) + forecast (≤16 days). | Climatology fallback (NOAA normals) for far-future dates. |
+| `weather.py` | Open-Meteo ERA5 (history) + forecast (≤16 days). | Same-day climatology fallback from archived Open-Meteo history for far-future dates; NOAA normals are calibration-only fallback data. |
 | `holidays_live.py` | Nager.Date public holidays. | Cached last-good → static US federal fallback (built-in). |
-| `events_live.py` | Ticketmaster Discovery concurrent Las Vegas events. | Returns `available=false`; no fabrication. |
+| `events_live.py` | Ticketmaster Discovery concurrent Las Vegas events. | Returns `available=false` when the key is absent; major-event labeling is a venue-keyword heuristic, not attendance truth. |
 | `traffic.py` | NDOT AADT + RTC transit baselines. | Static registry fallback with confidence flags. |
-| `traffic_live.py` | Google Routes v2 `duration_in_traffic` vs `staticDuration` from two LV anchor origins. Cached 10 min. | Returns `available=false` + precise `reason` when `GOOGLE_ROUTES_API_KEY` is absent; static AADT layer still drives the overlay. |
+| `traffic_live.py` | Google Routes v2 route-duration proxy (`duration` vs `staticDuration`) from two LV anchor origins. Cached 10 min. | Returns `available=false` + precise `reason` when `GOOGLE_ROUTES_API_KEY` is absent; static AADT layer still drives the overlay. |
 | `service_rates.py` | Literature + operational service rates. | N/A — bundled with repo. |
 
 Every piece of data shown in the UI carries a `provenance` block. No
@@ -184,19 +184,21 @@ is silent.
 
 ```
 tests/
-├── test_network.py            Erlang-C + QNA variance math
-├── test_temporal.py           Beta arrivals, egress, HES/SRS
+├── test_api.py                FastAPI endpoints and provenance plumbing
+├── test_demand.py             Ticket-price turnout feasibility
+├── test_intelligence.py       LLM tool-use loop and error paths
 ├── test_metrics.py            Fruin LOS, revenue, recommendations
-├── test_engine_bridge.py      Parameter resolution, graph caching
-├── test_api.py                FastAPI endpoints (TestClient)
-└── test_intelligence.py       LLM tool-use loop, error paths
+├── test_network.py            Erlang-C + QNA variance math
+├── test_persistence.py        Saved-run hydration and route recovery
+├── test_provenance.py         Live-vs-cached provenance guarantees
+└── test_temporal.py           Beta arrivals, egress, HES/SRS
 ```
 
 Run the full suite:
 
 ```bash
 pytest tests/ -q
-# -> 178 passed
+# -> 190 passed
 ```
 
 The intelligence tests expect `ANTHROPIC_API_KEY` to be **unset** — they

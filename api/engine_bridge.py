@@ -884,8 +884,8 @@ class EngineBridge:
                         test_graph_changes["modify_servers"][nd.node_id] = new_s
 
             elif test_type == StressTestType.mass_egress:
-                # Emergency release is primarily an egress problem, so this
-                # scenario gets an additional temporal pass later in the loop.
+                # This is a high-load egress stress pass on the existing exit
+                # topology, so it gets an additional temporal pass later.
                 test_attendance = min(req.attendance, 100000)
 
             elif test_type == StressTestType.compound:

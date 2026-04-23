@@ -362,7 +362,7 @@ DATA_SOURCE_ENTRY = {
     "data_type"         : "Hourly ERA5 reanalysis: temperature, humidity, precipitation, wind, weather code",
     "temporal_coverage" : "2022-01-01 to 2024-12-31 (3 full years)",
     "spatial_resolution": "0.25° × 0.25° grid (~25 km); interpolated to point (36.17, -115.14)",
-    "update_frequency"  : "Historical archive updated with ~5-day lag; forecast API updated 4×/day",
+    "update_frequency"  : "Historical archive updated daily with ~5-day lag; forecast API refresh cadence is model-dependent (typically hourly to 6-hourly)",
     "license"           : "CC BY 4.0 (Open-Meteo); underlying ERA5 data: Copernicus Climate Data Store",
     "retrieval_date"    : "2026-04-10",
     "variables_used"    : ["temperature_2m", "relative_humidity_2m", "precipitation",

@@ -23,7 +23,7 @@ revenue, weather overlays, and every sentence in a derivation panel.
 |------|------------|--------------------------------|
 | **Measured or fetched** | Live or cached API responses, published datasets, standards text we cite verbatim | **Highest weight** for “what the world is doing right now” when fresh. Must appear in `data/sources/registry` and/or `docs/data_sources.md` with URL, license, and freshness. |
 | **Physics / OR / standards** | Erlang-C, Allen–Cunneen, Fruin LOS, NFPA references, HCM6 midpoints | **Highest weight** for “how crowds and queues behave.” Cite the identity in the derivation sheet; link literature in registry where applicable. |
-| **Benchmarks and heuristics** | NAC-style spend midpoints, τ spend-tier from ticket price, HES exponents, revenue attach rates | **Explicitly labeled** as industry midpoints or calibrated heuristics—never as empirical truth from the user’s P&L. Exposed in `metrics.*.provenance` and in copy as “benchmark” / “heuristic.” |
+| **Benchmarks and heuristics** | NAC-style spend midpoints, turnout-feasibility elasticity by ticket price, τ spend-tier from ticket price, HES exponents, revenue attach rates | **Explicitly labeled** as industry midpoints or calibrated heuristics—never as empirical truth from the user’s P&L. Exposed in `metrics.*.provenance` and in copy as “benchmark” / “heuristic.” |
 
 **Rule:** If it is not in one of the rows above, it is a **gap**—say so
 in limitations (see revenue `provenance.limitations` as the pattern).
@@ -55,6 +55,7 @@ different days. Three layers bound every run:
 |-------|------------------|----------------|
 | **Venue** (`venue_id`) | Topology: gates, security, corridors, capacities, routing | `data/venues/vegas_venues.json` → `VenueGraph` |
 | **Event type** (`event_type`) | Arrival **window length** and **Beta(α,β)** ingress curve; egress decay κ; peak-hour λ for MC | `simulation/network.py` (`PEAK_ARRIVAL_WINDOW_HOURS`), `simulation/temporal.py` (`ArrivalProfile.EVENT_PROFILES`) |
+| **Ticket price** (`avg_ticket_price`) | **Price-feasible turnout ceiling** before queueing and revenue math run | `simulation/demand.py` → `metrics.demand.provenance` |
 | **Event type** (revenue) | **Category priors** on NAC/Technomic F&B and merch *midpoints* (theater vs NFL vs trade show) | `simulation/metrics.py` → `revenue.provenance.event_type_context` |
 | **Clock / calendar** (`event_date`, `event_time`) | Weather, traffic, holiday overlays | `api/engine_bridge.py` |
 

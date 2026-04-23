@@ -36,7 +36,7 @@ Last updated: 2026-04-10
 - Slow delivery (weeks to months for a project)
 - Expensive for operational/planning use cases that don't require regulatory sign-off
 - Vegas-specific venue knowledge is thin (UK-centric practice)
-- No real-time operational intelligence
+- No current public-context overlays
 
 **Where Metis differentiates:** Metis is a decision-support tool for event operators, not a regulatory sign-off product. Our delivery is browser-based and measured in seconds for typical arena-scale cases, not weeks. We target venue ops managers making day-to-day decisions, not civil engineers designing stadiums. We are not competing for Green Guide submission work.
 
@@ -199,6 +199,6 @@ Last updated: 2026-04-10
 
 4. **Las Vegas specialization:** Deep venue intelligence for 17 modeled Las Vegas venue profiles is a defensible moat. We know Allegiant Stadium's AADT corridor, Monorail walking access, and event-corridor traffic multipliers. No competitor has this baked into their product.
 
-5. **Cost:** We will be dramatically cheaper than MASS Motion or Crowd Dynamics for operational use cases. A venue operations team can afford a METIS subscription; they cannot afford a Mott MacDonald engagement for every event.
+5. **Cost:** We expect to be materially cheaper than MASS Motion or Crowd Dynamics for operational use cases. A venue operations team can plausibly afford a METIS subscription; a bespoke consulting engagement for every event is a much higher-cost model.
 
-6. **Uncertainty quantification:** Monte Carlo output with explicit confidence intervals is our differentiator vs. deterministic tools (Riskpal, workforce schedulers). We show the distribution, not just a point estimate.
+6. **Uncertainty quantification:** Monte Carlo output with percentile bands on core metrics is our differentiator vs. deterministic tools (Riskpal, workforce schedulers). We show the distribution, not just a point estimate.

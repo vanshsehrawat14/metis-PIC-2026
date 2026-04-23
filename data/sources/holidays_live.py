@@ -134,7 +134,7 @@ def fetch_us_holidays(year: int) -> dict:
     cached = _load_cache(year)
     if cached is not None:
         cache_age = int(time.time() - _cache_path(year).stat().st_mtime)
-        cached = {**cached, "live": True, "fetched_fresh": False, "cache_age_s": cache_age}
+        cached = {**cached, "live": False, "fetched_fresh": False, "cache_age_s": cache_age}
         _MEM_CACHE[year] = cached
         return cached
 

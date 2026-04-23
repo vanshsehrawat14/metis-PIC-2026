@@ -1,11 +1,9 @@
 """
 data/sources/traffic_live.py — Google Routes API live traffic overlay.
 
-Fills the biggest "live data" gap in the Metis pitch: turns the static
-NDOT AADT + diurnal-curve base layer into a forecast that reflects the
-ACTUAL congestion Google is seeing on the access corridor in the last
-few minutes.  Judges can ask "is I-15 backed up right now?" and get a
-real answer.
+Adds a live traffic overlay on top of the static NDOT AADT + diurnal base
+layer using Google Routes travel-time ratios. This is a live route-duration
+proxy, not a direct roadway sensor feed, and it is cached for 10 minutes.
 
 Endpoint:
   POST https://routes.googleapis.com/directions/v2:computeRoutes
@@ -32,7 +30,7 @@ Auth:
 Cache:
   In-memory + on-disk (10 min TTL), keyed by (venue_id, 10-min time bucket).
   Routes are expensive (~$5/1k @ preferred routing); the cache keeps demo
-  + production costs trivial without hiding real-time variation.
+  + production costs trivial without hiding short-horizon variation.
 """
 
 from __future__ import annotations

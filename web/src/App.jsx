@@ -59,7 +59,7 @@ const STRESS_META = {
   },
   mass_egress: {
     label: "Mass Egress",
-    detail: "Emergency release profile across the full venue",
+    detail: "High-load egress stress pass on the current exit topology",
   },
   compound: {
     label: "Compound Event",
@@ -2830,9 +2830,9 @@ function DataSourcesCard({ dataSources, provenance }) {
 
   return (
     <div className="panel math-card math-card--wide">
-      <div className="t-label accent">Data sources · live provenance</div>
+      <div className="t-label accent">Data sources · source-tagged provenance</div>
       <div className="math-formula">
-        Every number the engine consumes is traced to an authoritative source.
+        Every surfaced input is labeled by source class and provenance.
         Live API calls are flagged <span className="badge badge-live inline">LIVE</span>,
         peer-reviewed constants are flagged <span className="badge badge-dataset inline">LITERATURE</span>,
         and silent fallbacks are flagged <span className="badge badge-fallback inline">FALLBACK</span>.
@@ -3933,7 +3933,7 @@ function SolveSheet({ simulationResult }) {
           Monte-Carlo gives us a mean estimator whose standard error shrinks like
           1/√N.  N = {formatNumber(trials, 0)} gives a relative SE bound of roughly
           {" "}<strong>{(seBound * 100).toFixed(2)}%</strong> on bounded quantities — enough resolution to
-          distinguish a 1-minute wait change at 90% confidence.  Running wider isn&apos;t
+          materially reduce estimator noise on headline outputs. Running wider isn&apos;t
           free: it scales linearly in wall time, which is what this metric tracks.
         </WBProse>
       </WBSection>
