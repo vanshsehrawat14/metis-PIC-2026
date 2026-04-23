@@ -1,16 +1,36 @@
 # Metis Technical Cheat Sheet
 
-Reviewed on 2026-04-22 for the UNLV President's Innovation Challenge.
+Reviewed on 2026-04-23 for the UNLV President's Innovation Challenge.
 
 PDF version: `TECHNICAL_CHEAT_SHEET.pdf` at the repo root.
 
-This is the fast study guide for tomorrow. It is written in two layers:
+This is the fast study guide for today. It is written in two layers:
 
 - Intuition: what the model is doing in plain English
 - Technical: the formula or implementation rule that actually drives the output
 
 Use this as the canonical answer sheet for math, logic, data lineage, accuracy,
 and product scope.
+
+## 0. Game-Day Redlines
+
+Say:
+
+- "1,000 Monte Carlo trials per scenario"
+- "Core operational outputs like wait and congestion carry uncertainty bands"
+- "Operational service-rate defaults are informed by public event reporting and literature"
+- "The math engine is the product; the LLM is a tool-calling narrator on top"
+- "This is decision support, not ground truth or regulatory sign-off"
+
+Do not say:
+
+- "1,000 scenarios in seconds"
+- "Every recommendation has a confidence band"
+- "Under two seconds" without naming the benchmark case
+- "Validated against venue-owned scanner logs"
+- "No legal obstacles"
+- "Makes the next Astroworld impossible"
+- Any named pilot, LOI, venue conversation, TAM/SAM/SOM, or startup-cost figure unless you have separate evidence in hand
 
 ## 1. The Shortest Truthful Description
 
@@ -25,6 +45,21 @@ and optional overrides into:
 - scenario compare, what-if, and stress-test results
 
 It is theory-grounded, not ground truth.
+
+## 1.1 Tech Stack And Why
+
+- Frontend: React 18 + Vite SPA on Cloudflare Pages for fast demo UX and simple static hosting
+- Backend: FastAPI on Railway for one-process deployment and explicit typed API contracts
+- Simulation engine: Python queueing network + Monte Carlo + temporal lifecycle model because the math is the core product
+- LLM layer: Claude as a tool-calling narrator only; it does not invent the math or overwrite engine outputs
+- Persistence: Supabase for saved runs, conversations, and scenario library
+
+If a judge asks "why this stack?":
+
+- React/Vite gives a fast browser demo with low deployment friction
+- FastAPI keeps the backend explicit and auditable
+- Python is the right place for queueing, Monte Carlo, and scientific logic
+- Supabase is enough persistence for share links and chat memory without building auth infrastructure first
 
 ## 2. What Goes Into A Run
 
@@ -164,6 +199,7 @@ Technical:
 
 - Corridor density:
   `density = Lq / area`
+- This is currently a queue-density proxy, not a full spatial occupancy model
 - Fruin thresholds:
   - A: `< 0.31 p/m^2`
   - B: `0.31-0.43`
@@ -227,7 +263,7 @@ Technical:
 Modes:
 
 - `fast`: deterministic lifecycle pass
-- `deep`: fast pass plus Monte Carlo sweeps at critical lifecycle checkpoints
+- `deep`: fast pass plus Monte Carlo sweeps at arrival-phase critical checkpoints, where the snapshot approximation is strongest
 
 Why it matters:
 
@@ -355,7 +391,7 @@ How to explain it:
 
 - NDOT AADT corridor baselines
 - RTC transit context
-- Operational service-rate back-calibration from public-event reporting
+- Operational service-rate defaults informed by public-event reporting and literature upper bounds
 
 ### Weakest Inputs
 
@@ -377,13 +413,21 @@ Metis deliberately separates:
 
 That separation is not cosmetic. It is how the system stays honest.
 
+### Why These Sources
+
+- Open-Meteo: public forecast + historical weather with no proprietary contract required
+- NDOT and RTC: official local traffic and transit baselines for Las Vegas access context
+- Venue operator specs and public venue documents: best public source for capacities and infrastructure assumptions
+- DHS, Fruin, HCM6, and IAAM-style references: citable queueing and crowd-management benchmarks when venue-owned throughput logs do not exist
+- Ticketmaster and Nager.Date: lightweight public overlays for concurrent events and holidays
+
 ## 6. Accuracy And Limits
 
 ### What We Can Defend
 
 - Better fit for stadium and arena ingress than for convention registration
 - Explicit uncertainty on core operational outputs
-- Strong provenance story
+- Clear provenance on venue, weather, traffic, service-rate, and demand inputs
 - Useful operational ranking of bottlenecks and deltas
 
 ### What We Cannot Defend
