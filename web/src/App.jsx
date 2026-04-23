@@ -2134,6 +2134,12 @@ function WhatIfPanel({
         <button className="btn run-whatif-btn" onClick={onRun}>
           {loading ? "Running…" : "Run what-if"}
         </button>
+
+        <PerturbationRunCard
+          attendanceLabel={attendanceLabel}
+          graphSummary={graphSummary}
+          staffedNodeCount={staffedNodeCount}
+        />
       </div>
 
       <div className="analysis-results">
@@ -2675,32 +2681,86 @@ function MathPanel({ simulationResult, temporalResult, specs, dataSources }) {
         </table>
       </div>
 
-      <div className="panel math-card math-card--wide spec-sheet">
-        <div className="spec-sheet-head">
-          <div className="spec-sheet-title">
-            <span className="t-label accent">Engine specification</span>
-            <span className="spec-sheet-version">Metis Decision Intelligence · v{specs?.version || "—"}</span>
-          </div>
-          <div className="spec-sheet-meta">
-            <span className="spec-meta-cell">
-              <span className="spec-meta-n">{Object.keys(specs?.methodology || {}).length}</span>
-              <span className="spec-meta-k">models</span>
-            </span>
-            <span className="spec-meta-cell">
-              <span className="spec-meta-n">{(specs?.capabilities?.length ?? 0)}</span>
-              <span className="spec-meta-k">capabilities</span>
-            </span>
-            <span className="spec-meta-cell">
-              <span className="spec-meta-n">{(specs?.data_sources?.length ?? 0)}</span>
-              <span className="spec-meta-k">data sources</span>
-            </span>
-          </div>
+      <EngineSpecCard specs={specs} />
+    </div>
+  );
+}
+
+function EngineSpecCard({ specs }) {
+  const methodology = specs?.methodology || {};
+  const capabilities = specs?.capabilities || [];
+  const limitations = specs?.limitations || [];
+  const dataSources = specs?.data_sources || [];
+
+  return (
+    <div className="panel math-card engine-spec-card">
+      <div className="engine-spec-head">
+        <div className="engine-spec-title">
+          <span className="t-label accent">Engine specification</span>
+          <span className="engine-spec-version">Metis Decision Intelligence · v{specs?.version || "—"}</span>
         </div>
-        <div className="spec-grid spec-grid--wide">
-          <SpecBlock title="Methodology" items={Object.values(specs?.methodology || {})} />
-          <SpecBlock title="Capabilities" items={specs?.capabilities || []} />
-          <SpecBlock title="Limitations" items={specs?.limitations || []} />
-          <SpecBlock title="Data sources" items={specs?.data_sources || []} />
+        <div className="engine-spec-meta">
+          <span className="engine-spec-chip">
+            <span className="engine-spec-chip-n">{Object.keys(methodology).length}</span>
+            <span className="engine-spec-chip-k">models</span>
+          </span>
+          <span className="engine-spec-chip">
+            <span className="engine-spec-chip-n">{capabilities.length}</span>
+            <span className="engine-spec-chip-k">capabilities</span>
+          </span>
+          <span className="engine-spec-chip">
+            <span className="engine-spec-chip-n">{dataSources.length}</span>
+            <span className="engine-spec-chip-k">sources</span>
+          </span>
+        </div>
+      </div>
+
+      <div className="engine-spec-stack">
+        <div className="engine-spec-row">
+          <span className="engine-spec-k">Core</span>
+          <span className="engine-spec-v">{methodology.core || "Jackson queueing network with Erlang-C service model"}</span>
+        </div>
+        <div className="engine-spec-row">
+          <span className="engine-spec-k">Corrections</span>
+          <span className="engine-spec-v">{methodology.corrections || methodology.stochastic || "Allen-Cunneen correction with Monte Carlo noise"}</span>
+        </div>
+        <div className="engine-spec-row">
+          <span className="engine-spec-k">Temporal</span>
+          <span className="engine-spec-v">{methodology.temporal || "Time-stepped lifecycle simulation"}</span>
+        </div>
+        <div className="engine-spec-row">
+          <span className="engine-spec-k">Primary limit</span>
+          <span className="engine-spec-v">{limitations[0] || "Fixed-routing approximation under the current network topology."}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PerturbationRunCard({ attendanceLabel, graphSummary, staffedNodeCount }) {
+  const nodeTypes = graphSummary?.node_types || {};
+  const entryNodes = graphSummary?.entry_nodes || 4;
+  const securityNodes = nodeTypes.security ?? entryNodes;
+
+  return (
+    <div className="perturb-run-card">
+      <div className="t-label-sm">Run profile</div>
+      <div className="perturb-run-grid">
+        <div className="perturb-run-cell">
+          <span className="perturb-run-k">Baseline</span>
+          <span className="perturb-run-v">{attendanceLabel}</span>
+        </div>
+        <div className="perturb-run-cell">
+          <span className="perturb-run-k">Scope</span>
+          <span className="perturb-run-v">{entryNodes} gates · {securityNodes} security · {staffedNodeCount} staffed nodes</span>
+        </div>
+        <div className="perturb-run-cell">
+          <span className="perturb-run-k">Engine</span>
+          <span className="perturb-run-v">500 Monte Carlo trials · baseline → modified → delta</span>
+        </div>
+        <div className="perturb-run-cell">
+          <span className="perturb-run-k">Locked</span>
+          <span className="perturb-run-v">Attendance, weather, and transit stay tied to the active run unless the perturbation changes them.</span>
         </div>
       </div>
     </div>
@@ -2972,24 +3032,6 @@ function ProvenanceBlock({ title, prov }) {
           inspect source ↗
         </a>
       ) : null}
-    </div>
-  );
-}
-
-function SpecBlock({ title, items }) {
-  return (
-    <div className="spec-block">
-      <div className="spec-block-head">
-        <span className="t-label-sm">{title}</span>
-      </div>
-      <ul className="spec-list">
-        {items.map((item, index) => (
-          <li key={`${title}-${index}`}>
-            <span className="spec-bullet" aria-hidden="true" />
-            <span className="spec-item-text">{item}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
