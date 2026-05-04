@@ -129,7 +129,7 @@ Vane is configured for:
 - Supabase for persisted runs, conversations, and scenario presets.
 - Sentry for optional backend/frontend error tracking.
 
-Primary deploy names now use `vane-industries` and `vaneindustries` placeholders. On Vercel, keep `VITE_API_URL=/api` and let `web/vercel.json` proxy `/api/*` to Railway. Configure `ANTHROPIC_API_KEY` and `SUPABASE_*` in Railway. Add `CORS_ALLOWED_ORIGINS=https://vane-industries.vercel.app` only if the browser calls Railway directly.
+Primary deploy names now use `vane-industries` and `vaneindustries` placeholders. On Vercel, keep `VITE_API_URL=/api` and let `web/vercel.json` proxy `/api/*` to Railway; the frontend forces `/api` on `*.vercel.app` hosts as a guard against stale dashboard env vars. Configure `ANTHROPIC_API_KEY` and `SUPABASE_*` in Railway. Add `CORS_ALLOWED_ORIGINS=https://vane-industries.vercel.app` only if the browser calls Railway directly.
 
 See `docs/DEPLOY.md` for the full deployment checklist.
 

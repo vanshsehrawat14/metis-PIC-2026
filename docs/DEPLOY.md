@@ -83,10 +83,11 @@ Current production frontend hosting uses Vercel. Use:
 
 `web/vercel.json` rewrites `/api/*` to the public Railway service before the
 SPA fallback, so browser traffic stays same-origin and avoids CORS in the
-normal Vercel deployment. If the Railway public URL changes, update
-`web/vercel.json` and redeploy Vercel. Do not use a `*.railway.internal`
-hostname in Vercel or in `VITE_API_URL`; browsers cannot reach private Railway
-networking.
+normal Vercel deployment. The frontend also forces `/api` on `*.vercel.app`
+hosts so an old Vercel `VITE_API_URL` dashboard value cannot bypass the proxy.
+If the Railway public URL changes, update `web/vercel.json` and redeploy
+Vercel. Do not use a `*.railway.internal` hostname in Vercel or in
+`VITE_API_URL`; browsers cannot reach private Railway networking.
 
 If you choose to call Railway directly from the browser instead of using the
 Vercel `/api` proxy, set Railway `CORS_ALLOWED_ORIGINS` to the exact Vercel

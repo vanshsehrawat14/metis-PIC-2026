@@ -4,7 +4,18 @@
  * - Vercel production: VITE_API_URL = `/api` (vercel.json proxies to Railway)
  * - Direct production: VITE_API_URL = https://...up.railway.app
  */
+function isVercelHosted() {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  return window.location.hostname.endsWith(".vercel.app");
+}
+
 export function getApiBaseUrl() {
+  if (isVercelHosted()) {
+    return "/api";
+  }
+
   const u = import.meta.env.VITE_API_URL;
   if (typeof u === "string" && u.trim()) {
     return u.trim().replace(/\/$/, "");
