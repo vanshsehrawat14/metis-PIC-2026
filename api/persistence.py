@@ -1,5 +1,5 @@
 """
-api/persistence.py â€” Supabase-backed persistence for Vane.
+api/persistence.py — Supabase-backed persistence for Vane.
 
 Thin wrapper around the Supabase REST API. Lazy-initialized from the
 SUPABASE_URL + SUPABASE_SERVICE_KEY environment variables.
@@ -40,7 +40,7 @@ class Persistence:
     """
     Supabase persistence adapter.
 
-    Construction is cheap â€” the HTTP client is created lazily on first use.
+    Construction is cheap — the HTTP client is created lazily on first use.
     Check `self.configured` before assuming any call will reach Supabase.
     """
 
@@ -55,7 +55,7 @@ class Persistence:
         self.timeout = timeout
         self._client: Optional[httpx.Client] = None
 
-    # â”€â”€ Lifecycle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    # ── Lifecycle ────────────────────────────────────────────────────────────
 
     @property
     def configured(self) -> bool:
@@ -88,7 +88,7 @@ class Persistence:
             logger.warning("Supabase unreachable: %s", e)
             return False
 
-    # â”€â”€ runs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    # ── runs ─────────────────────────────────────────────────────────────────
 
     def save_run(
         self,
@@ -165,7 +165,7 @@ class Persistence:
             logger.warning("get_run(%s) failed: %s", run_id, e)
             return None
 
-    # â”€â”€ conversations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    # ── conversations ────────────────────────────────────────────────────────
 
     def load_conversation(self, conv_id: str) -> Optional[dict]:
         """
@@ -229,7 +229,7 @@ class Persistence:
             logger.warning("delete_conversation(%s) failed: %s", conv_id, e)
             return False
 
-    # â”€â”€ scenario_library â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    # ── scenario_library ────────────────────────────────────────────────────
 
     def list_scenarios(self) -> list[dict]:
         c = self._client_or_none()
@@ -283,7 +283,7 @@ class Persistence:
             return False
 
 
-# â”€â”€ helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ── helpers ─────────────────────────────────────────────────────────────────
 
 
 def _num(v: Any) -> Optional[float]:
@@ -304,7 +304,7 @@ def _coerce_ts(date_str: Optional[str], time_str: Optional[str]) -> Optional[str
     return f"{date_str}T00:00:00"
 
 
-# â”€â”€ singleton accessor â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ── singleton accessor ──────────────────────────────────────────────────────
 
 _persistence: Optional[Persistence] = None
 

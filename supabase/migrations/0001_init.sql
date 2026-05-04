@@ -1,12 +1,12 @@
 -- ============================================================================
---  Vane â€” initial persistence schema
+--  Vane — initial persistence schema
 -- ============================================================================
 --  Three tables:
---    runs              â€” persisted simulation runs (share-by-URL mechanism)
---    conversations     â€” persistent chat history (survives backend restart)
---    scenario_library  â€” curated canonical scenarios (Super Bowl LVIII, etc.)
+--    runs              — persisted simulation runs (share-by-URL mechanism)
+--    conversations     — persistent chat history (survives backend restart)
+--    scenario_library  — curated canonical scenarios (Super Bowl LVIII, etc.)
 --  One storage bucket:
---    exports           â€” PDF/CSV report downloads (wired later; bucket ready)
+--    exports           — PDF/CSV report downloads (wired later; bucket ready)
 --
 --  RLS is intentionally disabled for the pitch-window deploy: share-by-URL is
 --  the only interaction model and the URL itself is the capability. The
@@ -16,7 +16,7 @@
 
 create extension if not exists "uuid-ossp";
 
--- â”€â”€â”€ runs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+-- ─── runs ───────────────────────────────────────────────────────────────────
 
 create table if not exists public.runs (
     id                  uuid primary key default uuid_generate_v4(),
@@ -42,7 +42,7 @@ create index if not exists runs_is_public_created_idx
 comment on table public.runs is
   'Persisted simulation runs. id is the shareable URL token; request_json / response_json are full fidelity replays of the simulate call.';
 
--- â”€â”€â”€ conversations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+-- ─── conversations ──────────────────────────────────────────────────────────
 
 create table if not exists public.conversations (
     id          uuid primary key default uuid_generate_v4(),
@@ -58,7 +58,7 @@ create index if not exists conversations_updated_idx
 comment on table public.conversations is
   'Persistent chat transcripts. messages is the full Anthropic conversation_history list.';
 
--- â”€â”€â”€ scenario_library â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+-- ─── scenario_library ──────────────────────────────────────────────────────
 
 create table if not exists public.scenario_library (
     slug           text primary key,
@@ -76,15 +76,15 @@ create index if not exists scenario_library_order_idx
 comment on table public.scenario_library is
   'Curated, canonical scenarios seeded by supabase/seed.py. Shown on the landing page as one-click operator presets.';
 
--- â”€â”€â”€ storage bucket â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+-- ─── storage bucket ────────────────────────────────────────────────────────
 
 -- Storage buckets live in the storage.buckets table (managed by Supabase).
--- This is idempotent â€” safe to re-run.
+-- This is idempotent — safe to re-run.
 insert into storage.buckets (id, name, public)
 values ('exports', 'exports', true)
 on conflict (id) do nothing;
 
--- â”€â”€â”€ RLS (deferred to auth-pass) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+-- ─── RLS (deferred to auth-pass) ───────────────────────────────────────────
 --
 -- When the auth pass lands, we'll uncomment the following block. Until then,
 -- the service role used by the FastAPI backend bypasses RLS entirely and the

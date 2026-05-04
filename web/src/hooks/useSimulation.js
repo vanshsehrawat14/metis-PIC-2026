@@ -41,7 +41,7 @@ export function useSimulation() {
     }, ...prev]);
   }, []);
 
-  // Flow 1: structured input â€” direct /simulate + /simulate/temporal calls
+  // Flow 1: structured input — direct /simulate + /simulate/temporal calls
   const runSimulation = useCallback(async (params) => {
     if (isProcessing) return;
     abortRef.current = false;
@@ -50,9 +50,9 @@ export function useSimulation() {
     setLastScenario(params);
 
     const venueLabel = params.venue_name || params.venue_id;
-    const dateStr = params.event_date ? ` Â· ${params.event_date}${params.event_time ? ` ${params.event_time}` : ''}` : '';
-    addLog('â†’', `Scenario: ${(params.event_type || '').toUpperCase()} Â· ${(params.attendance || 0).toLocaleString()} attendance Â· ${venueLabel}${dateStr}`, 'user');
-    addLog('â—‰', `Running Monte Carlo simulation (network engine)`, 'running');
+    const dateStr = params.event_date ? ` · ${params.event_date}${params.event_time ? ` ${params.event_time}` : ''}` : '';
+    addLog('→', `Scenario: ${(params.event_type || '').toUpperCase()} · ${(params.attendance || 0).toLocaleString()} attendance · ${venueLabel}${dateStr}`, 'user');
+    addLog('◉', `Running Monte Carlo simulation (network engine)`, 'running');
 
     try {
       const simReq = {
@@ -77,40 +77,40 @@ export function useSimulation() {
 
       const w = (simResp.parameters?.weather_factor ?? 0.3).toFixed(2);
       const t = (simResp.parameters?.transit_factor ?? 0.5).toFixed(2);
-      addLog('â”Š', `Weather: ${w} Â· Transit: ${t}`, 'detail');
+      addLog('┊', `Weather: ${w} · Transit: ${t}`, 'detail');
 
       setSimResults(simResp);
       setTemporalData(temporalResp?.temporal || null);
       setViewMode('results');
       setLastRunId(simResp.run_id || null);
 
-      const ms = simResp.computation_time_ms != null ? ` Â· ${simResp.computation_time_ms.toFixed(0)}ms` : '';
-      addLog('âœ“', `Simulation complete Â· 1,000 trials${ms} Â· ${venueLabel}`, 'success');
+      const ms = simResp.computation_time_ms != null ? ` · ${simResp.computation_time_ms.toFixed(0)}ms` : '';
+      addLog('✓', `Simulation complete · 1,000 trials${ms} · ${venueLabel}`, 'success');
       if (simResp.run_id) {
-        addLog('â¤´', `Share: /runs/${simResp.run_id}`, 'detail');
+        addLog('⤴', `Share: /runs/${simResp.run_id}`, 'detail');
       }
     } catch (err) {
-      addLog('âœ—', `Simulation failed: ${err.message}`, 'error');
+      addLog('✗', `Simulation failed: ${err.message}`, 'error');
     } finally {
       setIsProcessing(false);
     }
   }, [isProcessing, api, addLog]);
 
-  // Flow 2 & 3: natural language command â†’ /chat â†’ LLM tool use
+  // Flow 2 & 3: natural language command → /chat → LLM tool use
   const runCommand = useCallback(async (text) => {
     if (!text.trim() || isProcessing) return;
     abortRef.current = false;
     setIsProcessing(true);
 
-    addLog('â†’', text, 'user');
+    addLog('→', text, 'user');
 
     const lower = text.toLowerCase();
     if (lower.includes('stress') || lower.includes('resilience')) {
-      addLog('â—‰', 'Running stress test suite', 'running');
+      addLog('◉', 'Running stress test suite', 'running');
     } else if (lower.includes('what if') || (lower.includes('add') && lower.includes('lane'))) {
-      addLog('â—‰', 'Running what-if analysis', 'running');
+      addLog('◉', 'Running what-if analysis', 'running');
     } else {
-      addLog('â—‰', 'Processing with Vane intelligence', 'running');
+      addLog('◉', 'Processing with Vane intelligence', 'running');
     }
 
     try {
@@ -132,10 +132,10 @@ export function useSimulation() {
 
       const tools = response.tool_calls_made || [];
       for (const tool of tools) {
-        addLog('â”Š', TOOL_LABELS[tool] || tool, 'detail');
+        addLog('┊', TOOL_LABELS[tool] || tool, 'detail');
       }
       for (const q of response.web_searches || []) {
-        addLog('â”Š', `Searched: ${typeof q === 'string' ? q : q?.query || 'web'}`, 'detail');
+        addLog('┊', `Searched: ${typeof q === 'string' ? q : q?.query || 'web'}`, 'detail');
       }
 
       if (response.simulation_results?.length > 0) {
@@ -161,10 +161,10 @@ export function useSimulation() {
       }
 
       if (response.response) {
-        addLog('â—‡', `Vane: ${response.response}`, 'vane');
+        addLog('◇', `Vane: ${response.response}`, 'vane');
       }
     } catch (err) {
-      addLog('âœ—', `${err.message}. Ensure the backend is running on :8000 and ANTHROPIC_API_KEY is set.`, 'error');
+      addLog('✗', `${err.message}. Ensure the backend is running on :8000 and ANTHROPIC_API_KEY is set.`, 'error');
     } finally {
       setIsProcessing(false);
     }
@@ -178,8 +178,8 @@ export function useSimulation() {
     setLastScenario(params);
 
     const venueLabel = params.venue_name || params.venue_id;
-    addLog('â†’', `Stress test: ${venueLabel} Â· ${(params.event_type || '').toUpperCase()}`, 'user');
-    addLog('â—‰', 'Running stress test suite (6 scenarios)', 'running');
+    addLog('→', `Stress test: ${venueLabel} · ${(params.event_type || '').toUpperCase()}`, 'user');
+    addLog('◉', 'Running stress test suite (6 scenarios)', 'running');
 
     try {
       const result = await api.stressTest({
@@ -191,10 +191,10 @@ export function useSimulation() {
       if (abortRef.current) return;
       setStressData(result);
       setViewMode('stress');
-      const score = result.resilience_score != null ? ` Â· Resilience: ${result.resilience_score.toFixed(0)}/100` : '';
-      addLog('âœ“', `Stress tests complete${score} Â· ${venueLabel}`, 'success');
+      const score = result.resilience_score != null ? ` · Resilience: ${result.resilience_score.toFixed(0)}/100` : '';
+      addLog('✓', `Stress tests complete${score} · ${venueLabel}`, 'success');
     } catch (err) {
-      addLog('âœ—', `Stress test failed: ${err.message}`, 'error');
+      addLog('✗', `Stress test failed: ${err.message}`, 'error');
     } finally {
       setIsProcessing(false);
     }
@@ -242,9 +242,9 @@ export function useSimulation() {
       setTemporalData((row?.response?.temporal) || null);
       setLastRunId(row?.id || runId);
       setViewMode('results');
-      addLog('â†©', `Loaded shared run Â· ${row?.venue_id || 'scenario'}`, 'detail');
+      addLog('↩', `Loaded shared run · ${row?.venue_id || 'scenario'}`, 'detail');
     } catch (err) {
-      addLog('âœ—', `Could not load run: ${err.message}`, 'error');
+      addLog('✗', `Could not load run: ${err.message}`, 'error');
     } finally {
       setIsProcessing(false);
     }

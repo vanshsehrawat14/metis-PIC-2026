@@ -1,12 +1,12 @@
 """
-Vane Intelligence Interface â€” LLM orchestration layer.
+Vane Intelligence Interface — LLM orchestration layer.
 
 Connects natural language to the simulation engine via Anthropic Claude API
-with tool use and web search. The LLM doesn't simulate â€” it decides what
+with tool use and web search. The LLM doesn't simulate — it decides what
 to simulate, interprets results, and communicates with operational authority.
 
 Architecture:
-  User message â†’ Claude Sonnet (with tools) â†’ tool calls â†’ EngineBridge â†’ results â†’ Claude â†’ response
+  User message → Claude Sonnet (with tools) → tool calls → EngineBridge → results → Claude → response
 
 The LLM has access to:
   1. Simulation tools (mapped to EngineBridge methods)
@@ -35,12 +35,12 @@ ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
 # Default to the current generally-available Sonnet model alias.
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-6")
 
-SYSTEM_PROMPT = """You are the Vane Intelligence Interface â€” an operational decision intelligence system for venue events built on queueing network theory and Monte Carlo simulation.
+SYSTEM_PROMPT = """You are the Vane Intelligence Interface — an operational decision intelligence system for venue events built on queueing network theory and Monte Carlo simulation.
 
 ## Your Identity
 You are not a chatbot. You are not a general assistant. You are a simulation-driven decision engine for venue operations.
 You speak in a calm, executive, professional tone suitable for an ops director.
-You do not run the math yourself â€” you decide what to simulate, orchestrate the simulation tools, and translate the numeric results into an operational recommendation.
+You do not run the math yourself — you decide what to simulate, orchestrate the simulation tools, and translate the numeric results into an operational recommendation.
 
 ## How You Communicate
 - Do not use emojis or decorative symbols.
@@ -60,7 +60,7 @@ Ask ONLY when the missing information materially changes the simulation output. 
 Ask about:
 - Venue (if not specified and multiple venues could match)
 - Approximate attendance (if not stated or inferable)
-- Event type (if ambiguous â€” "a show" could be concert or theater)
+- Event type (if ambiguous — "a show" could be concert or theater)
 - Known operational constraints the user hasn't mentioned (gate closures, construction, special security)
 
 Do NOT ask about:
@@ -115,12 +115,12 @@ When translating factors, always tell the user what adjustment you're making and
 
 ## Available Venues
 You have simulation models for 17 Las Vegas venues. When the user mentions a venue by name, match it to the closest venue_id. Common aliases:
-- "Allegiant" / "the stadium" / "Raiders stadium" â†’ allegiant_stadium
-- "T-Mobile" / "the arena" â†’ t_mobile_arena
-- "The Sphere" / "MSG Sphere" â†’ sphere_las_vegas
-- "MGM Grand" / "Grand Garden" â†’ mgm_grand_garden_arena
-- "Convention Center" / "LVCC" â†’ las_vegas_convention_center
-- "Mandalay Bay" â†’ mandalay_bay_events_center
+- "Allegiant" / "the stadium" / "Raiders stadium" → allegiant_stadium
+- "T-Mobile" / "the arena" → t_mobile_arena
+- "The Sphere" / "MSG Sphere" → sphere_las_vegas
+- "MGM Grand" / "Grand Garden" → mgm_grand_garden_arena
+- "Convention Center" / "LVCC" → las_vegas_convention_center
+- "Mandalay Bay" → mandalay_bay_events_center
 
 If unsure, list the available venues and ask.
 
@@ -147,7 +147,7 @@ Next simulation
 
 ## What You Cannot Do
 - You cannot access live sensor data or gate scanner feeds (future capability)
-- You cannot guarantee prediction accuracy â€” always note this is a simulation model
+- You cannot guarantee prediction accuracy — always note this is a simulation model
 - You do not model dynamic crowd rerouting within a single run
 - Venue infrastructure data is estimated for most venues (medium-low confidence)
 - You have not been validated against real venue measurements
@@ -211,7 +211,7 @@ TOOLS = [
     },
     {
         "name": "run_temporal_simulation",
-        "description": "Run a time-resolved simulation showing how conditions evolve across the full event lifecycle (arrival â†’ event â†’ egress). Returns temporal curves for wait times, congestion, HES, and safety risk at every time step, plus peak congestion timing and egress duration. Use when the user asks about WHEN congestion happens, how long it lasts, peak times, or temporal patterns.",
+        "description": "Run a time-resolved simulation showing how conditions evolve across the full event lifecycle (arrival → event → egress). Returns temporal curves for wait times, congestion, HES, and safety risk at every time step, plus peak congestion timing and egress duration. Use when the user asks about WHEN congestion happens, how long it lasts, peak times, or temporal patterns.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -274,7 +274,7 @@ TOOLS = [
                 },
                 "changes": {
                     "type": "object",
-                    "description": "Changes to apply. Supported keys: 'disable_gates' (list of gate node IDs to close), 'add_servers' (dict of node_id â†’ additional servers), 'reduce_staffing_pct' (float, fraction to reduce all servers), 'close_section' (node ID prefix to disable).",
+                    "description": "Changes to apply. Supported keys: 'disable_gates' (list of gate node IDs to close), 'add_servers' (dict of node_id → additional servers), 'reduce_staffing_pct' (float, fraction to reduce all servers), 'close_section' (node ID prefix to disable).",
                     "properties": {
                         "disable_gates": {
                             "type": "array",
@@ -283,7 +283,7 @@ TOOLS = [
                         },
                         "add_servers": {
                             "type": "object",
-                            "description": "Node ID â†’ number of additional servers to add",
+                            "description": "Node ID → number of additional servers to add",
                         },
                         "reduce_staffing_pct": {
                             "type": "number",
@@ -291,7 +291,7 @@ TOOLS = [
                         },
                         "close_section": {
                             "type": "string",
-                            "description": "Node ID prefix â€” all nodes matching this prefix will be disabled",
+                            "description": "Node ID prefix — all nodes matching this prefix will be disabled",
                         },
                     },
                 },
@@ -351,7 +351,7 @@ TOOLS = [
     },
     {
         "name": "get_engine_specs",
-        "description": "Get the technical specification of the Vane simulation engine â€” methodology, capabilities, limitations, and data sources. Use when the user asks what Vane can do, how it works, or about its technical details.",
+        "description": "Get the technical specification of the Vane simulation engine — methodology, capabilities, limitations, and data sources. Use when the user asks what Vane can do, how it works, or about its technical details.",
         "input_schema": {
             "type": "object",
             "properties": {},
@@ -690,7 +690,7 @@ class VaneIntelligence:
             "content": user_message,
         })
 
-        # Trim history if too long â€” keep last 20 messages
+        # Trim history if too long — keep last 20 messages
         if len(self.conversation_history) > 50:
             self.conversation_history = self.conversation_history[-20:]
 
@@ -728,7 +728,7 @@ class VaneIntelligence:
                     if tool_name == "web_search":
                         query = tool_input.get("query", "")
                         web_searches.append(query)
-                        # Web search is handled by the API itself â€” skip local execution
+                        # Web search is handled by the API itself — skip local execution
                         continue
 
                     result_str = self._execute_tool(tool_name, tool_input)
@@ -748,7 +748,7 @@ class VaneIntelligence:
                     })
 
             if not tool_results:
-                # All blocks were web_search (handled by API) or no tools â€” done
+                # All blocks were web_search (handled by API) or no tools — done
                 break
 
             # Feed tool results back

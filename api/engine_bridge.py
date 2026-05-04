@@ -1,5 +1,5 @@
 """
-api/engine_bridge.py â€” Wires API requests to simulation engines.
+api/engine_bridge.py — Wires API requests to simulation engines.
 
 Build 5: Glue layer between Pydantic models and the actual engine classes.
 Handles venue loading, parameter resolution, graph construction, and execution.
@@ -38,9 +38,9 @@ def _service_rate_provenance(tier: str) -> dict:
     Return a provenance block for the service-rate parameters being used in a run.
 
     Two tiers are supported:
-      'literature'  â€” conservative DHS/Fruin/HCM6/IAAM published values
+      'literature'  — conservative DHS/Fruin/HCM6/IAAM published values
                       (the numbers every peer-reviewed textbook would cite).
-      'operational' â€” planning defaults informed by public event reporting,
+      'operational' — planning defaults informed by public event reporting,
                       venue operations context, and literature upper bounds.
                       These are not calibrated from venue-owned scanner logs.
 
@@ -102,11 +102,11 @@ class EngineBridge:
     """
 
     def __init__(self):
-        # Two service_db instances â€” operational (default) and literature (conservative)
+        # Two service_db instances — operational (default) and literature (conservative)
         self.service_db = ServiceRateDatabase(tier="operational")
         self.service_db_literature = ServiceRateDatabase(tier="literature")
         self.venues = self._load_venues()
-        # Graph cache keyed by (venue_id, tier) â€” different tiers produce different node rates
+        # Graph cache keyed by (venue_id, tier) — different tiers produce different node rates
         self._graph_cache: dict[tuple, VenueGraph] = {}
 
     def _load_venues(self) -> dict:
@@ -177,7 +177,7 @@ class EngineBridge:
         """
         Build the optional `revenue_params` override dict for compute_full_metrics.
 
-        Only forwards fields the user explicitly supplied â€” so the NAC-benchmark
+        Only forwards fields the user explicitly supplied — so the NAC-benchmark
         defaults in `RevenueImpact.DEFAULTS` stay authoritative when nothing is
         passed.  Today the only knob exposed over HTTP is `avg_ticket_price`
         (maps to `average_ticket_price` on the model).
@@ -195,17 +195,17 @@ class EngineBridge:
 
         Historically we synthesised heat index as `75 + severity * 50`, which
         meant HES "temperature" was NOT what Open-Meteo returned even when the
-        live path succeeded â€” a provenance/UX mismatch.
+        live path succeeded — a provenance/UX mismatch.
 
         New hierarchy (most honest first):
           1. Use the real Rothfusz heat_index_f from Open-Meteo when present
-             (requires temp_f â‰¥ 80 Â°F AND RH â‰¥ 40%).
+             (requires temp_f ≥ 80 °F AND RH ≥ 40%).
           2. Vegas has ~20% RH year-round, so HI is usually null even on
-             110Â°F days.  Fall back to the raw temp_f from the same API call
-             â€” this IS the honest heat-stress signal for arid climates (NWS
+             110°F days.  Fall back to the raw temp_f from the same API call
+             — this IS the honest heat-stress signal for arid climates (NWS
              excessive-heat criteria switch to temp-based at low RH anyway).
           3. Only if neither is available (default-default fallback), use the
-             severity-derived proxy (`75 + severityÂ·50`).  Marked explicitly
+             severity-derived proxy (`75 + severity·50`).  Marked explicitly
              in the provenance so UI/pitch can show the caveat.
         """
         if isinstance(prov, dict):
@@ -239,9 +239,9 @@ class EngineBridge:
         Resolve weather factor and return (value, provenance).
 
         Provenance policy:
-        1. If explicit value supplied by caller â†’ kind="user_override".
-        2. Else try Open-Meteo forecast_fetch() if event_date is given â†’ kind="live".
-        3. Else â†’ kind="fallback_default" with value=0.3 and a clear reason.
+        1. If explicit value supplied by caller → kind="user_override".
+        2. Else try Open-Meteo forecast_fetch() if event_date is given → kind="live".
+        3. Else → kind="fallback_default" with value=0.3 and a clear reason.
         """
         if weather_factor is not None:
             return weather_factor, {
@@ -347,9 +347,9 @@ class EngineBridge:
                 # Honest provenance split.  The base traffic load comes from
                 # static NDOT AADT + RTC tables (a dataset, not a live feed).
                 # Three overlay components can each be live:
-                #   events         â€” Ticketmaster Discovery API
-                #   holidays       â€” Nager.Date API
-                #   live_traffic   â€” Google Routes v2 (duration_in_traffic)
+                #   events         — Ticketmaster Discovery API
+                #   holidays       — Nager.Date API
+                #   live_traffic   — Google Routes v2 (duration_in_traffic)
                 # Top-level `live` is True iff at least one component actually
                 # succeeded against its upstream.
                 sub_prov = ctx.get("provenance", {}) or {}
@@ -359,7 +359,7 @@ class EngineBridge:
                 traffic_live      = bool(live_traffic_prov.get("live"))
                 any_live_overlay  = events_live or holidays_live or traffic_live
                 return ctx.get("transit_accessibility", 0.5), {
-                    "source": "Vane traffic model (NDOT AADT + RTC transit Â± live events/holidays/routes overlays)",
+                    "source": "Vane traffic model (NDOT AADT + RTC transit ± live events/holidays/routes overlays)",
                     "kind": "composite_dataset_plus_overlay",
                     # True iff at least one overlay (events, holidays, or
                     # Google Routes) fetched live data for this date.
@@ -400,7 +400,7 @@ class EngineBridge:
             "reason": "no event_date supplied and no explicit transit_factor",
         }
 
-    # â”€â”€ Simulation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    # ── Simulation ──────────────────────────────────────────────────────────────
 
     def run_simulation(self, req: SimulationRequest) -> dict:
         """Execute a full Monte Carlo simulation."""
@@ -463,7 +463,7 @@ class EngineBridge:
             "engine_version": raw_result.get("engine_version", "network_v1"),
         }
 
-    # â”€â”€ Temporal Simulation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    # ── Temporal Simulation ─────────────────────────────────────────────────────
 
     def run_temporal(self, req: TemporalRequest) -> dict:
         """Execute a temporal simulation (fast or deep mode)."""
@@ -565,7 +565,7 @@ class EngineBridge:
             "computation_time_ms": round(elapsed, 1),
         }
 
-    # â”€â”€ Scenario Comparison â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    # ── Scenario Comparison ────────────────────────────────────────────────────
 
     def compare_scenarios(self, req: ScenarioCompareRequest) -> dict:
         """Run two simulations and compute the delta."""
@@ -808,7 +808,7 @@ class EngineBridge:
             "summary": summary,
         }
 
-    # â”€â”€ Stress Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    # ── Stress Tests ────────────────────────────────────────────────────────────
 
     def run_stress_tests(self, req: StressTestRequest) -> dict:
         """Run predefined stress scenarios against a baseline."""
@@ -983,12 +983,12 @@ class EngineBridge:
                 stress_results[test_type.value]["temporal"] = temporal_result.to_dict()
 
         # Resilience score semantics:
-        #   Each row's bar shows  100 âˆ’ max(0, base_hes âˆ’ stressed_hes)   (i.e. "HES preserved,
+        #   Each row's bar shows  100 − max(0, base_hes − stressed_hes)   (i.e. "HES preserved,
         #   capped by 100"). The aggregate score is defined the same way so the panel is
         #   internally consistent: aggregate == minimum of the per-row bars.
         #
         # The previous formulation normalised the worst degradation by base_hes, which
-        # collapses to 0 whenever worst_degradation â‰¥ base_hes â€” a real and common case
+        # collapses to 0 whenever worst_degradation ≥ base_hes — a real and common case
         # (e.g. staffing cut pushing HES to zero). That silently masked the real number.
         actual_degradation = max(0.0, worst_degradation)
         resilience = max(0.0, min(100.0, 100.0 - actual_degradation))
@@ -1012,7 +1012,7 @@ class EngineBridge:
             },
         }
 
-    # â”€â”€ Venue Info â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    # ── Venue Info ──────────────────────────────────────────────────────────────
 
     def get_venue_list(self) -> dict:
         """Return list of available venues with summary info."""

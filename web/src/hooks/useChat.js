@@ -16,7 +16,7 @@ function writeStoredConversationId(id) {
     if (id) window.localStorage.setItem(CHAT_ID_KEY, id);
     else window.localStorage.removeItem(CHAT_ID_KEY);
   } catch {
-    // swallow â€” private-mode browsers block localStorage; chat still works in-memory.
+    // swallow — private-mode browsers block localStorage; chat still works in-memory.
   }
 }
 

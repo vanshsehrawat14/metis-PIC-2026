@@ -51,7 +51,12 @@ export async function requestJson(method, path, body) {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ detail: response.statusText }));
-      throw new Error(error.detail || `API error ${response.status}`);
+      throw new Error(
+        error.detail ||
+          error.message ||
+          error.error ||
+          `API error ${response.status}`,
+      );
     }
 
     return await response.json();

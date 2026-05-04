@@ -1,5 +1,5 @@
 """
-api/main.py â€” FastAPI application for the Vane simulation engine.
+api/main.py — FastAPI application for the Vane simulation engine.
 
 Build 5: REST API endpoints wrapping the queueing network, temporal,
 and metrics engines.
@@ -23,7 +23,7 @@ try:
 except ImportError:
     pass
 
-# Sentry is optional â€” initialize only if SENTRY_DSN is set. Must happen
+# Sentry is optional — initialize only if SENTRY_DSN is set. Must happen
 # before FastAPI() is constructed so the integration wires in correctly.
 _SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
 if _SENTRY_DSN:
@@ -65,7 +65,7 @@ app = FastAPI(
 )
 
 
-# â”€â”€ CORS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ── CORS ────────────────────────────────────────────────────────────────────
 # CORS_ALLOWED_ORIGINS is comma-separated: "https://vane-industries.pages.dev,https://vane.industries"
 # Defaults to "*" for dev convenience. Treat a blank env var the same way so a
 # dashboard entry left empty does not silently block every browser origin.
@@ -91,9 +91,9 @@ persistence = get_persistence()
 _DIST_DIR = Path(__file__).resolve().parents[1] / "web" / "dist"
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ═══════════════════════════════════════════════════════════════════════════════
 #  Simulation endpoints
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ═══════════════════════════════════════════════════════════════════════════════
 
 
 @app.post("/simulate", response_model=SimulationResponse)
@@ -107,7 +107,7 @@ async def simulate(req: SimulationRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Simulation failed: {str(e)}")
 
-    # Optional persistence â€” writes to Supabase when `save=True` and the
+    # Optional persistence — writes to Supabase when `save=True` and the
     # SUPABASE_* env vars are set. Fails silently on the write side so a
     # Supabase outage never prevents the user from seeing their simulation.
     if req.save and persistence.configured:
@@ -249,9 +249,9 @@ async def data_sources():
     return get_data_sources()
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  Persisted runs â€” shareable URLs
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Persisted runs — shareable URLs
+# ═══════════════════════════════════════════════════════════════════════════════
 
 
 @app.get("/runs/{run_id}")
@@ -278,9 +278,9 @@ async def get_run(run_id: str):
     }
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  Scenario library â€” canonical seeded scenarios
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Scenario library — canonical seeded scenarios
+# ═══════════════════════════════════════════════════════════════════════════════
 
 
 @app.get("/scenarios")
@@ -305,9 +305,9 @@ async def get_scenario(slug: str):
     return row
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  Intelligence Layer â€” Natural Language Interface
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Intelligence Layer — Natural Language Interface
+# ═══════════════════════════════════════════════════════════════════════════════
 
 class ChatRequest(BaseModel):
     message: str
@@ -358,7 +358,7 @@ async def chat(req: ChatRequest):
     try:
         result = await mi.chat(req.message, scenario=req.scenario)
     except ValueError as e:
-        # Missing API key or bad input â€” 503 so the UI can render a setup hint.
+        # Missing API key or bad input — 503 so the UI can render a setup hint.
         raise HTTPException(status_code=503, detail=str(e))
     except httpx.HTTPError as e:
         raise HTTPException(
@@ -399,9 +399,9 @@ async def end_conversation(conversation_id: str):
     return {"status": "cleared"}
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ═══════════════════════════════════════════════════════════════════════════════
 #  Optional static hosting (single-origin deployment)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ═══════════════════════════════════════════════════════════════════════════════
 #
 # If you deploy FastAPI as the primary service, you can also serve the built Vite
 # app from this same origin. Set SERVE_WEB_DIST=1 and ensure `web/dist` exists.

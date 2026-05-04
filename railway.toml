@@ -1,4 +1,4 @@
-# â”€â”€â”€ Railway service configuration â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ─── Railway service configuration ────────────────────────────────────────
 # Railway reads this at deploy time. Most real config lives in the Railway
 # dashboard (env vars, custom domain). See docs/DEPLOY.md for the full list
 # of environment variables this service expects.
@@ -8,7 +8,7 @@
   dockerfilePath = "Dockerfile"
 
 [deploy]
-  # Do NOT set startCommand to `uvicorn ... --port $PORT` â€” Railway invokes it
+  # Do NOT set startCommand to `uvicorn ... --port $PORT` — Railway invokes it
   # without a shell, so `$PORT` is passed literally and uvicorn crashes.
   # Use the Dockerfile CMD instead: sh -c "uvicorn ... --port ${PORT}".
   # Keep Railway's probe lightweight and independent of live third-party checks.

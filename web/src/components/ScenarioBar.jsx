@@ -323,7 +323,7 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
 
       <div style={{ flex: 1 }} />
 
-      {/* STRESS TEST â€” ghost style with accent border */}
+      {/* STRESS TEST — ghost style with accent border */}
       <button
         onClick={handleStressTest}
         disabled={isProcessing}
@@ -355,7 +355,7 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
         Stress Test
       </button>
 
-      {/* SIMULATE â€” solid accent fill with glow */}
+      {/* SIMULATE — solid accent fill with glow */}
       <button
         onClick={handleSimulate}
         disabled={isProcessing}
