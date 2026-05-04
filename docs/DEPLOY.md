@@ -70,9 +70,9 @@ All components have free tiers sufficient for the pitch window.
 
 ### Railway: `PORT`, target port, and “Application failed to respond”
 
-The Docker image runs uvicorn with **`--host 0.0.0.0 --port ${PORT}`** (see root
-[`Dockerfile`](../Dockerfile)). Railway’s edge must reach **the same TCP port**
-the process listens on.
+The Docker image runs uvicorn with **`--host 0.0.0.0 --port ${PORT:-8080}`** (see
+root [`Dockerfile`](../Dockerfile)). Railway’s edge must reach **the same TCP
+port** the process listens on.
 
 If you see Railway’s HTML error **“Application failed to respond”** or **502**
 from `https://<service>.up.railway.app/health`, common causes are:
@@ -86,6 +86,9 @@ from `https://<service>.up.railway.app/health`, common causes are:
    [Application failed to respond](https://docs.railway.app/networking/troubleshooting/application-failed-to-respond).
 2. **Crash before bind** — Check **Deploy logs** for a Python traceback (missing
    env, import error, etc.). Fix and redeploy.
+3. **Slow import before bind** — The API defers importing `EngineBridge` (and thus
+   SciPy) until after the process is up; if you still see timeouts, check vCPU /
+   memory limits and deploy logs for OOM (`Killed`, exit `137`).
 
 **Probes:** `GET /ready` is intentionally cheap (no engine). `GET /health`
 includes `venues_loaded` (0 while the background `EngineBridge` task is still

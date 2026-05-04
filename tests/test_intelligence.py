@@ -384,11 +384,25 @@ class TestChatEndpoint:
         r = client.post("/chat", json={"message": "test"})
         assert r.status_code != 404
 
-    def test_chat_returns_503_without_key(self):
+    def test_chat_returns_503_without_key(self, monkeypatch):
+        import time
+
         from fastapi.testclient import TestClient
+
         from api.main import app
-        client = TestClient(app)
-        r = client.post("/chat", json={"message": "test"})
+
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        with TestClient(app) as client:
+            deadline = time.monotonic() + 120.0
+            while time.monotonic() < deadline:
+                h = client.get("/health")
+                if h.status_code == 200 and h.json().get("venues_loaded", 0) >= 1:
+                    break
+                time.sleep(0.05)
+            else:
+                pytest.fail("Engine did not become ready for /chat key test")
+
+            r = client.post("/chat", json={"message": "test"})
         # 503 Service Unavailable lets the UI render a "configure intelligence" hint
         assert r.status_code == 503
         detail = r.json()["detail"]

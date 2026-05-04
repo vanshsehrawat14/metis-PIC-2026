@@ -7,13 +7,18 @@ Build 6: persistence (Supabase), shareable run URLs, scenario library,
 Sentry, env-driven CORS for public deploy.
 """
 
+from __future__ import annotations
+
 import asyncio
 import logging
 import os
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from api.engine_bridge import EngineBridge
 
 import httpx
 
@@ -57,7 +62,6 @@ from api.models import (
     VenueListResponse, VenueDetailResponse,
     SpecsResponse,
 )
-from api.engine_bridge import EngineBridge
 from api.intelligence import VaneIntelligence
 from api.persistence import get_persistence
 
@@ -79,9 +83,12 @@ def _ensure_bridge() -> EngineBridge:
 async def _init_bridge_worker() -> None:
     global bridge
     try:
+        # Import here so uvicorn can bind before scipy/simulation load (Railway 502).
+        from api.engine_bridge import EngineBridge as _EngineBridge
+
         logger.info("EngineBridge initialization starting...")
         loop = asyncio.get_running_loop()
-        b = await loop.run_in_executor(None, EngineBridge)
+        b = await loop.run_in_executor(None, _EngineBridge)
         bridge = b
         logger.info("EngineBridge ready with %d venues", len(bridge.venues))
     except Exception:

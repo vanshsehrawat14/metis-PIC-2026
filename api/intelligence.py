@@ -14,13 +14,15 @@ The LLM has access to:
   3. System prompt with factor translation guide
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import os
+from typing import TYPE_CHECKING
 
 import httpx
 
-from api.engine_bridge import EngineBridge
 from api.models import (
     SimulationRequest,
     StressTestRequest,
@@ -29,6 +31,9 @@ from api.models import (
 )
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from api.engine_bridge import EngineBridge
 
 ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
 # Override with env var if you want to experiment with models locally.
@@ -374,9 +379,15 @@ class VaneIntelligence:
 
     def __init__(self, api_key: str = None, bridge: EngineBridge | None = None):
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
-        # Share the process-wide bridge from FastAPI when provided (one venue load);
-        # otherwise construct (CLI / tests / ask_vane convenience).
-        self.bridge = bridge if bridge is not None else EngineBridge()
+        # Share the process-wide bridge from FastAPI when provided (one venue load).
+        # Lazy-import EngineBridge when absent so importing VaneIntelligence does not
+        # pull scipy/simulation at FastAPI module load (Railway bind latency).
+        if bridge is not None:
+            self.bridge = bridge
+        else:
+            from api.engine_bridge import EngineBridge as _EngineBridge
+
+            self.bridge = _EngineBridge()
         self.conversation_history: list[dict] = []
         self._scenario: dict = {}
 

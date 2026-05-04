@@ -35,12 +35,13 @@ that contract, not bypass it.
                                           └──▶ Sentry (optional)
 ```
 
-**Process boot (Railway):** `api.main` uses a FastAPI **lifespan** context that
-schedules `EngineBridge()` on a **thread-pool executor** so uvicorn can bind and
-serve **`GET /ready`** immediately (Railway `healthcheckPath` in `railway.toml`).
-Routes that need the engine call **`_ensure_bridge()`** and return **503** until
-construction finishes. `VaneIntelligence` receives the shared `EngineBridge`
-from `main` for `/chat` so the LLM tool loop does not load venues twice.
+**Process boot (Railway):** `api.main` does **not** import `api.engine_bridge` at
+module load (SciPy and the simulation stack load only when the background worker
+or a lazy `VaneIntelligence()` path needs them). A FastAPI **lifespan** context
+schedules `EngineBridge()` on a **thread-pool executor** so uvicorn binds and
+serves **`GET /ready`** quickly (`healthcheckPath` in `railway.toml`). Routes
+that need the engine call **`_ensure_bridge()`** and return **503** until
+construction finishes. `/chat` uses the shared `EngineBridge` from `main`.
 
 Single-process FastAPI. No message queue, no Redis, no worker pool. Every
 request is CPU-bound Monte Carlo that finishes inside the HTTP timeout. On

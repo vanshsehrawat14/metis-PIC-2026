@@ -34,6 +34,7 @@ ENV PYTHONUNBUFFERED=1
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-    CMD curl -fsS http://localhost:${PORT}/health > /dev/null || exit 1
+    CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/ready" > /dev/null || exit 1
 
-CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT}"]
+# ${PORT:-8080}: Railway injects PORT; if unset, match common public target port.
+CMD ["sh", "-c", "echo \"Vane API listening on 0.0.0.0:${PORT:-8080}\" && exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
