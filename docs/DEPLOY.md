@@ -114,16 +114,20 @@ Current production frontend hosting uses Vercel. Use:
 - **Output directory**: `dist`
 - **Frontend API base**: keep `VITE_API_URL=/api` (or leave unset in the dashboard
   so committed `web/.env.production` wins).
+- **`RAILWAY_API_ORIGIN`** (recommended): set to your **public Railway HTTPS origin**
+  with **no path and no trailing slash**, e.g. `https://vaneindustries-production.up.railway.app`.
+  Same-origin `/api/*` is handled by **`web/api/[...slug].js`** (Edge proxy) so you can
+  **change Railway URLs in the Vercel dashboard** without editing `vercel.json`. If
+  unset, the proxy falls back to the hostname baked into that file’s default.
 
-`web/vercel.json` rewrites `/api/*` to the public Railway service before the
-SPA fallback, so browser traffic stays same-origin and avoids CORS in the
-normal Vercel deployment. **All Vercel builds** set `import.meta.env.VITE_BUILD_ON_VERCEL`
-(via `process.env.VERCEL` in `web/vite.config.js`) so the SPA **always** uses `/api`
+`web/vercel.json` only SPA-falls back to `index.html`; **`web/api/[...slug].js`**
+(Edge) proxies `/api/*` to **`RAILWAY_API_ORIGIN`**, so the browser stays
+same-origin and avoids CORS. **All Vercel builds** set `import.meta.env.VITE_BUILD_ON_VERCEL`
+(via `process.env.VERCEL` in `web/vite.config.js`) so the SPA **always** calls `/api`
 —including **custom domains**—even if someone set a full Railway URL in the
-Vercel env UI (which would otherwise bypass the proxy and hit 502/CORS).
-If the Railway public URL changes, update `web/vercel.json` and redeploy
-Vercel. Do not use a `*.railway.internal` hostname in Vercel or in
-`VITE_API_URL`; browsers cannot reach private Railway networking.
+Vercel env UI. When Railway gives you a new public hostname, update **`RAILWAY_API_ORIGIN`**
+in Vercel and redeploy (no git change required). Do not use a `*.railway.internal`
+hostname; browsers cannot reach private Railway networking.
 
 If you choose to call Railway directly from the browser instead of using the
 Vercel `/api` proxy, set Railway `CORS_ALLOWED_ORIGINS` to the exact Vercel
@@ -210,8 +214,8 @@ build if you want to see it catch).
 
 - Vercel: Project → Settings → Domains → add `vane.yourdomain.com`.
 - Railway: Service → Settings → Custom domain → add
-  `api.vane.yourdomain.com`. Update `web/vercel.json` if the public API
-  hostname changes.
+  `api.vane.yourdomain.com`. Update Vercel **`RAILWAY_API_ORIGIN`** if the public
+  API hostname changes.
 
 ---
 

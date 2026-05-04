@@ -24,7 +24,7 @@ export function userFacingMessage(maybe) {
   if (/HTML instead of JSON|unexpected content type|Unexpected token </i.test(msg)) {
     return (
       "The frontend reached the wrong origin or hit an SPA rewrite instead of the API. " +
-      "Check VITE_API_URL, confirm Vercel rewrites /api/* to Railway before the SPA fallback, and make sure asset/API paths are excluded from SPA fallbacks."
+      "On Vercel, confirm `RAILWAY_API_ORIGIN` matches your public Railway URL and that `/api/*` is handled by the Edge proxy (`web/api/[...slug].js`), not only the SPA fallback."
     );
   }
   return msg;
