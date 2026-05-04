@@ -38,7 +38,7 @@ Last updated: 2026-04-10
 - Vegas-specific venue knowledge is thin (UK-centric practice)
 - No current public-context overlays
 
-**Where Metis differentiates:** Metis is a decision-support tool for event operators, not a regulatory sign-off product. Our delivery is browser-based and measured in seconds for typical arena-scale cases, not weeks. We target venue ops managers making day-to-day decisions, not civil engineers designing stadiums. We are not competing for Green Guide submission work.
+**Where Vane differentiates:** Vane is a decision-support tool for event operators, not a regulatory sign-off product. Our delivery is browser-based and measured in seconds for typical arena-scale cases, not weeks. We target venue ops managers making day-to-day decisions, not civil engineers designing stadiums. We are not competing for Green Guide submission work.
 
 ---
 
@@ -65,7 +65,7 @@ Last updated: 2026-04-10
 - Not designed for operational real-time use
 - Expensive for anything beyond design-phase work
 
-**Where Metis differentiates:** MASS Motion requires building plans and a simulation engineer to run it. METIS runs from public venue data in a browser without any CAD files. MASS Motion answers "can 50,000 people exit this stadium safely within 8 minutes?" — METIS answers "given tonight's weather and traffic, what staffing plan maximizes revenue while keeping wait time under 10 minutes?" These are different questions for different buyers.
+**Where Vane differentiates:** MASS Motion requires building plans and a simulation engineer to run it. Vane runs from public venue data in a browser without any CAD files. MASS Motion answers "can 50,000 people exit this stadium safely within 8 minutes?" — Vane answers "given tonight's weather and traffic, what staffing plan maximizes revenue while keeping wait time under 10 minutes?" These are different questions for different buyers.
 
 ---
 
@@ -90,7 +90,7 @@ Last updated: 2026-04-10
 - No venue-level map visualization or spatial intelligence
 - Does not model the relationship between staffing decisions and guest experience outcomes
 
-**Where Metis differentiates:** Different product category. Legion/Verint solves "how many cashiers do I schedule for Saturday?" with historical demand patterns. METIS solves "given 50,000 attendees in a heat advisory with a major convention in town, what's the probability my current staffing plan causes a breakdown?" We model the physics of the crowd; they model the labor law compliance of the schedules. A venue would use both — they are complementary, not head-to-head.
+**Where Vane differentiates:** Different product category. Legion/Verint solves "how many cashiers do I schedule for Saturday?" with historical demand patterns. Vane solves "given 50,000 attendees in a heat advisory with a major convention in town, what's the probability my current staffing plan causes a breakdown?" We model the physics of the crowd; they model the labor law compliance of the schedules. A venue would use both — they are complementary, not head-to-head.
 
 ---
 
@@ -115,7 +115,7 @@ Last updated: 2026-04-10
 - No real-time or near-real-time analytics
 - No venue-specific intelligence or spatial analysis
 
-**Where Metis differentiates:** Riskpal is essentially a smart form. It produces a risk register for a planning meeting. METIS tells you whether your plan will work before the event — and what to change if it won't. Our output is a decision, not a document. These are completely different use cases, though a venue might use both: Riskpal for the license application, METIS for the operational plan.
+**Where Vane differentiates:** Riskpal is essentially a smart form. It produces a risk register for a planning meeting. Vane tells you whether your plan will work before the event — and what to change if it won't. Our output is a decision, not a document. These are completely different use cases, though a venue might use both: Riskpal for the license application, Vane for the operational plan.
 
 ---
 
@@ -138,7 +138,7 @@ Last updated: 2026-04-10
 - No revenue optimization or staffing recommendation
 - Requires building plans and fire safety engineering expertise
 
-**Where Metis differentiates:** Pathfinder models "can everyone exit in an emergency?" METIS models normal operational congestion — the 90% of events that are not emergencies but still generate long queues, unhappy guests, and revenue loss. Different physics, different question, different buyer.
+**Where Vane differentiates:** Pathfinder models "can everyone exit in an emergency?" Vane models normal operational congestion — the 90% of events that are not emergencies but still generate long queues, unhappy guests, and revenue loss. Different physics, different question, different buyer.
 
 ---
 
@@ -159,7 +159,7 @@ Last updated: 2026-04-10
 - Not operational intelligence
 - No external data integration (weather, traffic)
 
-**Where Metis differentiates:** Same argument as MASS Motion. SimWalk is a design tool; METIS is an operations tool.
+**Where Vane differentiates:** Same argument as MASS Motion. SimWalk is a design tool; Vane is an operations tool.
 
 ---
 
@@ -173,7 +173,7 @@ Last updated: 2026-04-10
 | Riskpal | SaaS | ❌ (compliance docs) | ❌ | ❌ | ✅ | £50–£200/month |
 | Pathfinder (Thunderhead) | Licensed software | ✅ Egress only | ❌ | ❌ | ⚠️ | $2k–$4k/year |
 | SimWalk (Savannah) | Licensed software | ✅ High-fidelity | ❌ | ❌ | ⚠️ (needs engineer) | $10k–$25k/year |
-| **METIS** | **SaaS (browser)** | **✅ Monte Carlo + queueing network** | **✅ ERA5 + NDOT** | **✅** | **✅** | **TBD** |
+| **Vane** | **SaaS (browser)** | **✅ Monte Carlo + queueing network** | **✅ ERA5 + NDOT** | **✅** | **✅** | **TBD** |
 
 ---
 
@@ -181,15 +181,15 @@ Last updated: 2026-04-10
 
 **Where we must be honest:**
 
-- **Physical simulation fidelity:** MASS Motion and MASS Motion-class tools produce far more spatially accurate pedestrian simulations. Our Kingman G/G/1 model is mathematically correct for aggregate queue analysis, but it doesn't model individual pedestrian paths, bidirectional flows in corridors, or spatial bottlenecks in the way agent-based tools do. If a venue needs to validate their emergency egress plan to a fire authority, they need Pathfinder or MASS Motion — not METIS.
+- **Physical simulation fidelity:** MASS Motion and MASS Motion-class tools produce far more spatially accurate pedestrian simulations. Our Kingman G/G/1 model is mathematically correct for aggregate queue analysis, but it doesn't model individual pedestrian paths, bidirectional flows in corridors, or spatial bottlenecks in the way agent-based tools do. If a venue needs to validate their emergency egress plan to a fire authority, they need Pathfinder or MASS Motion — not Vane.
 
-- **Regulatory credibility:** Crowd Dynamics reports carry weight in UK/EU regulatory submissions. METIS is not positioned as a regulatory tool and should not be sold as one until we have empirical validation data from real events.
+- **Regulatory credibility:** Crowd Dynamics reports carry weight in UK/EU regulatory submissions. Vane is not positioned as a regulatory tool and should not be sold as one until we have empirical validation data from real events.
 
 - **Enterprise integration:** Legion/Verint has deep integrations with HR, scheduling, and POS systems. We currently have no integrations with venue management systems. This matters for large venues with existing operations tech stacks.
 
 - **Historical track record:** All competitors above have deployable case studies from real venues. We don't yet — this is a significant gap for enterprise sales.
 
-## Where Metis Differentiates
+## Where Vane Differentiates
 
 1. **Speed-to-insight:** No other tool in this set delivers queueing + weather + traffic + venue intelligence in a single browser session without CAD files or consulting engagements.
 
@@ -199,6 +199,6 @@ Last updated: 2026-04-10
 
 4. **Las Vegas specialization:** Deep venue intelligence for 17 modeled Las Vegas venue profiles is a defensible moat. We know Allegiant Stadium's AADT corridor, Monorail walking access, and event-corridor traffic multipliers. No competitor has this baked into their product.
 
-5. **Cost:** We expect to be materially cheaper than MASS Motion or Crowd Dynamics for operational use cases. A venue operations team can plausibly afford a METIS subscription; a bespoke consulting engagement for every event is a much higher-cost model.
+5. **Cost:** We expect to be materially cheaper than MASS Motion or Crowd Dynamics for operational use cases. A venue operations team can plausibly afford a Vane subscription; a bespoke consulting engagement for every event is a much higher-cost model.
 
 6. **Uncertainty quantification:** Monte Carlo output with percentile bands on core metrics is our differentiator vs. deterministic tools (Riskpal, workforce schedulers). We show the distribution, not just a point estimate.

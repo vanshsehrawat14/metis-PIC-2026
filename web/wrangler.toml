@@ -1,8 +1,8 @@
-# ─── Cloudflare (Wrangler / Workers static assets) ───────────────────────────
-# Vite reads `web/.env.production` at build time — that is what actually bakes
+# â”€â”€â”€ Cloudflare (Wrangler / Workers static assets) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Vite reads `web/.env.production` at build time â€” that is what actually bakes
 # VITE_API_URL into the JS bundle. [vars] below is kept in sync for Wrangler.
 
-name = "metis-industries"
+name = "vane-industries"
 compatibility_date = "2026-04-21"
 pages_build_output_dir = "./dist"
 
@@ -10,19 +10,19 @@ pages_build_output_dir = "./dist"
 # Root directory:   `web`
 # Output directory: `dist`
 
-# Environment variables — set in the dashboard and/or in [vars] below.
+# Environment variables â€” set in the dashboard and/or in [vars] below.
 #   VITE_SENTRY_DSN                (optional)
 #   VITE_SENTRY_ENVIRONMENT        (optional, default "production")
 #   VITE_SENTRY_TRACES_SAMPLE_RATE  (optional, default 0.1)
 #
-# Public FastAPI URL (Railway). Do not use *.railway.internal — browsers cannot
+# Public FastAPI URL (Railway). Do not use *.railway.internal â€” browsers cannot
 # reach private hostnames.
 [vars]
-VITE_API_URL = "https://metisindustries-production.up.railway.app"
+VITE_API_URL = "https://vaneindustries-production.up.railway.app"
 
 # ONLY for manual `npx wrangler deploy` (Cloudflare *Workers*). It does **not**
 # replace Git-connected **Pages** publishing. For Pages: build outputs `dist/`,
-# then the dashboard must upload it automatically — set **Deploy command** to
+# then the dashboard must upload it automatically â€” set **Deploy command** to
 # *empty* (do not run `wrangler deploy` or `wrangler pages deploy` there unless
 # you know you need CLI deploy with `CLOUDFLARE_API_TOKEN`).
 [assets]

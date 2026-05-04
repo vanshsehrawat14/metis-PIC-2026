@@ -1,4 +1,4 @@
-# Metis — System Architecture
+# Vane — System Architecture
 
 Concise technical reference for engineers reading the codebase for the first
 time. For runtime / deploy details see [`DEPLOY.md`](./DEPLOY.md); for data
@@ -36,9 +36,9 @@ that contract, not bypass it.
 
 Single-process FastAPI. No message queue, no Redis, no worker pool. Every
 request is CPU-bound Monte Carlo that finishes inside the HTTP timeout. On
-this machine the current benchmark range is roughly 0.5-1.6s for FAST temporal
-mode, 7-14s for DEEP temporal mode, and about 1.5-3.0s for 1,000-trial
-snapshot simulations depending on venue size.
+this machine the current benchmark range is roughly 0.4-1.0s for FAST temporal
+mode, 4.6-11.0s for DEEP temporal mode, and about 1.3-2.8s for 1,000-trial
+snapshot simulations on the benchmarked local cases.
 
 ---
 
@@ -63,7 +63,7 @@ Client → FastAPI router → api.models.SimulationRequest
 ### 2b. `POST /chat`
 
 ```
-Client → FastAPI → api.intelligence.MetisIntelligence.chat()
+Client → FastAPI → api.intelligence.VaneIntelligence.chat()
   → Anthropic messages.create(tools=[
         run_simulation, run_temporal_simulation, run_what_if,
         run_stress_tests, get_venue_info, get_engine_specs,
@@ -75,7 +75,7 @@ Client → FastAPI → api.intelligence.MetisIntelligence.chat()
   → persist conversation via api.persistence.save_conversation(id, msgs)
 ```
 
-An in-memory `MetisIntelligence` instance acts as a write-through cache so
+An in-memory `VaneIntelligence` instance acts as a write-through cache so
 latency doesn't pay for Supabase on every turn.
 
 ### 2c. `GET /runs/:id`
@@ -101,8 +101,8 @@ Service rates come from two tiers, each with explicit provenance:
 
 - **Literature** — DHS / HCM6 / Fruin published values (conservative,
   citable).
-- **Operational** — back-calibrated from Las Vegas event post-mortems where
-  available (Super Bowl LVIII, UFC 306, CES, F1, Raiders Sunday).
+- **Operational** — planning defaults informed by public event reporting,
+  venue operations context, and literature upper bounds.
 
 The tier is a request parameter and is echoed back in `data_provenance`
 so every number in the UI carries its own lineage.
@@ -146,8 +146,8 @@ All implemented under `data/sources/`, each exposing a uniform
 | `traffic_live.py` | Google Routes v2 route-duration proxy (`duration` vs `staticDuration`) from two LV anchor origins. Cached 10 min. | Returns `available=false` + precise `reason` when `GOOGLE_ROUTES_API_KEY` is absent; static AADT layer still drives the overlay. |
 | `service_rates.py` | Literature + operational service rates. | N/A — bundled with repo. |
 
-Every piece of data shown in the UI carries a `provenance` block. No
-hidden defaults.
+Key external overlays and modeled demand/revenue inputs carry `provenance`
+blocks. Defaults and heuristics are surfaced rather than hidden.
 
 ---
 
@@ -173,7 +173,7 @@ Key custom hooks:
 |---|---|
 | `useSimulation` | Form state, live-data fetch, `POST /simulate` with `save:true`, stashes `run_id`, exposes `loadRun(id)` for route hydration. |
 | `useChat` | `POST /chat`, bootstraps `conversation_id` from `localStorage`, maintains it across refreshes. |
-| `useMetisAPI` | Thin wrappers for `getRun`, `listScenarios`, `getScenario`, `getVenues`, etc. |
+| `useVaneAPI` | Thin wrappers for `getRun`, `listScenarios`, `getScenario`, `getVenues`, etc. |
 
 Sentry (`@sentry/react`) is DSN-gated via `VITE_SENTRY_DSN` so local dev
 is silent.
@@ -198,7 +198,7 @@ Run the full suite:
 
 ```bash
 pytest tests/ -q
-# -> 190 passed
+# -> see current total in local test run output
 ```
 
 The intelligence tests expect `ANTHROPIC_API_KEY` to be **unset** — they

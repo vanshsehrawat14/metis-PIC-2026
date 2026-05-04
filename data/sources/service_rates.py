@@ -335,23 +335,16 @@ _DB["pedestrian_counter_flow_factor"] = {
 }
 
 
-# ── Operational service rates (empirically back-calibrated) ───────────────────
+# ── Operational service rates (planning defaults informed by public reporting) ──
 #
-# These rates are derived from back-testing against three documented LV events
-# (Super Bowl LVIII, UFC 306, CES 2024 peak day). Literature rates (in _DB)
-# systematically over-predict wait times by 2–8× for large venues.
+# These rates are operational planning defaults informed by public event
+# reporting, venue operations context, and literature upper bounds. They are
+# intended to represent expected venue operations more closely than the fully
+# conservative literature tier.
 #
-# Root cause: literature rates assume untrained operators, no credential
-# pre-validation, and conservative venue layouts. Real venue operations achieve
-# higher throughput through experienced staff, pre-screened fast lanes (CLEAR,
-# TSA PreCheck), parallel entry configurations, and venue-specific optimisation.
-#
-# Calibration source: Super Bowl LVIII implied 25,000–30,000 pph through
-# 8 gates × 6–8 lanes → 520–625 pph/lane. UFC 306 (18,506 att, 15–25 min wait)
-# consistent with ~450–550 pph/lane effective throughput.
-#
-# Use tier='literature' for worst-case / conservative planning analysis.
-# Use tier='operational' (default) for expected real-world performance.
+# The numbers are not calibrated from venue-owned scanner logs or direct lane
+# throughput telemetry. Use tier='literature' for worst-case / conservative
+# planning analysis. Use tier='operational' (default) for expected operations.
 
 _OPERATIONAL_DB: dict[str, dict] = {}
 
@@ -362,10 +355,11 @@ _OPERATIONAL_DB["security_magnetometer_only"] = {
     "unit"        : "persons/lane/hour",
     "c_s_squared" : 0.3,
     "source"      : (
-        "Empirical back-calibration against Super Bowl LVIII (2024-02-11, 61,629 att, "
-        "30–45 min reported waits, 8 gates × 6–8 lanes per LVMPD after-action report) "
-        "and UFC 306 at Sphere Las Vegas (2024-09-14, 18,506 att, 15–25 min waits). "
-        "Implied throughput: 520–625 pph/lane. Literature baseline (DHS 2018): 300 pph/lane."
+        "Operational planning default informed by public reporting on Super Bowl LVIII "
+        "(2024-02-11) and UFC 306 at Sphere Las Vegas (2024-09-14), plus the DHS 2018 "
+        "literature baseline of 300 pph/lane. Public reports suggest materially faster "
+        "observed operations than conservative planning assumptions, but exact lane "
+        "throughput is inferred rather than directly measured."
     ),
     "confidence"  : "medium",
     "notes"       : (
@@ -384,9 +378,10 @@ _OPERATIONAL_DB["security_magnetometer_bag_check"] = {
     "unit"        : "persons/lane/hour",
     "c_s_squared" : 0.4,
     "source"      : (
-        "Same empirical calibration as security_magnetometer_only. Bag check adds "
-        "~25–30% overhead vs magnetometer-only. Literature baseline (DHS 2018): 215 pph/lane. "
-        "Operational estimate ~1.75× literature for experienced venue staff."
+        "Same operational planning basis as security_magnetometer_only, with bag check "
+        "modeled as a slower variant. Literature baseline (DHS 2018): 215 pph/lane. "
+        "Operational default reflects public reporting plus literature-informed overhead "
+        "for bag screening, not direct scanner telemetry."
     ),
     "confidence"  : "medium",
     "notes"       : (
@@ -404,10 +399,9 @@ _OPERATIONAL_DB["security_enhanced_pat_down"] = {
     "unit"        : "persons/lane/hour",
     "c_s_squared" : 0.6,
     "source"      : (
-        "Derived from Super Bowl LVIII back-calibration. Enhanced SB screening is "
-        "~2× more thorough than standard NFL (per LVMPD AAR), yet documented peak "
-        "wait was 30–45 min vs model's 90–120 min cap. Operational rate ~1.8× "
-        "DHS 2018 literature figure of 140 pph/lane."
+        "Operational planning default informed by Super Bowl LVIII public after-action "
+        "reporting and the DHS 2018 literature figure of 140 pph/lane. The uplift vs. "
+        "pure literature is an inferred planning adjustment, not a direct measurement."
     ),
     "confidence"  : "medium",
     "notes"       : (
@@ -444,9 +438,9 @@ _OPERATIONAL_DB["ticketing_rfid_nfc"] = {
     "unit"        : "persons/turnstile/hour",
     "c_s_squared" : 0.1,
     "source"      : (
-        "Allegiant Stadium NFC operational data (Las Vegas Stadium Authority public "
-        "meeting records 2021); festival RFID throughput literature. Operational "
-        "default 1500 reflects consistent tap-and-go with pre-paired devices. "
+        "Las Vegas Stadium Authority public meeting references on NFC operations plus "
+        "festival RFID throughput literature. Operational default 1500 reflects a fast "
+        "tap-and-go planning assumption for pre-paired devices, not a venue-owned log extract. "
         "Literature baseline (IAAM): 1350."
     ),
     "confidence"  : "medium",
@@ -513,9 +507,10 @@ class ServiceRateDatabase:
         """
         Parameters
         ----------
-        tier : 'operational' (default) — empirically back-calibrated rates reflecting
-               real-world venue operations; or 'literature' — conservative DHS/Fruin/
-               HCM6/IAAM published values. Use 'literature' for worst-case planning.
+        tier : 'operational' (default) — planning defaults informed by public
+               event reporting and literature upper bounds; or 'literature' —
+               conservative DHS/Fruin/HCM6/IAAM published values. Use
+               'literature' for worst-case planning.
         """
         self._db = _DB
         self._tier = tier
@@ -689,7 +684,7 @@ class ServiceRateDatabase:
 
 
 # Module-level singletons for convenience
-_DEFAULT_DB = ServiceRateDatabase(tier="operational")   # operational tier (default)
+_DEFAULT_DB = ServiceRateDatabase(tier="operational")   # operational planning tier (default)
 _LITERATURE_DB = ServiceRateDatabase(tier="literature") # conservative literature rates
 
 
@@ -705,8 +700,8 @@ def get_service_rate(
     Parameters
     ----------
     tier : 'operational' (default) or 'literature'. Defaults to 'operational'
-           (empirically back-calibrated rates). Use 'literature' for conservative
-           worst-case planning analysis.
+           (planning defaults informed by public reporting and literature).
+           Use 'literature' for conservative worst-case planning analysis.
     """
     db = _LITERATURE_DB if tier == "literature" else _DEFAULT_DB
     return db.get_service_rate(node_type, screening_level, service_type)

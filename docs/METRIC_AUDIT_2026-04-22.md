@@ -1,6 +1,6 @@
 ## Metric Audit - 2026-04-22
 
-This note captures the April 22, 2026 hardening pass on the Metis metrics
+This note captures the April 22, 2026 hardening pass on the Vane metrics
 stack. It is not a pitch document. It records what changed, why it changed,
 and what behavior is now protected by tests.
 

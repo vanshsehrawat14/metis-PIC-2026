@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useMetisAPI } from '../hooks/useMetisAPI';
+import { useVaneAPI } from '../hooks/useVaneAPI';
 
 function LiveClock() {
   const [now, setNow] = useState(new Date());
@@ -37,7 +37,7 @@ function LiveClock() {
 
 export default function Header() {
   const [health, setHealth] = useState(null);
-  const api = useMetisAPI();
+  const api = useVaneAPI();
 
   useEffect(() => {
     api.getHealth()
@@ -68,7 +68,7 @@ export default function Header() {
             letterSpacing: '0.08em',
             lineHeight: 1.2,
           }}>
-            METIS INDUSTRIES
+            Vane Industries
           </div>
           <div className="label" style={{ marginTop: 2 }}>
             Decision Intelligence Engine

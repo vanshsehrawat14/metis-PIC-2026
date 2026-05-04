@@ -1,83 +1,61 @@
-import { apiUrl } from "./apiBase.js";
-
-async function request(method, path, body) {
-  const options = {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-    },
-  };
-
-  if (body !== undefined) {
-    options.body = JSON.stringify(body);
-  }
-
-  const response = await fetch(apiUrl(path), options);
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(error.detail || `API error ${response.status}`);
-  }
-
-  return response.json();
-}
+import { requestJson } from "./requestJson.js";
 
 export function getHealth() {
-  return request("GET", "/health");
+  return requestJson("GET", "/health");
 }
 
 export function getVenues() {
-  return request("GET", "/venues");
+  return requestJson("GET", "/venues");
 }
 
 export function getVenue(venueId) {
-  return request("GET", `/venues/${venueId}`);
+  return requestJson("GET", `/venues/${venueId}`);
 }
 
 export function getSpecs() {
-  return request("GET", "/specs");
+  return requestJson("GET", "/specs");
 }
 
 export function getDataSources() {
-  return request("GET", "/data/sources");
+  return requestJson("GET", "/data/sources");
 }
 
 export function simulate(payload) {
-  return request("POST", "/simulate", payload);
+  return requestJson("POST", "/simulate", payload);
 }
 
 export function simulateTemporal(payload) {
-  return request("POST", "/simulate/temporal", payload);
+  return requestJson("POST", "/simulate/temporal", payload);
 }
 
 export function stressTest(payload) {
-  return request("POST", "/stress-test", payload);
+  return requestJson("POST", "/stress-test", payload);
 }
 
 export function whatIf(payload) {
-  return request("POST", "/scenario/what-if", payload);
+  return requestJson("POST", "/scenario/what-if", payload);
 }
 
 export function compareScenarios(payload) {
-  return request("POST", "/scenario/compare", payload);
+  return requestJson("POST", "/scenario/compare", payload);
 }
 
 export function chat(payload) {
-  return request("POST", "/chat", payload);
+  return requestJson("POST", "/chat", payload);
 }
 
 export function clearConversation(conversationId) {
-  return request("DELETE", `/chat/${conversationId}`);
+  return requestJson("DELETE", `/chat/${conversationId}`);
 }
 
 export function getRun(runId) {
-  return request("GET", `/runs/${runId}`);
+  return requestJson("GET", `/runs/${runId}`);
 }
 
 export function listScenarios() {
-  return request("GET", "/scenarios");
+  return requestJson("GET", "/scenarios");
 }
 
 export function getScenario(slug) {
-  return request("GET", `/scenarios/${slug}`);
+  return requestJson("GET", `/scenarios/${slug}`);
 }

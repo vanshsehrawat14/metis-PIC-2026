@@ -1,6 +1,6 @@
-# Metis — Deploying to Production
+# Vane — Deploying to Production
 
-This document walks through the one-time setup for hosting Metis publicly with
+This document walks through the one-time setup for hosting Vane publicly with
 persistence, shareable run URLs, and error tracking.
 
 Stack:
@@ -55,17 +55,17 @@ All components have free tiers sufficient for the pitch window.
    - `ANTHROPIC_API_KEY` (required for `/chat`)
    - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (required for persistence)
    - `CORS_ALLOWED_ORIGINS` — pin this to your Cloudflare Pages URL once you
-     have it, e.g. `https://metis.pages.dev`
+     have it, e.g. `https://vane-industries.pages.dev`
    - `SENTRY_DSN` (optional)
    - `TICKETMASTER_API_KEY` (optional)
 4. Deploy. The healthcheck should go green within ~60s.
-5. Note the generated URL (looks like `metis-api-production.up.railway.app`).
+5. Note the generated URL (looks like `vane-api-production.up.railway.app`).
    This is your `VITE_API_URL`.
 
 > Local docker test:
 > ```bash
-> docker build -t metis-api .
-> docker run -p 8000:8000 --env-file .env metis-api
+> docker build -t vane-api .
+> docker run -p 8000:8000 --env-file .env vane-api
 > curl http://localhost:8000/health
 > ```
 
@@ -101,7 +101,7 @@ All components have free tiers sufficient for the pitch window.
    `npm run deploy:pages`
 
    (defined in `web/package.json` as
-   `npx wrangler pages deploy dist --project-name=metis-industries`). The
+   `npx wrangler pages deploy dist --project-name=vane-industries`). The
    `--project-name` must **exactly match** your Pages project name in the
    Cloudflare dashboard; rename the flag if your project is different.
 
@@ -118,7 +118,7 @@ All components have free tiers sufficient for the pitch window.
 
 4. The browser calls the Railway API **directly** in production (`api.js` uses
    `VITE_API_URL`). Ensure Railway `CORS_ALLOWED_ORIGINS` includes your
-   `*.pages.dev` URL and later `https://metis.industries`.
+   `*.pages.dev` URL and later `https://vane.industries`.
 5. Deploy. First build takes ~3 minutes.
 6. Verify at `https://<project>.pages.dev`:
    - landing page shows the canonical scenario strip (means Supabase is reachable)
@@ -150,10 +150,10 @@ build if you want to see it catch).
 
 ## 5. Custom domain (optional)
 
-- Cloudflare Pages: Project → Custom domains → add `metis.yourdomain.com`.
+- Cloudflare Pages: Project → Custom domains → add `vane.yourdomain.com`.
   DNS is automatic if your domain is already on Cloudflare.
 - Railway: Service → Settings → Custom domain → add
-  `api.metis.yourdomain.com`. Update `VITE_API_URL` on Cloudflare to match.
+  `api.vane.yourdomain.com`. Update `VITE_API_URL` on Cloudflare to match.
 
 ---
 
@@ -161,7 +161,7 @@ build if you want to see it catch).
 
 After all four steps:
 
-1. `GET https://metis-api.../health` returns `persistence.configured: true`,
+1. `GET https://vane-api.../health` returns `persistence.configured: true`,
    `persistence.reachable: true`, and `intelligence.available: true`.
 2. From the SPA, running a simulation produces a `/runs/<uuid>` URL.
 3. Opening that URL in an incognito window renders the same scenario.
@@ -171,4 +171,4 @@ After all four steps:
 6. The landing page shows all five canonical scenarios from the seed.
 7. On a phone-sized viewport, the landing page lets you reach venue selection,
    event type, and `Run simulation` without getting trapped in an inner scroll
-   pane. This is the pre-demo check for QR-based access.
+   pane. This is the pre-launch check for QR-based access.

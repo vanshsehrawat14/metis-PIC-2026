@@ -12,25 +12,25 @@ from visualization.plots    import (
 )
 from visualization.map      import build_vegas_map, build_f1_map, build_city_map, VEGAS_VENUES
 
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # PAGE CONFIG
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 st.set_page_config(
-    page_title="METIS | Decision Intelligence",
-    page_icon="◼",
+    page_title="Vane | Decision Intelligence",
+    page_icon="â—¼",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# ══════════════════════════════════════════════════════════════════════════════
-# CSS  —  Mandelbrot Aesthetic · Computer Modern · Clean Academic
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# CSS  â€”  Mandelbrot Aesthetic Â· Computer Modern Â· Clean Academic
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 st.markdown("""
 <style>
 @import url('https://cdn.jsdelivr.net/gh/aaaakshat/cm-web-fonts@latest/fonts.css');
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
-/* ── Base ──────────────────────────────────────────────────────────────────── */
+/* â”€â”€ Base â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 html, body, [class*="css"], .stApp {
     font-family: 'Computer Modern Serif', 'CMU Serif', Georgia, serif !important;
     background-color: #08091a !important;
@@ -41,19 +41,19 @@ html, body, [class*="css"], .stApp {
 footer    { visibility: hidden; }
 header    { visibility: hidden; }
 
-/* ── Sidebar ────────────────────────────────────────────────────────────────── */
+/* â”€â”€ Sidebar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 section[data-testid="stSidebar"] {
     background-color: #08091a !important;
     border-right: 1px solid #1c1d3a !important;
 }
 section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !important; }
 
-/* ── Scrollbar ──────────────────────────────────────────────────────────────── */
+/* â”€â”€ Scrollbar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: #08091a; }
 ::-webkit-scrollbar-thumb { background: #1c1d3a; border-radius: 2px; }
 
-/* ── Animations — minimal, just a quiet fade-in ─────────────────────────── */
+/* â”€â”€ Animations â€” minimal, just a quiet fade-in â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 @keyframes mt-fadein {
     from { opacity: 0; transform: translateY(10px); }
     to   { opacity: 1; transform: translateY(0); }
@@ -71,7 +71,7 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
 .nx-reveal-3 { animation: mt-fadein 0.45s 0.16s ease-out forwards; opacity: 0; }
 .nx-reveal-4 { animation: mt-fadein 0.45s 0.24s ease-out forwards; opacity: 0; }
 
-/* ── Header ─────────────────────────────────────────────────────────────────── */
+/* â”€â”€ Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .nx-header {
     display: flex; align-items: baseline; justify-content: space-between;
     padding-bottom: 16px; border-bottom: 1px solid #1c1d3a; margin-bottom: 16px;
@@ -96,7 +96,7 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
 .live-dot    { display: inline-block; width: 5px; height: 5px; background: #4a90d9;
                border-radius: 50%; margin-right: 5px; animation: mt-pulse 2s ease-in-out infinite; }
 
-/* ── Map caption bar ──────────────────────────────────────────────────────── */
+/* â”€â”€ Map caption bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .map-caption {
     background: #08091a; border: 1px solid #1c1d3a; border-top: none;
     padding: 8px 18px; display: flex; gap: 24px; font-size: .65rem;
@@ -105,7 +105,7 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
 }
 .mc-key { color: #505068; text-transform: uppercase; letter-spacing: .1em; margin-right: 5px; font-size: .55rem; }
 
-/* ── Dividers ────────────────────────────────────────────────────────────────── */
+/* â”€â”€ Dividers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .nx-divider { height: 1px; background: #1c1d3a; margin: 24px 0; }
 .nx-section-break {
     display: flex; align-items: center; gap: 16px; margin: 28px 0 20px 0;
@@ -117,7 +117,7 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
     color: #4a90d9; white-space: nowrap;
 }
 
-/* ── KPI Cards ───────────────────────────────────────────────────────────── */
+/* â”€â”€ KPI Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .kpi { background: #0e0f24; border: 1px solid #1c1d3a; border-radius: 5px;
        padding: 20px 18px 16px 18px; position: relative; overflow: hidden;
        transition: border-color 0.25s; }
@@ -131,7 +131,7 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
 .kpi-sub   { font-family: 'Inter', sans-serif;
              font-size: .65rem; color: #505068; }
 
-/* ── Venue recommendation cards ─────────────────────────────────────────── */
+/* â”€â”€ Venue recommendation cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .venue-card {
     background: #0e0f24; border: 1px solid #1c1d3a; border-radius: 5px;
     padding: 14px 16px; margin-bottom: 8px; transition: border-color 0.2s;
@@ -144,7 +144,7 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
 .venue-stats { font-family: 'Inter', sans-serif; font-size: .7rem; color: #6a6a88; line-height: 1.8; }
 .venue-why   { font-size: .72rem; color: #9898b0; margin-top: 6px; line-height: 1.6; }
 
-/* ── Recommendation items ────────────────────────────────────────────────── */
+/* â”€â”€ Recommendation items â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .rec-item     { border-left: 2px solid; padding: 12px 16px; background: #0e0f24;
                 margin-bottom: 8px; border-radius: 0 5px 5px 0; }
 .rec-item-top { }
@@ -155,13 +155,13 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
 .rec-text { font-size: .84rem; color: #9898b0; line-height: 1.75; }
 .rec-conf { font-family: 'Inter', sans-serif; font-size: .62rem; color: #505068; margin-top: 6px; }
 
-/* ── Cost of Inaction ────────────────────────────────────────────────────── */
+/* â”€â”€ Cost of Inaction â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .coi-row { background: #0e0f24; border: 1px solid #1c1d3a; border-radius: 5px;
            padding: 12px 16px; margin-bottom: 6px; display: flex; align-items: center; gap: 14px; }
 .coi-val { font-size: 1.15rem; font-weight: 700; min-width: 80px; }
 .coi-lbl { font-family: 'Inter', sans-serif; font-size: .7rem; color: #6a6a88; }
 
-/* ── Uncertainty bars ────────────────────────────────────────────────────── */
+/* â”€â”€ Uncertainty bars â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .unc-wrap   { background: #0e0f24; border: 1px solid #1c1d3a; border-radius: 5px; padding: 16px 20px; }
 .unc-track  { background: #08091a; border-radius: 3px; height: 4px; position: relative; margin: 5px 0 8px; }
 .unc-fill   { position: absolute; height: 4px; border-radius: 3px;
@@ -170,7 +170,7 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
 .unc-ends   { display: flex; justify-content: space-between; font-family: 'Inter', sans-serif;
               font-size: .58rem; color: #505068; }
 
-/* ── Stress cards ────────────────────────────────────────────────────────── */
+/* â”€â”€ Stress cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .stress-card  { background: #0e0f24; border: 1px solid #1c1d3a; border-radius: 5px; padding: 16px 18px; }
 .stress-tag   { font-family: 'Inter', sans-serif;
                 font-size: .54rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
@@ -186,14 +186,14 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
 .stress-arrow { color: #1c1d3a; font-size: .8rem; }
 .stress-hit   { font-size: 1.05rem; font-weight: 600; }
 
-/* ── Math engine boxes ───────────────────────────────────────────────────── */
+/* â”€â”€ Math engine boxes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .math-box { background: #0e0f24; border-left: 2px solid #4a90d9; border-radius: 0 5px 5px 0;
             padding: 16px 20px; margin: 10px 0;
             font-family: 'Computer Modern Typewriter', 'Courier New', monospace;
             font-size: .82rem; color: #9898b0; line-height: 1.8; }
 .math-box b { color: #4a90d9; }
 
-/* ── Event profile badge ─────────────────────────────────────────────────── */
+/* â”€â”€ Event profile badge â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .event-profile-card {
     background: #0e0f24;
     border: 1px solid #1c1d3a; border-top: 2px solid #4a90d9;
@@ -207,31 +207,31 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.6rem !importa
                font-size: .54rem; color: #6a6a88; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 3px; }
 .ep-stat-val { font-size: 1.05rem; font-weight: 600; color: #e0e0f0; }
 
-/* ── Sidebar labels ──────────────────────────────────────────────────────── */
+/* â”€â”€ Sidebar labels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .sb-lbl { font-family: 'Inter', sans-serif;
           font-size: .55rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
           color: #4a90d9; margin: 16px 0 5px; display: block; }
 .sb-divider { height: 1px; background: #1c1d3a; margin: 12px 0; }
 
-/* ── Ready box ───────────────────────────────────────────────────────────── */
+/* â”€â”€ Ready box â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .ready-box { border: 1px solid #1c1d3a; border-radius: 5px; background: #0e0f24;
              padding: 28px 32px; text-align: center; margin: 20px 0; }
 .ready-title { font-size: 1.1rem; font-weight: 600; color: #e0e0f0; margin-bottom: 10px; }
 .ready-sub   { font-family: 'Inter', sans-serif; font-size: .78rem; color: #6a6a88; line-height: 1.9; }
 .ready-hint  { font-family: 'Inter', sans-serif; font-size: .62rem; color: #4a90d9; margin-top: 14px; letter-spacing: .06em; }
 
-/* ── Tab override ────────────────────────────────────────────────────────── */
+/* â”€â”€ Tab override â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .stTabs [data-baseweb="tab-list"]  { background-color: #0e0f24 !important; border-radius: 5px; padding: 4px; border: 1px solid #1c1d3a; }
 .stTabs [data-baseweb="tab"]       { font-family: 'Inter', sans-serif !important; color: #6a6a88 !important; font-weight: 600; border-radius: 4px; }
 .stTabs [aria-selected="true"]     { color: #4a90d9 !important; background-color: #1c1d3a !important; }
 
-/* ── Streamlit overrides ────────────────────────────────────────────────── */
+/* â”€â”€ Streamlit overrides â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 div[data-testid="stSlider"] > div > div { color: #4a90d9 !important; }
 .stTextArea textarea { background: #0e0f24 !important; border: 1px solid #1c1d3a !important; color: #c8c8dc !important; }
 .stSelectbox > div   { background: #0e0f24 !important; border: 1px solid #1c1d3a !important; }
 div[data-testid="stMetricValue"] { color: #4a90d9; font-weight: 600; }
 
-/* ── METIS Button — clean blue ──────────────────────────────────────────── */
+/* â”€â”€ Vane Button â€” clean blue â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .stButton>button {
     font-family: 'Inter', sans-serif !important;
     background: #1a3a6a !important;
@@ -251,72 +251,72 @@ div[data-testid="stMetricValue"] { color: #4a90d9; font-weight: 600; }
 """, unsafe_allow_html=True)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # EVENT PROFILES
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 EVENT_PROFILES = {
     "Music Festival / Concert": {
         "phf": 0.45, "density_tolerance": 0.85, "heat_vuln": 1.30,
         "stay_hrs": 4.5, "avg_age": 28,
-        "arrival": "High — crowd surge at gates",
+        "arrival": "High â€” crowd surge at gates",
         "desc": "Massive arrival spike at open, high density tolerance, late-night egress.",
         "venue_types": ["Outdoor", "Stadium", "Arena"],
-        "icon": "🎵",
+        "icon": "ðŸŽµ",
     },
     "Tech / Research Conference": {
         "phf": 0.18, "density_tolerance": 0.55, "heat_vuln": 1.00,
         "stay_hrs": 8.0, "avg_age": 38,
-        "arrival": "Low — staggered check-in over hours",
+        "arrival": "Low â€” staggered check-in over hours",
         "desc": "Staggered professional arrivals, low density tolerance, daytime traffic peak.",
         "venue_types": ["Expo", "Arena"],
-        "icon": "💻",
+        "icon": "ðŸ’»",
     },
     "Major Sporting Event": {
         "phf": 0.55, "density_tolerance": 0.80, "heat_vuln": 1.15,
         "stay_hrs": 3.5, "avg_age": 35,
-        "arrival": "Very High — massive pre-game rush",
+        "arrival": "Very High â€” massive pre-game rush",
         "desc": "Simultaneous arrival wave, synchronized post-event egress bottleneck.",
         "venue_types": ["Stadium", "Arena", "Speedway"],
-        "icon": "🏆",
+        "icon": "ðŸ†",
     },
     "EDM / Nightclub Festival": {
         "phf": 0.35, "density_tolerance": 0.92, "heat_vuln": 1.45,
         "stay_hrs": 6.0, "avg_age": 24,
-        "arrival": "High — late-night arrival wave",
+        "arrival": "High â€” late-night arrival wave",
         "desc": "Extreme density tolerance, highly heat-sensitive crowd, late-night logistics.",
         "venue_types": ["Outdoor", "Stadium"],
-        "icon": "🎧",
+        "icon": "ðŸŽ§",
     },
     "Trade Show / Expo": {
         "phf": 0.14, "density_tolerance": 0.50, "heat_vuln": 0.90,
         "stay_hrs": 7.0, "avg_age": 42,
-        "arrival": "Very Low — distributed over 3+ days",
+        "arrival": "Very Low â€” distributed over 3+ days",
         "desc": "Multi-day, highly distributed arrivals. Professional crowd expects space.",
         "venue_types": ["Expo"],
-        "icon": "🏛",
+        "icon": "ðŸ›",
     },
     "Boxing / MMA Fight Night": {
         "phf": 0.60, "density_tolerance": 0.82, "heat_vuln": 1.10,
         "stay_hrs": 3.5, "avg_age": 32,
-        "arrival": "Extreme — everyone arrives together",
+        "arrival": "Extreme â€” everyone arrives together",
         "desc": "Near-simultaneous arrival, fast post-event egress, high security screening.",
         "venue_types": ["Arena", "Stadium"],
-        "icon": "🥊",
+        "icon": "ðŸ¥Š",
     },
     "Corporate / Private Event": {
         "phf": 0.20, "density_tolerance": 0.45, "heat_vuln": 0.95,
         "stay_hrs": 5.0, "avg_age": 40,
-        "arrival": "Low — scheduled, pre-registered",
+        "arrival": "Low â€” scheduled, pre-registered",
         "desc": "VIP crowd, very low density tolerance. Premium experience expected.",
         "venue_types": ["Theater", "Arena", "Ballroom"],
-        "icon": "🤝",
+        "icon": "ðŸ¤",
     },
 }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # MODULE INIT
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 @st.cache_resource
 def _base_engine():
     """Default engine used for live map preview (PHF=0.30)."""
@@ -330,9 +330,9 @@ _VEGAS_KW = {"vegas", "strip", "f1", "formula", "lvgp", "lvms", "koval", "allegi
              "tmobile", "t-mobile", "sphere", "mandalay", "mgm", "caesars", "resorts"}
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # HELPER FUNCTIONS
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 def _is_vegas(loc: str) -> bool:
     lc = loc.lower()
     return any(kw in lc for kw in _VEGAS_KW)
@@ -444,7 +444,7 @@ def _gen_recs(recs, res, env, goal, location, event_type, profile):
         if abs(sd) >= 5:
             verb = "Hire" if sd > 0 else "Reduce headcount by"
             items.append((sev,
-                f"{verb} <b>{abs(sd):,} workers</b> — model projects congestion dropping from "
+                f"{verb} <b>{abs(sd):,} workers</b> â€” model projects congestion dropping from "
                 f"{cong_now:.0f}% to {rec1['congestion']*100:.0f}%.", rec1["confidence"]))
         else:
             items.append((sev,
@@ -457,7 +457,7 @@ def _gen_recs(recs, res, env, goal, location, event_type, profile):
         if abs(sd) >= 5:
             verb = "Hire" if sd > 0 else "Reduce staff by"
             items.append((sev,
-                f"{verb} <b>{abs(sd):,} workers</b> — average wait drops from "
+                f"{verb} <b>{abs(sd):,} workers</b> â€” average wait drops from "
                 f"{wait_now:.1f} min to {rec1['wait']:.1f} min.", rec1["confidence"]))
         else:
             items.append((sev,
@@ -469,7 +469,7 @@ def _gen_recs(recs, res, env, goal, location, event_type, profile):
             verb = "Increase" if pd > 0 else "Reduce"
             items.append(("REVENUE",
                 f"{verb} ticket price to <b>${rec1['price']:.0f}</b> "
-                f"({'+' if pd>0 else ''}{pd:.0f}) — projected revenue "
+                f"({'+' if pd>0 else ''}{pd:.0f}) â€” projected revenue "
                 f"<b>${rec1['revenue']/1e6:.2f}M</b> with breakdown risk at "
                 f"{rec1['breakdown']*100:.1f}%.", rec1["confidence"]))
         if abs(sd) >= 5:
@@ -492,7 +492,7 @@ def _gen_recs(recs, res, env, goal, location, event_type, profile):
             f"Event start falls within <b>peak regional traffic</b> for {location}. "
             f"A 2-hour shift in start time reduces transit pressure by "
             f"~{int(env['traffic_stress']*45)}%. "
-            f"Average attendee stay: {profile['stay_hrs']:.0f} hrs — "
+            f"Average attendee stay: {profile['stay_hrs']:.0f} hrs â€” "
             f"schedule staggered exit windows.",
             82))
 
@@ -521,7 +521,7 @@ def _recommend_venues(attendance: int, event_type: str, weather_risk: float) -> 
     for vname, v in VEGAS_VENUES.items():
         util = attendance / max(v["max_cap"], 1)
 
-        # Capacity fit: sweet spot 60–90%
+        # Capacity fit: sweet spot 60â€“90%
         if util > 1.10:
             fit = max(0.0, 1.0 - (util - 1.0) * 3)
         elif util > 0.90:
@@ -544,19 +544,19 @@ def _recommend_venues(attendance: int, event_type: str, weather_risk: float) -> 
     return scores[:3]
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # SIDEBAR
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 with st.sidebar:
     st.markdown("""
     <div style="padding:0 0 16px;border-bottom:1px solid #1c1d3a;margin-bottom:4px">
-      <div style="font-family:'Computer Modern Serif',Georgia,serif;font-size:1.5rem;font-weight:700;letter-spacing:0.06em;color:#e0e0f0">METIS</div>
+      <div style="font-family:'Computer Modern Serif',Georgia,serif;font-size:1.5rem;font-weight:700;letter-spacing:0.06em;color:#e0e0f0">Vane</div>
       <div style="font-family:'Inter',sans-serif;font-size:.55rem;color:#4a90d9;letter-spacing:.18em;text-transform:uppercase;margin-top:2px">
         Decision Intelligence
       </div>
     </div>""", unsafe_allow_html=True)
 
-    # ── Event Setup ─────────────────────────────────────────────────────────
+    # â”€â”€ Event Setup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     st.markdown('<span class="sb-lbl">Event Type</span>', unsafe_allow_html=True)
     event_type = st.selectbox("Event Type", list(EVENT_PROFILES.keys()),
                               label_visibility="collapsed",
@@ -577,7 +577,7 @@ with st.sidebar:
 
     st.markdown('<div class="sb-divider"></div>', unsafe_allow_html=True)
 
-    # ── Location ─────────────────────────────────────────────────────────────
+    # â”€â”€ Location â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     st.markdown('<span class="sb-lbl">Location</span>', unsafe_allow_html=True)
     loc_mode = st.radio("Location mode", ["Las Vegas Venue", "Custom Location"],
                         horizontal=True, label_visibility="collapsed")
@@ -588,7 +588,7 @@ with st.sidebar:
             "Vegas Venue", list(VEGAS_VENUES.keys()), label_visibility="collapsed")
         location = selected_vegas_venue
         v_info   = VEGAS_VENUES[selected_vegas_venue]
-        st.caption(f"{v_info['type']} · Max capacity {v_info['max_cap']:,}")
+        st.caption(f"{v_info['type']} Â· Max capacity {v_info['max_cap']:,}")
     else:
         location = st.text_input("Location", value="Las Vegas Strip",
                                  label_visibility="collapsed",
@@ -597,11 +597,11 @@ with st.sidebar:
     dc, tc = st.columns(2)
     event_date = dc.date_input("Date",  datetime.date(2026, 11, 21), label_visibility="collapsed")
     start_time = tc.time_input("Start", datetime.time(17, 30),       label_visibility="collapsed")
-    st.caption(f"{event_date.strftime('%b %d, %Y')}  ·  {start_time.strftime('%H:%M')}")
+    st.caption(f"{event_date.strftime('%b %d, %Y')}  Â·  {start_time.strftime('%H:%M')}")
 
     st.markdown('<div class="sb-divider"></div>', unsafe_allow_html=True)
 
-    # ── Operations ───────────────────────────────────────────────────────────
+    # â”€â”€ Operations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     st.markdown('<span class="sb-lbl">Operations</span>', unsafe_allow_html=True)
     capacity = st.number_input("Expected Attendance", value=50000, step=5000,
                                min_value=100, max_value=500000,
@@ -627,15 +627,15 @@ with st.sidebar:
             f'<span style="color:#4a90d9">Model</span> &nbsp; Kingman G/G/1 queueing<br>'
             f'<span style="color:#4a90d9">Engine</span> &nbsp; 1,000 Monte Carlo trials<br>'
             f'<span style="color:#4a90d9">Data</span> &nbsp;&nbsp;&nbsp; Open-Meteo ERA5<br>'
-            f'<span style="color:#4a90d9">R²</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; '
+            f'<span style="color:#4a90d9">RÂ²</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; '
             f'<span style="color:#4a90d9">{_preview_engine.calibration_r2():.4f}</span></div>',
             unsafe_allow_html=True,
         )
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# ENVIRONMENT (live — always recomputes for map preview)
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ENVIRONMENT (live â€” always recomputes for map preview)
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 env       = generate_environment(location, start_time, event_date)
 loc_disp  = location.strip() or "Unknown Location"
 is_vegas  = _is_vegas(loc_disp) or (loc_mode == "Las Vegas Venue")
@@ -648,9 +648,9 @@ _util_preview   = min(
 )
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# SIMULATION  (session-state — only recomputes on button press)
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# SIMULATION  (session-state â€” only recomputes on button press)
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 if run_btn:
     phf        = profile["phf"]
     sim_engine = MonteCarloEngine(n_simulations=1000, peak_hour_fraction=phf)
@@ -720,10 +720,10 @@ else:
     _prof  = profile
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # HEADER
-# ══════════════════════════════════════════════════════════════════════════════
-_cal_pill  = (f'<span class="pill pill-teal">Calibrated R²={_preview_engine.calibration_r2():.4f}</span>'
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+_cal_pill  = (f'<span class="pill pill-teal">Calibrated RÂ²={_preview_engine.calibration_r2():.4f}</span>'
               if _preview_engine.is_calibrated() else '<span class="pill pill-dim">Uncalibrated</span>')
 _live_pill = '<span class="pill pill-live"><span class="live-dot"></span>Map Live</span>'
 _sim_pill  = ('<span class="pill pill-teal">Analysis Ready</span>' if _has_results
@@ -732,16 +732,16 @@ _sim_pill  = ('<span class="pill pill-teal">Analysis Ready</span>' if _has_resul
 st.markdown(f"""
 <div class="nx-header">
   <div style="display:flex;align-items:baseline;gap:0">
-    <div class="nx-wordmark">METIS</div>
+    <div class="nx-wordmark">Vane</div>
     <div class="nx-sub">Decision Intelligence</div>
   </div>
   <div class="nx-pills">{_live_pill}{_cal_pill}{_sim_pill}</div>
 </div>""", unsafe_allow_html=True)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# HERO MAP — always rendered, live preview
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# HERO MAP â€” always rendered, live preview
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 _att_frac = min(0.98, _demand_preview * _preview_engine.phf / max(capacity * _preview_engine.phf, 1))
 
 if is_vegas:
@@ -768,8 +768,8 @@ wc = "#d45050" if env["weather_risk"]>0.55 else ("#c49030" if env["weather_risk"
 tc = "#d45050" if env["traffic_stress"]>0.70 else ("#c49030" if env["traffic_stress"]>0.45 else "#4a90d9")
 
 _map_note = (
-    f"All Vegas venues · {len(VEGAS_VENUES)} locations · hover for fill rate &amp; stress"
-    if is_vegas else f"City risk model · {loc_disp}"
+    f"All Vegas venues Â· {len(VEGAS_VENUES)} locations Â· hover for fill rate &amp; stress"
+    if is_vegas else f"City risk model Â· {loc_disp}"
 )
 
 st.markdown(f"""
@@ -784,31 +784,31 @@ st.markdown(f"""
 </div>""", unsafe_allow_html=True)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # PRE-RUN STATE
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 if not _has_results:
     ep = EVENT_PROFILES[event_type]
     st.markdown(f"""
     <div class="ready-box">
-      <div class="ready-title">{ep['icon']} Ready to Profile — {event_type}</div>
+      <div class="ready-title">{ep['icon']} Ready to Profile â€” {event_type}</div>
       <div class="ready-sub">
         PHF = <b style="color:#4a90d9">{ep['phf']:.0%}</b> of attendance arrives in the peak hour
-        &nbsp;·&nbsp; Avg attendee age: <b style="color:#4a90d9">{ep['avg_age']}</b>
-        &nbsp;·&nbsp; Typical stay: <b style="color:#4a90d9">{ep['stay_hrs']:.0f} hrs</b><br>
+        &nbsp;Â·&nbsp; Avg attendee age: <b style="color:#4a90d9">{ep['avg_age']}</b>
+        &nbsp;Â·&nbsp; Typical stay: <b style="color:#4a90d9">{ep['stay_hrs']:.0f} hrs</b><br>
         Arrival pattern: <b style="color:#c49030">{ep['arrival']}</b><br>
-        Set your parameters in the sidebar — the map updates live.<br>
+        Set your parameters in the sidebar â€” the map updates live.<br>
         Press <b>RUN ANALYSIS</b> to run 1,000 calibrated Monte Carlo trials.
       </div>
-      <div class="ready-hint">BLUE = IDEAL VENUE FIT · AMBER = MODERATE · RED = OVER CAPACITY</div>
+      <div class="ready-hint">BLUE = IDEAL VENUE FIT Â· AMBER = MODERATE Â· RED = OVER CAPACITY</div>
     </div>""", unsafe_allow_html=True)
 
     st.markdown("""
     <div style="border-top:1px solid #1c1d3a;margin-top:40px;padding-top:14px;
                 display:flex;justify-content:space-between;align-items:center">
       <div style="font-size:.62rem;color:#505068">
-        <b style="color:#4a90d9">METIS</b> · Decision Intelligence ·
-        UNLV President's Innovation Challenge 2026
+        <b style="color:#4a90d9">Vane</b> Â· Decision Intelligence Â·
+        Vane Industries
       </div>
       <div style="font-size:.62rem;color:#505068;font-style:italic">
         Built for venues. Designed to scale to cities.
@@ -817,20 +817,20 @@ if not _has_results:
     st.stop()
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # SECTION BREAK
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 st.markdown(f"""
 <div class="nx-section-break nx-reveal">
   <div class="nx-section-line"></div>
-  <div class="nx-section-tag">&#9632; {_prof['icon']} Analysis Complete — {_ev}</div>
+  <div class="nx-section-tag">&#9632; {_prof['icon']} Analysis Complete â€” {_ev}</div>
   <div class="nx-section-line"></div>
 </div>""", unsafe_allow_html=True)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# KPI STRIP (above tabs — always visible post-run)
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# KPI STRIP (above tabs â€” always visible post-run)
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 _cap_s  = st.session_state["capacity"]
 _stf_s  = st.session_state["staff"]
 _prc_s  = st.session_state["price"]
@@ -849,33 +849,33 @@ m1, m2, m3, m4 = st.columns(4)
 with m1:
     st.markdown('<div class="nx-reveal">' +
         _kpi("Peak-Hour Arrivals", f"{peak_hr:,}/hr",
-             f"Total: {demand:,} · Venue cap: {_cap_s:,}") +
+             f"Total: {demand:,} Â· Venue cap: {_cap_s:,}") +
         '</div>', unsafe_allow_html=True)
 with m2:
     st.markdown('<div class="nx-reveal-2">' +
         _kpi("Avg Wait Time", f"{wait:.0f} min",
-             f"Best {res['wait_p10'][0]:.0f} min  ·  Worst {res['wait_p90'][0]:.0f} min",
+             f"Best {res['wait_p10'][0]:.0f} min  Â·  Worst {res['wait_p90'][0]:.0f} min",
              wait_c, glow=(wait > 18)) +
         '</div>', unsafe_allow_html=True)
 with m3:
     st.markdown('<div class="nx-reveal-3">' +
         _kpi("Op. Failure Risk", f"{risk:.0f}%",
-             f"Range: {res['cong_p10'][0]*100:.0f}–{res['cong_p90'][0]*100:.0f}%",
+             f"Range: {res['cong_p10'][0]*100:.0f}â€“{res['cong_p90'][0]*100:.0f}%",
              risk_c, glow=(risk > 60)) +
         '</div>', unsafe_allow_html=True)
 with m4:
     st.markdown('<div class="nx-reveal-4">' +
         _kpi("Projected Revenue", f"${rev/1e6:.1f}M",
-             f"Floor: ${res['rev_p10'][0]/1e6:.1f}M  ·  Ceiling: ${res['rev_p90'][0]/1e6:.1f}M",
+             f"Floor: ${res['rev_p10'][0]/1e6:.1f}M  Â·  Ceiling: ${res['rev_p90'][0]/1e6:.1f}M",
              "#c49030") +
         '</div>', unsafe_allow_html=True)
 
 st.markdown('<div class="nx-divider"></div>', unsafe_allow_html=True)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # TABS
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 tab1, tab2, tab3 = st.tabs([
     "  INTEL REPORT  ",
     "  SCENARIO COMPARE  ",
@@ -883,9 +883,9 @@ tab1, tab2, tab3 = st.tabs([
 ])
 
 
-# ──────────────────────────────────────────────────────────────────────────────
-# TAB 1 — INTEL REPORT
-# ──────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# TAB 1 â€” INTEL REPORT
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 with tab1:
     # Venue Recommendations (Vegas only)
     if is_vegas:
@@ -912,16 +912,16 @@ with tab1:
             if 60 <= util_pct <= 90:
                 why_parts.append(f"Ideal fill rate ({util_pct:.0f}%)")
             elif util_pct < 60:
-                why_parts.append(f"Slightly oversized ({util_pct:.0f}% fill) — cost savings possible")
+                why_parts.append(f"Slightly oversized ({util_pct:.0f}% fill) â€” cost savings possible")
             else:
-                why_parts.append(f"Near capacity ({util_pct:.0f}%) — monitor closely")
+                why_parts.append(f"Near capacity ({util_pct:.0f}%) â€” monitor closely")
             if vtype in _prof["venue_types"]:
                 why_parts.append(f"{vtype} type matches {_ev}")
             if vtransit >= 0.80:
                 why_parts.append("Excellent transit access")
             elif vtransit >= 0.65:
                 why_parts.append("Good transit access")
-            why_text = " · ".join(why_parts)
+            why_text = " Â· ".join(why_parts)
 
             cur_badge = ' <span style="color:#4a90d9;font-size:.6rem">(currently selected)</span>' if is_cur else ""
             with cols[i]:
@@ -930,9 +930,9 @@ with tab1:
                   <div class="venue-rank" style="background:{color}22;color:{color}">{rank_label}</div>
                   <div class="venue-name">{vname}{cur_badge}</div>
                   <div class="venue-stats">
-                    Type: {vtype} &nbsp;·&nbsp; Max Cap: {vcap:,}<br>
+                    Type: {vtype} &nbsp;Â·&nbsp; Max Cap: {vcap:,}<br>
                     Your event fills: <b style="color:{util_color}">{util_pct:.0f}%</b>
-                    &nbsp;·&nbsp; Transit: {vtransit*100:.0f}%<br>
+                    &nbsp;Â·&nbsp; Transit: {vtransit*100:.0f}%<br>
                     Match score: <b style="color:{color}">{score*100:.0f}/100</b>
                   </div>
                   <div class="venue-why">{why_text}</div>
@@ -971,13 +971,13 @@ with tab1:
         hes_c2 = "#4a90d9" if hes >= 70 else ("#c49030" if hes >= 48 else "#d45050")
         st.markdown(
             _kpi("Human Experience Score", f"{hes:.0f} / 100",
-                 f"P10 {res['hes_p10'][0]:.0f}  ·  P90 {res['hes_p90'][0]:.0f}", hes_c2),
+                 f"P10 {res['hes_p10'][0]:.0f}  Â·  P90 {res['hes_p90'][0]:.0f}", hes_c2),
             unsafe_allow_html=True)
 
         # Event profile summary
         st.markdown(f"""
         <div class="event-profile-card" style="margin-top:12px">
-          <div class="ep-title">Event Profile — {_ev}</div>
+          <div class="ep-title">Event Profile â€” {_ev}</div>
           <div class="ep-grid">
             <div class="ep-stat">
               <div class="ep-stat-lbl">Peak-Hour Fraction</div>
@@ -993,15 +993,15 @@ with tab1:
             </div>
             <div class="ep-stat">
               <div class="ep-stat-lbl">Heat Vulnerability</div>
-              <div class="ep-stat-val" style="color:{'#d45050' if _prof['heat_vuln']>1.2 else '#c49030' if _prof['heat_vuln']>1.0 else '#4a90d9'}">{_prof['heat_vuln']:.2f}×</div>
+              <div class="ep-stat-val" style="color:{'#d45050' if _prof['heat_vuln']>1.2 else '#c49030' if _prof['heat_vuln']>1.0 else '#4a90d9'}">{_prof['heat_vuln']:.2f}Ã—</div>
             </div>
           </div>
         </div>""", unsafe_allow_html=True)
 
 
-# ──────────────────────────────────────────────────────────────────────────────
-# TAB 2 — SCENARIO COMPARE
-# ──────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# TAB 2 â€” SCENARIO COMPARE
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 with tab2:
     st.markdown("""
     <div style="font-size:.65rem;font-weight:700;color:#6a6a88;margin:20px 0 4px;
@@ -1026,7 +1026,7 @@ with tab2:
     with ds_l:
         st.markdown(
             '<div style="font-size:.65rem;font-weight:700;color:#6a6a88;margin-bottom:8px;'
-            'text-transform:uppercase;letter-spacing:.12em">Revenue vs. Congestion Risk — Decision Space</div>',
+            'text-transform:uppercase;letter-spacing:.12em">Revenue vs. Congestion Risk â€” Decision Space</div>',
             unsafe_allow_html=True)
         st.plotly_chart(build_tradeoff_chart(res, recs), width="stretch")
 
@@ -1051,7 +1051,7 @@ with tab2:
         if brk_d > 0.1:
             coi_rows += _coi_row(f"+{brk_d:.1f}%", "Breakdown Probability Increase")
         if rev_d < -500:
-            coi_rows += _coi_row(f"−${abs(rev_d)/1e6:.2f}M", "Revenue Opportunity Lost")
+            coi_rows += _coi_row(f"âˆ’${abs(rev_d)/1e6:.2f}M", "Revenue Opportunity Lost")
         elif rev_d > 500:
             coi_rows += _coi_row(f"+${rev_d/1e6:.2f}M", "Revenue Surplus vs Option 1", bad=False)
         if hes_d < -1:
@@ -1070,7 +1070,7 @@ with tab2:
         colors3 = ["#4a90d9", "#4a90d9", "#c49030"]
         for i, r in enumerate(recs):
             c   = colors3[i]
-            sds = f"{'+ ' if r['staffing_delta']>=0 else '− '}{abs(r['staffing_delta']):,}"
+            sds = f"{'+ ' if r['staffing_delta']>=0 else 'âˆ’ '}{abs(r['staffing_delta']):,}"
             st.markdown(f"""
             <div style="background:#0e0f24;border:1px solid #1c1d3a;border-left:2px solid {c};
                         border-radius:4px;padding:10px 14px;margin-bottom:6px;
@@ -1086,76 +1086,76 @@ with tab2:
             </div>""", unsafe_allow_html=True)
 
 
-# ──────────────────────────────────────────────────────────────────────────────
-# TAB 3 — MATH ENGINE
-# ──────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# TAB 3 â€” MATH ENGINE
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 with tab3:
     st.markdown("""
     <div style="font-size:.65rem;font-weight:700;color:#6a6a88;margin:20px 0 4px;
-    text-transform:uppercase;letter-spacing:.12em">System Transparency — Formulas &amp; Algorithms</div>
+    text-transform:uppercase;letter-spacing:.12em">System Transparency â€” Formulas &amp; Algorithms</div>
     <div style="font-size:.78rem;color:#6a6a88;margin-bottom:20px;line-height:1.7">
-      METIS does not rely on black-box AI. All operational projections are grounded in
+      Vane does not rely on black-box AI. All operational projections are grounded in
       queueing theory, probabilistic distributions, and event-type behavioral science.
     </div>""", unsafe_allow_html=True)
 
     me_l, me_r = st.columns([3, 2])
 
     with me_l:
-        with st.expander("1. Event Profiling — How Your Event Type Changes the Math", expanded=True):
+        with st.expander("1. Event Profiling â€” How Your Event Type Changes the Math", expanded=True):
             peak_demand = int(st.session_state["capacity"] * _phf)
             st.markdown(f"""
             <div class="math-box">
               <b>Event Type:</b> {_ev}<br>
               <b>Peak-Hour Fraction (PHF):</b> {_phf:.0%}<br><br>
-              Peak-hour arrival rate = Attendance × PHF × Price Elasticity × Demand Noise<br>
-              = {st.session_state['capacity']:,} × {_phf:.2f} × ε × η<br>
-              ≈ <b>{peak_demand:,} arrivals in the busiest hour</b><br><br>
+              Peak-hour arrival rate = Attendance Ã— PHF Ã— Price Elasticity Ã— Demand Noise<br>
+              = {st.session_state['capacity']:,} Ã— {_phf:.2f} Ã— Îµ Ã— Î·<br>
+              â‰ˆ <b>{peak_demand:,} arrivals in the busiest hour</b><br><br>
               Compared to a generic event (PHF=30%), a <b>{_ev}</b> generates
               {'+' if _phf > 0.30 else ''}{(_phf-0.30)/_phf*100:.0f}%
-              {'more' if _phf > 0.30 else 'fewer'} peak-hour arrivals —
+              {'more' if _phf > 0.30 else 'fewer'} peak-hour arrivals â€”
               meaning {'longer queues and higher congestion pressure' if _phf > 0.30
               else 'more distributed flow and lower queue stress'}.<br><br>
-              <b>Heat Vulnerability Multiplier:</b> {_prof['heat_vuln']:.2f}×
-              — applied to weather-related breakdown risk.<br>
+              <b>Heat Vulnerability Multiplier:</b> {_prof['heat_vuln']:.2f}Ã—
+              â€” applied to weather-related breakdown risk.<br>
               <b>Density Tolerance:</b> {_prof['density_tolerance']:.0%}
-              — maximum comfortable fill ratio before experience degrades.
+              â€” maximum comfortable fill ratio before experience degrades.
             </div>""", unsafe_allow_html=True)
 
-        with st.expander("2. Kingman's G/G/1 Approximation — Wait Time Formula"):
+        with st.expander("2. Kingman's G/G/1 Approximation â€” Wait Time Formula"):
             util_val  = float(res["util_mean"][0])
             c_a_val   = 1.0 + env_s["weather_risk"] * 1.8
             var_term  = (c_a_val + 1.2) / 2.0
             wait_val  = res["wait_mean"][0]
             st.markdown(f"""
             <div class="math-box">
-              E[W] ≈ (ρ / (1 − ρ)) × ((c_a² + c_s²) / 2) × τ<br><br>
+              E[W] â‰ˆ (Ï / (1 âˆ’ Ï)) Ã— ((c_aÂ² + c_sÂ²) / 2) Ã— Ï„<br><br>
               Where:<br>
-              &nbsp;&nbsp;<b>ρ (utilization)</b>  = Arrival Rate / Capacity
+              &nbsp;&nbsp;<b>Ï (utilization)</b>  = Arrival Rate / Capacity
                 = <b>{util_val:.3f}</b><br>
-              &nbsp;&nbsp;<b>c_a² (arrival variance)</b> = 1.0 + weather_risk × 1.8
+              &nbsp;&nbsp;<b>c_aÂ² (arrival variance)</b> = 1.0 + weather_risk Ã— 1.8
                 = <b>{c_a_val:.3f}</b>
                 &nbsp;({_ev} amplifies arrival variance)<br>
-              &nbsp;&nbsp;<b>c_s² (service variance)</b> = 1.2 (staff processing noise)<br>
-              &nbsp;&nbsp;<b>τ</b> = unit time (minutes)<br><br>
+              &nbsp;&nbsp;<b>c_sÂ² (service variance)</b> = 1.2 (staff processing noise)<br>
+              &nbsp;&nbsp;<b>Ï„</b> = unit time (minutes)<br><br>
               Plugging in:<br>
-              E[W] ≈ ({util_val:.3f} / {1.001-util_val:.3f}) × {var_term:.3f}<br>
-              <b>E[W] ≈ {wait_val:.1f} minutes</b>
-              &nbsp;(matches Monte Carlo mean ✓)
+              E[W] â‰ˆ ({util_val:.3f} / {1.001-util_val:.3f}) Ã— {var_term:.3f}<br>
+              <b>E[W] â‰ˆ {wait_val:.1f} minutes</b>
+              &nbsp;(matches Monte Carlo mean âœ“)
             </div>""", unsafe_allow_html=True)
 
-        with st.expander("3. Human Experience Score (HES) — Composite Formula"):
+        with st.expander("3. Human Experience Score (HES) â€” Composite Formula"):
             st.markdown(f"""
             <div class="math-box">
-              HES = 100 − wait_penalty − (congestion_risk × 30) − (weather_risk × w_hes)<br><br>
+              HES = 100 âˆ’ wait_penalty âˆ’ (congestion_risk Ã— 30) âˆ’ (weather_risk Ã— w_hes)<br><br>
               wait_penalty =<br>
-              &nbsp;&nbsp;wait × 0.5 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; if wait &lt; 15 min<br>
-              &nbsp;&nbsp;7.5 + (wait−15)^1.5 × 0.2 &nbsp; if wait ≥ 15 min (exponential degradation)<br><br>
+              &nbsp;&nbsp;wait Ã— 0.5 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; if wait &lt; 15 min<br>
+              &nbsp;&nbsp;7.5 + (waitâˆ’15)^1.5 Ã— 0.2 &nbsp; if wait â‰¥ 15 min (exponential degradation)<br><br>
               Plugging in your scenario:<br>
-              &nbsp;&nbsp;Wait = {wait_val:.1f} min →
+              &nbsp;&nbsp;Wait = {wait_val:.1f} min â†’
               penalty = {7.5 + max(0, wait_val-15)**1.5 * 0.2 if wait_val >= 15 else wait_val * 0.5:.1f}<br>
-              &nbsp;&nbsp;Congestion = {float(res['cong_mean'][0]):.2f} → −{float(res['cong_mean'][0])*30:.1f} pts<br>
+              &nbsp;&nbsp;Congestion = {float(res['cong_mean'][0]):.2f} â†’ âˆ’{float(res['cong_mean'][0])*30:.1f} pts<br>
               &nbsp;&nbsp;Weather = {env_s['weather_risk']:.2f}<br>
-              <b>HES ≈ {hes:.0f}/100</b>
+              <b>HES â‰ˆ {hes:.0f}/100</b>
             </div>""", unsafe_allow_html=True)
 
     with me_r:
@@ -1167,7 +1167,7 @@ with tab3:
 
         st.markdown(
             '<div style="font-size:.62rem;font-weight:700;color:#6a6a88;text-transform:uppercase;'
-            'letter-spacing:.12em;margin:16px 0 10px">Outcome Uncertainty  ·  P10 / Mean / P90</div>',
+            'letter-spacing:.12em;margin:16px 0 10px">Outcome Uncertainty  Â·  P10 / Mean / P90</div>',
             unsafe_allow_html=True)
         st.markdown(
             '<div class="unc-wrap">'
@@ -1182,11 +1182,11 @@ with tab3:
     st.markdown('<div style="height:20px"></div>', unsafe_allow_html=True)
     st.markdown(
         '<div style="font-size:.62rem;font-weight:700;color:#6a6a88;text-transform:uppercase;'
-        'letter-spacing:.12em;margin-bottom:12px">Stress Test Mode — Worst-Case Scenarios</div>',
+        'letter-spacing:.12em;margin-bottom:12px">Stress Test Mode â€” Worst-Case Scenarios</div>',
         unsafe_allow_html=True)
     sc1, sc2, sc3 = st.columns(3)
     with sc1:
-        st.markdown(_stress_card("Extreme Heat Event", "115°F / weather risk = 100%",
+        st.markdown(_stress_card("Extreme Heat Event", "115Â°F / weather risk = 100%",
                                  res, stress["heat"]), unsafe_allow_html=True)
     with sc2:
         st.markdown(_stress_card("Transit Disruption", "All rail suspended / transit = 0%",
@@ -1194,7 +1194,7 @@ with tab3:
     with sc3:
         _s40 = max(100, int(st.session_state["staff"] * 0.60))
         st.markdown(_stress_card(f"Staffing Shortage",
-                                 f"−40% staff ({_s40:,} deployed)",
+                                 f"âˆ’40% staff ({_s40:,} deployed)",
                                  res, stress["staf"]), unsafe_allow_html=True)
 
     st.markdown("""
@@ -1206,15 +1206,15 @@ with tab3:
     </div>""", unsafe_allow_html=True)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # FOOTER
-# ══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 st.markdown("""
 <div style="border-top:1px solid #1c1d3a;margin-top:48px;padding-top:14px;
             display:flex;justify-content:space-between;align-items:center">
   <div style="font-size:.62rem;color:#505068">
-    <b style="color:#4a90d9">METIS</b> · Decision Intelligence ·
-    UNLV President's Innovation Challenge 2026
+    <b style="color:#4a90d9">Vane</b> Â· Decision Intelligence Â·
+    Vane Industries
   </div>
   <div style="font-size:.62rem;color:#505068;font-style:italic">
     Built for venues. Designed to scale to cities.

@@ -11,7 +11,7 @@
   --line-1: #1d2237;
   --line-2: #29304b;
 
-  /* fg-0 is now slightly brighter so explanatory prose reads like a textbook page. */
+  /* fg-0 is bright enough for dense operational prose. */
   --fg-0: #eef0f7;
   --fg-1: #cdd2e1;
   --fg-2: #8d93aa;
@@ -28,13 +28,13 @@
   --info: #7ba7f7;
 
   /*
-   * Typography system — three families, clear roles:
+   * Typography system â€” three families, clear roles:
    *
    *   --font-serif   Instrument Serif.  Display headings ("Simulation result",
-   *                  "What-if and compare"), the Metis wordmark, hero numbers.
-   *   --font-prose   STIX Two Text.  Body prose at 14-16 px — section
+   *                  "What-if and compare"), the Vane wordmark, hero numbers.
+   *   --font-prose   STIX Two Text.  Body prose at 14-16 px â€” section
    *                  descriptions, summaries, explanations, chat answers.
-   *                  Textbook-like, academic, reads well at reading sizes.
+   *                  Formal analytical prose that reads well at body sizes.
    *   --font-label   Inter.  Every sub-14px UI label: chip keys, section
    *                  kickers, slider heads, nav links, run-bar, tweak buttons.
    *                  Serif small-caps looked blurry on 1080p panels; sans
@@ -82,8 +82,7 @@ body {
 }
 
 /* Brightest white for explanatory prose. Used on section-desc, math-formula,
- * panel copy, chat answers — anything the reader is meant to actually read.
- * Textbook feel: light leading, serif, bright foreground. */
+ * panel copy, chat answers, and any text operators are meant to read closely. */
 .prose,
 .prose-bright {
   color: var(--fg-0);
@@ -97,7 +96,7 @@ em, .em {
 }
 
 /* Small-caps utility.  Apply .small-caps to an element whose source text is
- * mixed-case ("Peak arrival") to get textbook-style small capitals without
+ * mixed-case ("Peak arrival") to get compact small capitals without
  * shouting.  For labels whose source text is already written as "PEAK
  * ARRIVAL", use text-transform: uppercase (e.g. .t-label) instead. */
 .small-caps {
@@ -378,8 +377,8 @@ button {
   text-transform: uppercase;
 }
 
-/* Small label utility — sans, because serif small-caps at 10-11px reads
- * blurry on sub-Retina displays and on the projector the judges will use. */
+/* Small label utility â€” sans, because serif small-caps at 10-11px reads
+ * blurry on sub-Retina displays and shared operations screens. */
 .t-label,
 .t-label-sm {
   font-family: var(--font-ui);
@@ -585,7 +584,7 @@ button {
   margin-top: 18px;
 }
 
-/* ── Scenario Library Strip ────────────────────────────────────────────── */
+/* â”€â”€ Scenario Library Strip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .scenario-strip {
   margin-top: 32px;
@@ -1229,7 +1228,7 @@ button {
 }
 
 .metric-clickable::after {
-  content: "▸";
+  content: "â–¸";
   position: absolute;
   top: 14px;
   right: 14px;
@@ -1270,7 +1269,7 @@ button {
   font-size: 52px;
 }
 
-/* Primary metric value — big hero number.  Serif heading register, not
+/* Primary metric value â€” big hero number.  Serif heading register, not
  * body text; keep tabular lining figures so 17.4 and 100 align. */
 .metric-big {
   color: var(--fg-0);
@@ -1302,9 +1301,9 @@ button {
   letter-spacing: 0.02em;
 }
 
-/* Small caption under every metric (e.g. "P10 0.1 · P90 35.3", "Grade Good").
+/* Small caption under every metric (e.g. "P10 0.1 Â· P90 35.3", "Grade Good").
  * User spec: straight (Inter) for normal/metadata text, serif only for
- * headings & prose.  These are metadata, not headings → Inter. */
+ * headings & prose.  These are metadata, not headings â†’ Inter. */
 .metric-subcopy,
 .metric-mini-sub {
   color: var(--fg-2);
@@ -1320,7 +1319,7 @@ button {
 }
 
 /* Mini metric headline value (bottleneck name, LOS grade, %).  These are
- * short display terms — keep the classy serif so the whole Network strip
+ * short display terms â€” keep the classy serif so the whole Network strip
  * reads in the same typographic register as the main metric row above. */
 .metric-mini-value {
   margin-top: 8px;
@@ -1704,11 +1703,11 @@ button {
   color: var(--danger);
 }
 
-/* ── What-If preview (pre-run empty state) ───────────────────────────
+/* â”€â”€ What-If preview (pre-run empty state) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
  * Replaces the big blank rectangle with a typeset "here's what will
- * happen" card: formula · baseline context · expected outputs.
- * Whiteboard feel — bright white prose, mono in formula, serif for the
- * "Δ_metric = ..." hero line.
+ * happen" card: formula Â· baseline context Â· expected outputs.
+ * Whiteboard feel â€” bright white prose, mono in formula, serif for the
+ * "Î”_metric = ..." hero line.
  */
 .whatif-preview {
   display: flex;
@@ -1992,8 +1991,8 @@ button {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Under-the-slider hint: one concise, scale-aware line ("+32 lanes total ·
- * +4 × 8 checkpoints").  No paragraphs, no essays. */
+/* Under-the-slider hint: one concise, scale-aware line ("+32 lanes total Â·
+ * +4 Ã— 8 checkpoints").  No paragraphs, no essays. */
 .slider-hint {
   margin-top: 6px;
   color: var(--fg-1);
@@ -2616,11 +2615,11 @@ button {
   text-align: right;
 }
 
-/* ── Engine specification sheet ─────────────────────────────────────────
+/* â”€â”€ Engine specification sheet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
  * Rebuilt as a tight 4-column data sheet: header strip with run-count
  * metadata, then numbered rows per section.  Items use Inter for
  * scannability; indexes use mono for tabular alignment.  No awkward empty
- * space under short columns — each column is laid out independently
+ * space under short columns â€” each column is laid out independently
  * with its own rhythm (numbered rows, 1px separators).
  */
 .spec-sheet {
@@ -2762,7 +2761,7 @@ button {
   line-height: 1.5;
 }
 
-/* Subtle square bullet — a visual tick, not a loud mono number.  Sits on
+/* Subtle square bullet â€” a visual tick, not a loud mono number.  Sits on
  * the cap height and uses the accent color at low alpha so the eye
  * tracks down the column but doesn't get pulled to the bullets. */
 .spec-bullet {
@@ -2843,7 +2842,7 @@ button {
 }
 
 .sheet.whiteboard {
-  /* Slightly wider + a touch darker than the base drawer — gives the
+  /* Slightly wider + a touch darker than the base drawer â€” gives the
    * derivation content real breathing room without pushing main content
    * too far off screen. */
   width: min(720px, 96vw);
@@ -2920,17 +2919,17 @@ button {
   line-height: 1.7;
 }
 
-/* ══ Whiteboard derivation panel ═════════════════════════════════════
+/* â•â• Whiteboard derivation panel â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
  * The drawer is modelled on a blackboard:
- *   • Hero result, large, in Instrument Serif, bright white.
- *   • Roman-numeral section headers with a rule.
- *   • Display equations in STIX Two Text italic (looks like actual math
+ *   â€¢ Hero result, large, in Instrument Serif, bright white.
+ *   â€¢ Roman-numeral section headers with a rule.
+ *   â€¢ Display equations in STIX Two Text italic (looks like actual math
  *     typesetting, not a code snippet).
- *   • Substitution rows aligned on their equals signs.
- *   • Inputs listed with symbol → name → value → note so they read like
+ *   â€¢ Substitution rows aligned on their equals signs.
+ *   â€¢ Inputs listed with symbol â†’ name â†’ value â†’ note so they read like
  *     a problem sheet from a textbook.
- *   • Meta footer with model / trial / source lines.
- * ═══════════════════════════════════════════════════════════════════ */
+ *   â€¢ Meta footer with model / trial / source lines.
+ * â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 .wb-stack {
   display: flex;
   flex-direction: column;
@@ -3030,7 +3029,7 @@ button {
   gap: 12px;
 }
 
-/* Display equation — centered, large, STIX italic.  Uses the serif
+/* Display equation â€” centered, large, STIX italic.  Uses the serif
  * prose face because that&apos;s what the site already uses for math prose
  * and it has italic + subscripts that actually look like textbook math. */
 .wb-eq {
@@ -3215,7 +3214,7 @@ button {
   padding-right: 4px;
 }
 
-/* Human-readable prose inside a whiteboard section — bright white,
+/* Human-readable prose inside a whiteboard section â€” bright white,
  * serif, generous leading.  Italic/em bits inherit the serif italic. */
 .wb-prose {
   margin: 0;
@@ -3257,7 +3256,7 @@ button {
 }
 
 .wb-limitations li::before {
-  content: "—";
+  content: "â€”";
   position: absolute;
   left: 0;
   color: var(--acc);
@@ -3285,11 +3284,11 @@ button {
 }
 
 .wb-meta-item + .wb-meta-item::before {
-  content: "·";
+  content: "Â·";
   color: var(--fg-3);
 }
 
-/* ── HES factor bars ──────────────────────────────────────────────── */
+/* â”€â”€ HES factor bars â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .wb-factors {
   display: grid;
   gap: 8px;
@@ -3360,7 +3359,7 @@ button {
   color: var(--fg-3);
 }
 
-/* ── Bottleneck rank table ────────────────────────────────────────── */
+/* â”€â”€ Bottleneck rank table â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .wb-rank {
   display: flex;
   flex-direction: column;
@@ -3433,7 +3432,7 @@ button {
   white-space: nowrap;
 }
 
-/* ── LOS grade grid ───────────────────────────────────────────────── */
+/* â”€â”€ LOS grade grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .wb-los-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

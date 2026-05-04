@@ -810,7 +810,8 @@ class TemporalSimulator:
 
         1. Run fast mode for deterministic temporal curve.
         2. Identify critical time points.
-        3. At each, run NetworkMonteCarloEngine for uncertainty bands.
+        3. Run NetworkMonteCarloEngine only at arrival-phase critical points,
+           where the steady-state snapshot approximation is most defensible.
         """
         t0 = _time.perf_counter()
 
@@ -863,9 +864,15 @@ class TemporalSimulator:
         event_end = arrival_end + event_duration_hours * 60.0
 
         critical_results = []
+        modeled_times: set[float] = set()
         for cp_t in critical_list:
             # Find the fast-mode step closest to this time
             closest = min(fast_result.time_steps, key=lambda s: abs(s.t_minutes - cp_t))
+            if closest.phase != "arrival":
+                continue
+            if closest.t_minutes in modeled_times:
+                continue
+            modeled_times.add(closest.t_minutes)
 
             # Determine arrival rate at this point for MC
             arrival_window = profile.window_hours
@@ -892,7 +899,7 @@ class TemporalSimulator:
             )
 
             critical_results.append({
-                "t_minutes": cp_t,
+                "t_minutes": closest.t_minutes,
                 "phase": closest.phase,
                 "monte_carlo_result": mc_result,
             })
@@ -906,6 +913,8 @@ class TemporalSimulator:
                 "peak_wait_p90": max(cp["monte_carlo_result"]["wait_p90"] for cp in critical_results),
                 "egress_time_p10": fast_result.total_egress_time_minutes * 0.85,
                 "egress_time_p90": fast_result.total_egress_time_minutes * 1.20,
+                "coverage": "arrival_phase_monte_carlo_waits",
+                "critical_points_modeled": len(critical_results),
             }
         else:
             uncertainty = {}

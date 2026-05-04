@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# start.sh — Launch METIS backend + frontend
+# start.sh — Launch Vane backend + frontend
 #
 # Usage:
 #   ANTHROPIC_API_KEY=sk-ant-... ./start.sh
@@ -63,7 +63,7 @@ FRONTEND_PID=$!
 
 # ── Ready ─────────────────────────────────────────────────────────────────────
 echo ""
-echo "METIS INDUSTRIES"
+echo "Vane Industries"
 echo "  Backend:   http://localhost:8000"
 echo "  Frontend:  http://localhost:5173"
 echo "  API docs:  http://localhost:8000/docs"

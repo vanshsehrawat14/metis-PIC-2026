@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useMetisAPI } from '../hooks/useMetisAPI';
+import { useVaneAPI } from '../hooks/useVaneAPI';
 
 const EVENT_TYPES = [
   { value: 'nfl', label: 'NFL' },
@@ -127,7 +127,7 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
   const [weatherFactor, setWeatherFactor] = useState(0.3);
   const [transitManual, setTransitManual] = useState(false);
   const [transitFactor, setTransitFactor] = useState(0.5);
-  const api = useMetisAPI();
+  const api = useVaneAPI();
 
   // Load venues on mount
   useEffect(() => {
@@ -323,7 +323,7 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
 
       <div style={{ flex: 1 }} />
 
-      {/* STRESS TEST — ghost style with accent border */}
+      {/* STRESS TEST â€” ghost style with accent border */}
       <button
         onClick={handleStressTest}
         disabled={isProcessing}
@@ -355,7 +355,7 @@ export default function ScenarioBar({ onSimulate, onStressTest, isProcessing, sc
         Stress Test
       </button>
 
-      {/* SIMULATE — solid accent fill with glow */}
+      {/* SIMULATE â€” solid accent fill with glow */}
       <button
         onClick={handleSimulate}
         disabled={isProcessing}

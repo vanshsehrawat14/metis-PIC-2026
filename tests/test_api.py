@@ -22,6 +22,14 @@ def test_health():
     assert data["venues_loaded"] >= 15
 
 
+def test_ready():
+    r = client.get("/ready")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["status"] == "ready"
+    assert data["venues_loaded"] >= 15
+
+
 def test_list_venues():
     r = client.get("/venues")
     assert r.status_code == 200

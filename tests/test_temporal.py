@@ -343,8 +343,10 @@ class TestDeepMode:
             n_critical_points=4,
         )
         assert "critical_points" in result
-        assert len(result["critical_points"]) >= 3
+        assert len(result["critical_points"]) >= 1
+        assert result["uncertainty_summary"]["coverage"] == "arrival_phase_monte_carlo_waits"
         for cp in result["critical_points"]:
+            assert cp["phase"] == "arrival"
             mc = cp["monte_carlo_result"]
             assert mc["wait_p10"] <= mc["wait_mean"] + 1.0  # stochastic noise at overloaded points
             assert mc["wait_mean"] <= mc["wait_p90"] + 1.0

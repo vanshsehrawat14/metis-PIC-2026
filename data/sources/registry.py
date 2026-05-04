@@ -1,5 +1,5 @@
 """
-data/sources/registry.py — Central registry of all data sources used by Metis.
+data/sources/registry.py — Central registry of all data sources used by Vane.
 
 Every data source declares:
   - kind: "live"       → fetched from an external API at request time
@@ -12,7 +12,7 @@ Every data source declares:
   - available: whether the source is usable right now
   - notes: one-line description
 
-The /data/sources endpoint returns this registry so a judge can see exactly
+The /data/sources endpoint returns this registry so operators and reviewers can see exactly
 what is live vs cached, at what freshness, and under what license.
 """
 

@@ -1,6 +1,6 @@
-# Metis Technical Cheat Sheet
+# Vane Technical Cheat Sheet
 
-Reviewed on 2026-04-23 for the UNLV President's Innovation Challenge.
+Reviewed on 2026-05-03 for Vane Industries startup operations.
 
 PDF version: `TECHNICAL_CHEAT_SHEET.pdf` at the repo root.
 
@@ -34,7 +34,7 @@ Do not say:
 
 ## 1. The Shortest Truthful Description
 
-Metis is a venue-operations decision engine.
+Vane is a venue-operations decision engine.
 
 It turns a venue profile, attendance assumption, event type, date/time context,
 and optional overrides into:
@@ -48,15 +48,15 @@ It is theory-grounded, not ground truth.
 
 ## 1.1 Tech Stack And Why
 
-- Frontend: React 18 + Vite SPA on Cloudflare Pages for fast demo UX and simple static hosting
+- Frontend: React 18 + Vite SPA on Cloudflare Pages for fast operator UX and simple static hosting
 - Backend: FastAPI on Railway for one-process deployment and explicit typed API contracts
 - Simulation engine: Python queueing network + Monte Carlo + temporal lifecycle model because the math is the core product
 - LLM layer: Claude as a tool-calling narrator only; it does not invent the math or overwrite engine outputs
 - Persistence: Supabase for saved runs, conversations, and scenario library
 
-If a judge asks "why this stack?":
+If an operator or technical reviewer asks "why this stack?":
 
-- React/Vite gives a fast browser demo with low deployment friction
+- React/Vite gives a fast browser application with low deployment friction
 - FastAPI keeps the backend explicit and auditable
 - Python is the right place for queueing, Monte Carlo, and scientific logic
 - Supabase is enough persistence for share links and chat memory without building auth infrastructure first
@@ -79,7 +79,7 @@ Every result is conditioned on five things:
 - Weather, holiday, event, and traffic context are resolved in
   `api/engine_bridge.py`
 - Service-rate tier is `operational` or `literature`
-- If `avg_ticket_price` is supplied, Metis first resolves a price-feasible
+- If `avg_ticket_price` is supplied, Vane first resolves a price-feasible
   turnout ceiling before running queueing and revenue math
 - The backend then calls:
   - `simulation/network.py` for the snapshot engine
@@ -90,7 +90,7 @@ Every result is conditioned on five things:
 
 ### Intuition
 
-Metis does not jump straight from text to an answer.
+Vane does not jump straight from text to an answer.
 
 It follows this chain:
 
@@ -143,7 +143,7 @@ Where in code:
 Why it matters:
 
 - This is the mathematical heart of the product
-- If judges ask "what makes the wait estimate non-hand-wavy?" this is the
+- If operators ask "what makes the wait estimate non-hand-wavy?" this is the
   answer
 
 ### 4.2 Variability Propagation
@@ -166,7 +166,7 @@ Where in code:
 
 Why it matters:
 
-- It is the reason Metis is stronger than a single isolated queue calculator
+- It is the reason Vane is stronger than a single isolated queue calculator
 
 ### 4.3 Throughput And Bottlenecks
 
@@ -212,14 +212,14 @@ Technical:
 
 Why it matters:
 
-- Fruin is one of the easiest judge-facing ways to connect math to intuitive
+- Fruin is one of the clearest operator-facing ways to connect math to intuitive
   crowd comfort and risk
 
 ### 4.5 Monte Carlo Layer
 
 Intuition:
 
-Metis does not trust one deterministic run. It perturbs arrivals and service
+Vane does not trust one deterministic run. It perturbs arrivals and service
 rates, then reports the distribution.
 
 Technical:
@@ -236,7 +236,7 @@ Technical:
 
 Why it matters:
 
-- This is the right answer when judges ask what "probabilistic" means here
+- This is the right answer when operators ask what "probabilistic" means here
 
 ### 4.6 Temporal Lifecycle Model
 
@@ -267,7 +267,7 @@ Modes:
 
 Why it matters:
 
-- This is how Metis can answer "when should I staff up?" instead of only "how
+- This is how Vane can answer "when should I staff up?" instead of only "how
   bad could it get?"
 
 ### 4.7 Safety Risk Score (SRS)
@@ -340,7 +340,7 @@ How to explain it:
 Intuition:
 
 Revenue is modeled downside-at-risk, not audited event P&L.
-If ticket price is supplied, Metis first computes an effective attendance
+If ticket price is supplied, Vane first computes an effective attendance
 `N_eff` so revenue is not calculated off an impossible sell-through assumption.
 
 Technical:
@@ -402,7 +402,7 @@ How to explain it:
 
 ### Source Categories In The Product
 
-Metis deliberately separates:
+Vane deliberately separates:
 
 - live data
 - cached data
@@ -439,7 +439,7 @@ That separation is not cosmetic. It is how the system stays honest.
 
 ### Best Accuracy Summary
 
-"Metis is theory-grounded, back-tested against public event reporting, and most
+"Vane is theory-grounded, back-tested against public event reporting, and most
 useful as a decision-support engine. It is strongest where venue topology and
 ingress structure are well approximated, and weaker where registration flow,
 dynamic rerouting, or missing geometry dominate the outcome."
@@ -454,7 +454,7 @@ dynamic rerouting, or missing geometry dominate the outcome."
 5. Use temporal mode to answer "when"
 6. Use compare and what-if to show operational leverage
 7. Use stress tests to show resilience
-8. Use the math panel when a judge asks where a number came from
+8. Use the math panel when an operator asks where a number came from
 
 ## 8. Best Answers To Likely Judge Questions
 

@@ -1,5 +1,5 @@
 """
-api/models.py — Pydantic request/response models for the Metis API.
+api/models.py â€” Pydantic request/response models for the Vane API.
 
 Build 5: All data contracts between API consumers and the simulation engines.
 """
@@ -12,9 +12,9 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 #  Enums
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 class EventType(str, Enum):
     nfl = "nfl"
@@ -41,14 +41,14 @@ class ServiceRateTier(str, Enum):
     literature = "literature"
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 #  Request Models
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 class SimulationRequest(BaseModel):
     """Request for a full Monte Carlo network simulation."""
     venue_id: str = Field(..., description="Venue identifier from vegas_venues.json")
-    attendance: int = Field(..., ge=100, le=250000)  # Convention-scale events (CES ≈ 130k)
+    attendance: int = Field(..., ge=100, le=250000)  # Convention-scale events (CES â‰ˆ 130k)
     event_type: EventType
     weather_factor: Optional[float] = Field(None, ge=0, le=1)
     transit_factor: Optional[float] = Field(None, ge=0, le=1)
@@ -60,7 +60,7 @@ class SimulationRequest(BaseModel):
         ge=5,
         le=10000,
         description=(
-            "Average single-ticket face value in USD. When supplied, Metis uses "
+            "Average single-ticket face value in USD. When supplied, Vane uses "
             "it both for revenue-layer ticket economics and for the ticket-price "
             "turnout-feasibility check that can reduce effective attendance. "
             "When omitted, turnout is left unchanged and the revenue module "
@@ -71,9 +71,9 @@ class SimulationRequest(BaseModel):
     service_rate_tier: ServiceRateTier = Field(
         ServiceRateTier.operational,
         description=(
-            "Service rate calibration tier: 'operational' (default) uses empirically "
-            "back-calibrated rates reflecting real-world venue throughput; 'literature' "
-            "uses conservative DHS/Fruin/HCM6 published values for worst-case planning."
+            "Service rate tier: 'operational' (default) uses planning defaults informed "
+            "by public event reporting and published literature; 'literature' uses "
+            "conservative DHS/Fruin/HCM6 published values for worst-case planning."
         ),
     )
     save: bool = Field(
@@ -108,9 +108,9 @@ class TemporalRequest(BaseModel):
     service_rate_tier: ServiceRateTier = Field(
         ServiceRateTier.operational,
         description=(
-            "Service rate calibration tier: 'operational' (default) uses empirically "
-            "back-calibrated rates reflecting real-world venue throughput; 'literature' "
-            "uses conservative DHS/Fruin/HCM6 published values for worst-case planning."
+            "Service rate tier: 'operational' (default) uses planning defaults informed "
+            "by public event reporting and published literature; 'literature' uses "
+            "conservative DHS/Fruin/HCM6 published values for worst-case planning."
         ),
     )
 
@@ -141,9 +141,9 @@ class WhatIfRequest(BaseModel):
     service_rate_tier: ServiceRateTier = Field(
         ServiceRateTier.operational,
         description=(
-            "Service rate calibration tier: 'operational' (default) uses empirically "
-            "back-calibrated rates reflecting real-world venue throughput; 'literature' "
-            "uses conservative DHS/Fruin/HCM6 published values for worst-case planning."
+            "Service rate tier: 'operational' (default) uses planning defaults informed "
+            "by public event reporting and published literature; 'literature' uses "
+            "conservative DHS/Fruin/HCM6 published values for worst-case planning."
         ),
     )
     changes: dict = Field(..., description="Changes: disable_gates, add_servers, reduce_staffing_pct, close_section")
@@ -166,17 +166,17 @@ class StressTestRequest(BaseModel):
     service_rate_tier: ServiceRateTier = Field(
         ServiceRateTier.operational,
         description=(
-            "Service rate calibration tier: 'operational' (default) uses empirically "
-            "back-calibrated rates reflecting real-world venue throughput; 'literature' "
-            "uses conservative DHS/Fruin/HCM6 published values for worst-case planning."
+            "Service rate tier: 'operational' (default) uses planning defaults informed "
+            "by public event reporting and published literature; 'literature' uses "
+            "conservative DHS/Fruin/HCM6 published values for worst-case planning."
         ),
     )
     tests: Optional[list[StressTestType]] = Field(None, description="Specific tests to run. If omitted, runs all.")
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 #  Response Models
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 class SimulationResponse(BaseModel):
     success: bool

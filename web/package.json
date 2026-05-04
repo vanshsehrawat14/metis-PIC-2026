@@ -1,5 +1,5 @@
 {
-  "name": "metis-industries",
+  "name": "vane-industries",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy:pages": "npx wrangler pages deploy dist --project-name=metis-industries"
+    "deploy:pages": "npx wrangler pages deploy dist --project-name=vane-industries"
   },
   "dependencies": {
     "@sentry/react": "^7.120.4",

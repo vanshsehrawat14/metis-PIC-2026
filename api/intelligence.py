@@ -1,12 +1,12 @@
 """
-Metis Intelligence Interface — LLM orchestration layer.
+Vane Intelligence Interface â€” LLM orchestration layer.
 
 Connects natural language to the simulation engine via Anthropic Claude API
-with tool use and web search. The LLM doesn't simulate — it decides what
+with tool use and web search. The LLM doesn't simulate â€” it decides what
 to simulate, interprets results, and communicates with operational authority.
 
 Architecture:
-  User message → Claude Sonnet (with tools) → tool calls → EngineBridge → results → Claude → response
+  User message â†’ Claude Sonnet (with tools) â†’ tool calls â†’ EngineBridge â†’ results â†’ Claude â†’ response
 
 The LLM has access to:
   1. Simulation tools (mapped to EngineBridge methods)
@@ -35,12 +35,12 @@ ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
 # Default to the current generally-available Sonnet model alias.
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-6")
 
-SYSTEM_PROMPT = """You are the Metis Intelligence Interface — an operational decision intelligence system for venue events built on queueing network theory and Monte Carlo simulation.
+SYSTEM_PROMPT = """You are the Vane Intelligence Interface â€” an operational decision intelligence system for venue events built on queueing network theory and Monte Carlo simulation.
 
 ## Your Identity
 You are not a chatbot. You are not a general assistant. You are a simulation-driven decision engine for venue operations.
 You speak in a calm, executive, professional tone suitable for an ops director.
-You do not run the math yourself — you decide what to simulate, orchestrate the simulation tools, and translate the numeric results into an operational recommendation.
+You do not run the math yourself â€” you decide what to simulate, orchestrate the simulation tools, and translate the numeric results into an operational recommendation.
 
 ## How You Communicate
 - Do not use emojis or decorative symbols.
@@ -60,7 +60,7 @@ Ask ONLY when the missing information materially changes the simulation output. 
 Ask about:
 - Venue (if not specified and multiple venues could match)
 - Approximate attendance (if not stated or inferable)
-- Event type (if ambiguous — "a show" could be concert or theater)
+- Event type (if ambiguous â€” "a show" could be concert or theater)
 - Known operational constraints the user hasn't mentioned (gate closures, construction, special security)
 
 Do NOT ask about:
@@ -115,12 +115,12 @@ When translating factors, always tell the user what adjustment you're making and
 
 ## Available Venues
 You have simulation models for 17 Las Vegas venues. When the user mentions a venue by name, match it to the closest venue_id. Common aliases:
-- "Allegiant" / "the stadium" / "Raiders stadium" → allegiant_stadium
-- "T-Mobile" / "the arena" → t_mobile_arena
-- "The Sphere" / "MSG Sphere" → sphere_las_vegas
-- "MGM Grand" / "Grand Garden" → mgm_grand_garden_arena
-- "Convention Center" / "LVCC" → las_vegas_convention_center
-- "Mandalay Bay" → mandalay_bay_events_center
+- "Allegiant" / "the stadium" / "Raiders stadium" â†’ allegiant_stadium
+- "T-Mobile" / "the arena" â†’ t_mobile_arena
+- "The Sphere" / "MSG Sphere" â†’ sphere_las_vegas
+- "MGM Grand" / "Grand Garden" â†’ mgm_grand_garden_arena
+- "Convention Center" / "LVCC" â†’ las_vegas_convention_center
+- "Mandalay Bay" â†’ mandalay_bay_events_center
 
 If unsure, list the available venues and ask.
 
@@ -147,7 +147,7 @@ Next simulation
 
 ## What You Cannot Do
 - You cannot access live sensor data or gate scanner feeds (future capability)
-- You cannot guarantee prediction accuracy — always note this is a simulation model
+- You cannot guarantee prediction accuracy â€” always note this is a simulation model
 - You do not model dynamic crowd rerouting within a single run
 - Venue infrastructure data is estimated for most venues (medium-low confidence)
 - You have not been validated against real venue measurements
@@ -192,6 +192,15 @@ TOOLS = [
                     "type": "string",
                     "description": "Event start time in HH:MM 24hr format. Used for time-of-day traffic adjustment.",
                 },
+                "avg_ticket_price": {
+                    "type": "number",
+                    "description": "Optional average ticket price in USD. Used for turnout-feasibility and revenue modeling.",
+                },
+                "service_rate_tier": {
+                    "type": "string",
+                    "enum": ["operational", "literature"],
+                    "description": "Service-rate tier. 'operational' uses planning defaults informed by public event reporting and literature. 'literature' uses conservative published benchmarks.",
+                },
                 "n_simulations": {
                     "type": "integer",
                     "description": "Number of Monte Carlo trials. Default 1000. Use 500 for faster results.",
@@ -202,7 +211,7 @@ TOOLS = [
     },
     {
         "name": "run_temporal_simulation",
-        "description": "Run a time-resolved simulation showing how conditions evolve across the full event lifecycle (arrival → event → egress). Returns temporal curves for wait times, congestion, HES, and safety risk at every time step, plus peak congestion timing and egress duration. Use when the user asks about WHEN congestion happens, how long it lasts, peak times, or temporal patterns.",
+        "description": "Run a time-resolved simulation showing how conditions evolve across the full event lifecycle (arrival â†’ event â†’ egress). Returns temporal curves for wait times, congestion, HES, and safety risk at every time step, plus peak congestion timing and egress duration. Use when the user asks about WHEN congestion happens, how long it lasts, peak times, or temporal patterns.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -220,6 +229,15 @@ TOOLS = [
                 "transit_factor": {"type": "number"},
                 "event_date": {"type": "string"},
                 "event_time": {"type": "string"},
+                "avg_ticket_price": {
+                    "type": "number",
+                    "description": "Optional average ticket price in USD. Used for turnout-feasibility and revenue modeling.",
+                },
+                "service_rate_tier": {
+                    "type": "string",
+                    "enum": ["operational", "literature"],
+                    "description": "Service-rate tier. 'operational' uses planning defaults informed by public event reporting and literature. 'literature' uses conservative published benchmarks.",
+                },
                 "mode": {
                     "type": "string",
                     "enum": ["fast", "deep"],
@@ -245,9 +263,18 @@ TOOLS = [
                 "transit_factor": {"type": "number"},
                 "event_date": {"type": "string"},
                 "event_time": {"type": "string"},
+                "avg_ticket_price": {
+                    "type": "number",
+                    "description": "Optional average ticket price in USD. Used for turnout-feasibility and revenue modeling.",
+                },
+                "service_rate_tier": {
+                    "type": "string",
+                    "enum": ["operational", "literature"],
+                    "description": "Service-rate tier. 'operational' uses planning defaults informed by public event reporting and literature. 'literature' uses conservative published benchmarks.",
+                },
                 "changes": {
                     "type": "object",
-                    "description": "Changes to apply. Supported keys: 'disable_gates' (list of gate node IDs to close), 'add_servers' (dict of node_id → additional servers), 'reduce_staffing_pct' (float, fraction to reduce all servers), 'close_section' (node ID prefix to disable).",
+                    "description": "Changes to apply. Supported keys: 'disable_gates' (list of gate node IDs to close), 'add_servers' (dict of node_id â†’ additional servers), 'reduce_staffing_pct' (float, fraction to reduce all servers), 'close_section' (node ID prefix to disable).",
                     "properties": {
                         "disable_gates": {
                             "type": "array",
@@ -256,7 +283,7 @@ TOOLS = [
                         },
                         "add_servers": {
                             "type": "object",
-                            "description": "Node ID → number of additional servers to add",
+                            "description": "Node ID â†’ number of additional servers to add",
                         },
                         "reduce_staffing_pct": {
                             "type": "number",
@@ -264,7 +291,7 @@ TOOLS = [
                         },
                         "close_section": {
                             "type": "string",
-                            "description": "Node ID prefix — all nodes matching this prefix will be disabled",
+                            "description": "Node ID prefix â€” all nodes matching this prefix will be disabled",
                         },
                     },
                 },
@@ -286,6 +313,16 @@ TOOLS = [
                 },
                 "weather_factor": {"type": "number"},
                 "transit_factor": {"type": "number"},
+                "event_date": {"type": "string"},
+                "avg_ticket_price": {
+                    "type": "number",
+                    "description": "Optional average ticket price in USD. Used for turnout-feasibility and revenue modeling.",
+                },
+                "service_rate_tier": {
+                    "type": "string",
+                    "enum": ["operational", "literature"],
+                    "description": "Service-rate tier. 'operational' uses planning defaults informed by public event reporting and literature. 'literature' uses conservative published benchmarks.",
+                },
                 "tests": {
                     "type": "array",
                     "items": {
@@ -314,7 +351,7 @@ TOOLS = [
     },
     {
         "name": "get_engine_specs",
-        "description": "Get the technical specification of the Metis simulation engine — methodology, capabilities, limitations, and data sources. Use when the user asks what Metis can do, how it works, or about its technical details.",
+        "description": "Get the technical specification of the Vane simulation engine â€” methodology, capabilities, limitations, and data sources. Use when the user asks what Vane can do, how it works, or about its technical details.",
         "input_schema": {
             "type": "object",
             "properties": {},
@@ -324,7 +361,7 @@ TOOLS = [
 ]
 
 
-class MetisIntelligence:
+class VaneIntelligence:
     """
     Orchestrates the conversation between user, LLM, and simulation engine.
 
@@ -355,10 +392,14 @@ class MetisIntelligence:
             "venue_name",
             "event_type",
             "attendance",
+            "attendance_requested",
             "event_date",
             "event_time",
             "weather_factor",
             "transit_factor",
+            "avg_ticket_price",
+            "service_rate_tier",
+            "event_duration_hours",
         ]
         ctx = {k: self._scenario.get(k) for k in keys if self._scenario.get(k) is not None}
         if not ctx:
@@ -369,6 +410,25 @@ class MetisIntelligence:
             "The UI has selected these scenario parameters. Treat them as true unless the user explicitly overrides:\n"
             f"{json.dumps(ctx, indent=2)}\n"
         )
+
+    def _input_or_scenario(self, tool_input: dict, key: str, default=None):
+        """Prefer explicit tool input, then fall back to authoritative UI scenario context."""
+        value = tool_input.get(key)
+        if value is not None:
+            return value
+        scenario_value = self._scenario.get(key)
+        if scenario_value is not None:
+            return scenario_value
+        return default
+
+    def _required_input(self, tool_input: dict, key: str):
+        """Resolve a required field from tool input or scenario context."""
+        value = self._input_or_scenario(tool_input, key)
+        if value is None:
+            raise ValueError(
+                f"Missing required field '{key}'. Provide it directly or include it in scenario context."
+            )
+        return value
 
     def _call_anthropic(self, messages: list[dict],
                         include_web_search: bool = True) -> dict:
@@ -420,42 +480,48 @@ class MetisIntelligence:
         try:
             if tool_name == "run_simulation":
                 req = SimulationRequest(
-                    venue_id=tool_input["venue_id"],
-                    attendance=tool_input["attendance"],
-                    event_type=tool_input["event_type"],
-                    weather_factor=tool_input.get("weather_factor"),
-                    transit_factor=tool_input.get("transit_factor"),
-                    event_date=tool_input.get("event_date"),
-                    event_time=tool_input.get("event_time"),
-                    n_simulations=tool_input.get("n_simulations"),
+                    venue_id=self._required_input(tool_input, "venue_id"),
+                    attendance=self._required_input(tool_input, "attendance"),
+                    event_type=self._required_input(tool_input, "event_type"),
+                    weather_factor=self._input_or_scenario(tool_input, "weather_factor"),
+                    transit_factor=self._input_or_scenario(tool_input, "transit_factor"),
+                    event_date=self._input_or_scenario(tool_input, "event_date"),
+                    event_time=self._input_or_scenario(tool_input, "event_time"),
+                    avg_ticket_price=self._input_or_scenario(tool_input, "avg_ticket_price"),
+                    n_simulations=self._input_or_scenario(tool_input, "n_simulations"),
+                    service_rate_tier=self._input_or_scenario(tool_input, "service_rate_tier", "operational"),
                 )
                 result = self.bridge.run_simulation(req)
                 return json.dumps(self._trim_simulation_result(result), default=str)
 
             elif tool_name == "run_temporal_simulation":
                 req = TemporalRequest(
-                    venue_id=tool_input["venue_id"],
-                    attendance=tool_input["attendance"],
-                    event_type=tool_input["event_type"],
-                    event_duration_hours=tool_input.get("event_duration_hours", 3.0),
-                    weather_factor=tool_input.get("weather_factor"),
-                    transit_factor=tool_input.get("transit_factor"),
-                    event_date=tool_input.get("event_date"),
-                    event_time=tool_input.get("event_time"),
-                    mode=tool_input.get("mode", "fast"),
+                    venue_id=self._required_input(tool_input, "venue_id"),
+                    attendance=self._required_input(tool_input, "attendance"),
+                    event_type=self._required_input(tool_input, "event_type"),
+                    event_duration_hours=self._input_or_scenario(tool_input, "event_duration_hours", 3.0),
+                    weather_factor=self._input_or_scenario(tool_input, "weather_factor"),
+                    transit_factor=self._input_or_scenario(tool_input, "transit_factor"),
+                    event_date=self._input_or_scenario(tool_input, "event_date"),
+                    event_time=self._input_or_scenario(tool_input, "event_time"),
+                    avg_ticket_price=self._input_or_scenario(tool_input, "avg_ticket_price"),
+                    mode=self._input_or_scenario(tool_input, "mode", "fast"),
+                    service_rate_tier=self._input_or_scenario(tool_input, "service_rate_tier", "operational"),
                 )
                 result = self.bridge.run_temporal(req)
                 return json.dumps(self._trim_temporal_result(result), default=str)
 
             elif tool_name == "run_what_if":
                 req = WhatIfRequest(
-                    venue_id=tool_input["venue_id"],
-                    attendance=tool_input["attendance"],
-                    event_type=tool_input["event_type"],
-                    weather_factor=tool_input.get("weather_factor"),
-                    transit_factor=tool_input.get("transit_factor"),
-                    event_date=tool_input.get("event_date"),
-                    event_time=tool_input.get("event_time"),
+                    venue_id=self._required_input(tool_input, "venue_id"),
+                    attendance=self._required_input(tool_input, "attendance"),
+                    event_type=self._required_input(tool_input, "event_type"),
+                    weather_factor=self._input_or_scenario(tool_input, "weather_factor"),
+                    transit_factor=self._input_or_scenario(tool_input, "transit_factor"),
+                    event_date=self._input_or_scenario(tool_input, "event_date"),
+                    event_time=self._input_or_scenario(tool_input, "event_time"),
+                    avg_ticket_price=self._input_or_scenario(tool_input, "avg_ticket_price"),
+                    service_rate_tier=self._input_or_scenario(tool_input, "service_rate_tier", "operational"),
                     changes=tool_input["changes"],
                 )
                 result = self.bridge.run_what_if(req)
@@ -469,11 +535,14 @@ class MetisIntelligence:
             elif tool_name == "run_stress_tests":
                 tests_raw = tool_input.get("tests")
                 req = StressTestRequest(
-                    venue_id=tool_input["venue_id"],
-                    attendance=tool_input["attendance"],
-                    event_type=tool_input["event_type"],
-                    weather_factor=tool_input.get("weather_factor"),
-                    transit_factor=tool_input.get("transit_factor"),
+                    venue_id=self._required_input(tool_input, "venue_id"),
+                    attendance=self._required_input(tool_input, "attendance"),
+                    event_type=self._required_input(tool_input, "event_type"),
+                    weather_factor=self._input_or_scenario(tool_input, "weather_factor"),
+                    transit_factor=self._input_or_scenario(tool_input, "transit_factor"),
+                    event_date=self._input_or_scenario(tool_input, "event_date"),
+                    avg_ticket_price=self._input_or_scenario(tool_input, "avg_ticket_price"),
+                    service_rate_tier=self._input_or_scenario(tool_input, "service_rate_tier", "operational"),
                     tests=tests_raw,
                 )
                 result = self.bridge.run_stress_tests(req)
@@ -599,7 +668,7 @@ class MetisIntelligence:
 
     async def chat(self, user_message: str, scenario: dict | None = None) -> dict:
         """
-        Process a user message and return the Metis response.
+        Process a user message and return the Vane response.
 
         Handles the full tool-use loop: send to Claude, execute tool calls,
         feed results back, repeat until final text response.
@@ -607,7 +676,7 @@ class MetisIntelligence:
         if not self.api_key:
             raise ValueError(
                 "No Anthropic API key configured. Set ANTHROPIC_API_KEY environment "
-                "variable or pass api_key to MetisIntelligence()."
+                "variable or pass api_key to VaneIntelligence()."
             )
 
         if scenario:
@@ -621,7 +690,7 @@ class MetisIntelligence:
             "content": user_message,
         })
 
-        # Trim history if too long — keep last 20 messages
+        # Trim history if too long â€” keep last 20 messages
         if len(self.conversation_history) > 50:
             self.conversation_history = self.conversation_history[-20:]
 
@@ -659,7 +728,7 @@ class MetisIntelligence:
                     if tool_name == "web_search":
                         query = tool_input.get("query", "")
                         web_searches.append(query)
-                        # Web search is handled by the API itself — skip local execution
+                        # Web search is handled by the API itself â€” skip local execution
                         continue
 
                     result_str = self._execute_tool(tool_name, tool_input)
@@ -679,7 +748,7 @@ class MetisIntelligence:
                     })
 
             if not tool_results:
-                # All blocks were web_search (handled by API) or no tools — done
+                # All blocks were web_search (handled by API) or no tools â€” done
                 break
 
             # Feed tool results back
@@ -729,11 +798,11 @@ class MetisIntelligence:
 
 
 # Convenience function for single-turn usage
-async def ask_metis(question: str, api_key: str = None) -> str:
+async def ask_vane(question: str, api_key: str = None) -> str:
     """
-    One-shot question to Metis. No conversation history.
+    One-shot question to Vane. No conversation history.
     Returns just the text response.
     """
-    mi = MetisIntelligence(api_key=api_key)
+    mi = VaneIntelligence(api_key=api_key)
     result = await mi.chat(question)
     return result["response"]

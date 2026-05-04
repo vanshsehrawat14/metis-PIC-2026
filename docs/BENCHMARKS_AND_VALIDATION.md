@@ -1,6 +1,6 @@
 # Benchmarks and Validation
 
-Reviewed on 2026-04-22 from the code in this repository.
+Reviewed on 2026-04-23 from the code in this repository.
 
 This document is the safe performance and validation language for the pitch.
 It is intentionally narrower than marketing copy. Everything below is either
@@ -70,7 +70,7 @@ instrumented validation from venue scanner logs or sensor feeds.
   - Readout: convention registration and hall-to-hall flow are not yet modeled
     well enough by the current aggregated topology
 
-### Safe summary for tomorrow
+### Safe summary for today
 
 - The model is stronger on stadium and arena ingress than on convention-style
   registration flow.
@@ -81,9 +81,9 @@ instrumented validation from venue scanner logs or sensor feeds.
 
 ## What The Team Can Safely Claim
 
-- Metis runs 1,000 Monte Carlo trials per scenario and surfaces uncertainty on
+- Vane runs 1,000 Monte Carlo trials per scenario and surfaces uncertainty on
   core operational outputs such as wait and congestion.
-- Metis supports snapshot simulation, temporal lifecycle simulation, what-if
+- Vane supports snapshot simulation, temporal lifecycle simulation, what-if
   deltas, direct compare, stress tests, and scenario-aware chat.
 - The system is theory-grounded, source-tagged, and explicit about what is live
   data, cached data, literature, or heuristic.
@@ -100,6 +100,6 @@ instrumented validation from venue scanner logs or sensor feeds.
 
 ## Recommended One-Line Pitch Language
 
-"Metis is a venue-operations decision engine that runs 1,000 Monte Carlo
+"Vane is a venue-operations decision engine that runs 1,000 Monte Carlo
 trials per scenario, layers in venue/weather/traffic context, and returns
 wait, safety, revenue, and recommendation outputs with explicit provenance."

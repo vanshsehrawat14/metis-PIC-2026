@@ -1,7 +1,7 @@
 """
 tests/validation/backtest.py — Historical back-test against documented Las Vegas events.
 
-Compares METIS queueing network predictions against documented outcomes from
+Compares Vane queueing network predictions against documented outcomes from
 three real Las Vegas events with publicly reported crowd management outcomes:
 
   1. Super Bowl LVIII — Allegiant Stadium — 2024-02-11
@@ -521,7 +521,7 @@ def print_summary_table(records: list[dict]) -> None:
     col_w = 30
     print("\n")
     print("=" * 90)
-    print("  METIS BACK-TEST RESULTS -- Las Vegas Historical Events")
+    print("  Vane BACK-TEST RESULTS -- Las Vegas Historical Events")
     print("=" * 90)
 
     header = (
@@ -595,7 +595,7 @@ def print_summary_table(records: list[dict]) -> None:
 def main():
     print()
     print("=" * 68)
-    print("  METIS Historical Back-Test")
+    print("  Vane Historical Back-Test")
     print("  Las Vegas Events 2024 -- Model Validation")
     print("=" * 68)
 
@@ -615,7 +615,7 @@ def main():
     # ── Save JSON report ──────────────────────────────────────────────────────
     report = {
         "meta": {
-            "description": "METIS queueing network back-test against documented LV events",
+            "description": "Vane queueing network back-test against documented LV events",
             "model_version": "network_v1 (Build 1–3)",
             "model_confidence": "LOW-MEDIUM",
             "run_note": (

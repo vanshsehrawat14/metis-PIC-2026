@@ -1,5 +1,5 @@
 """
-tests/test_intelligence.py — Tests for the Metis Intelligence Interface.
+tests/test_intelligence.py — Tests for the Vane Intelligence Interface.
 
 Build 6: Tests the LLM orchestration layer without requiring an API key.
 Tool routing tests call _execute_tool directly (hits real EngineBridge).
@@ -11,13 +11,13 @@ import json
 
 import pytest
 
-from api.intelligence import MetisIntelligence, TOOLS, SYSTEM_PROMPT
+from api.intelligence import VaneIntelligence, TOOLS, SYSTEM_PROMPT
 
 
 @pytest.fixture
 def mi():
-    """MetisIntelligence instance with dummy API key."""
-    return MetisIntelligence(api_key="test-key-not-real")
+    """VaneIntelligence instance with dummy API key."""
+    return VaneIntelligence(api_key="test-key-not-real")
 
 
 def run_async(coro):
@@ -135,6 +135,24 @@ class TestToolExecution:
         parsed = json.loads(result)
         assert parsed["success"] is True
         assert parsed["venue_id"] == "sphere_las_vegas"
+
+    def test_tool_falls_back_to_authoritative_scenario_context(self, mi):
+        """Tool execution should use scenario context when Claude omits repeated fields."""
+        mi._scenario = {
+            "venue_id": "t_mobile_arena",
+            "attendance": 18000,
+            "event_type": "boxing_mma",
+            "service_rate_tier": "literature",
+            "avg_ticket_price": 225.0,
+            "weather_factor": 0.2,
+            "transit_factor": 0.6,
+        }
+        result = mi._execute_tool("run_simulation", {"n_simulations": 200})
+        parsed = json.loads(result)
+        assert parsed["success"] is True
+        assert parsed["venue_id"] == "t_mobile_arena"
+        assert parsed["parameters"]["service_rate_tier"] == "literature"
+        assert parsed["parameters"]["avg_ticket_price"] == pytest.approx(225.0)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

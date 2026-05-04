@@ -1,5 +1,5 @@
 """
-api/main.py — FastAPI application for the Metis simulation engine.
+api/main.py â€” FastAPI application for the Vane simulation engine.
 
 Build 5: REST API endpoints wrapping the queueing network, temporal,
 and metrics engines.
@@ -23,7 +23,7 @@ try:
 except ImportError:
     pass
 
-# Sentry is optional — initialize only if SENTRY_DSN is set. Must happen
+# Sentry is optional â€” initialize only if SENTRY_DSN is set. Must happen
 # before FastAPI() is constructed so the integration wires in correctly.
 _SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
 if _SENTRY_DSN:
@@ -55,21 +55,21 @@ from api.models import (
     SpecsResponse,
 )
 from api.engine_bridge import EngineBridge
-from api.intelligence import MetisIntelligence
+from api.intelligence import VaneIntelligence
 from api.persistence import get_persistence
 
 app = FastAPI(
-    title="Metis Industries API",
+    title="Vane Industries API",
     description="Predictive intelligence for venue operations",
     version="1.1.0",
 )
 
 
-# ── CORS ────────────────────────────────────────────────────────────────────
-# CORS_ALLOWED_ORIGINS is comma-separated: "https://metis.pages.dev,https://metis.vegas"
-# Defaults to "*" for dev convenience. Set it explicitly in prod so cookies / auth
-# (when added in the follow-up pass) work correctly.
-_cors_raw = os.environ.get("CORS_ALLOWED_ORIGINS", "*").strip()
+# â”€â”€ CORS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# CORS_ALLOWED_ORIGINS is comma-separated: "https://vane-industries.pages.dev,https://vane.industries"
+# Defaults to "*" for dev convenience. Treat a blank env var the same way so a
+# dashboard entry left empty does not silently block every browser origin.
+_cors_raw = (os.environ.get("CORS_ALLOWED_ORIGINS") or "*").strip()
 if _cors_raw == "*":
     _cors_origins: list[str] = ["*"]
     _cors_credentials = False  # wildcard + credentials is forbidden by the spec
@@ -91,9 +91,9 @@ persistence = get_persistence()
 _DIST_DIR = Path(__file__).resolve().parents[1] / "web" / "dist"
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 #  Simulation endpoints
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 
 @app.post("/simulate", response_model=SimulationResponse)
@@ -107,7 +107,7 @@ async def simulate(req: SimulationRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Simulation failed: {str(e)}")
 
-    # Optional persistence — writes to Supabase when `save=True` and the
+    # Optional persistence â€” writes to Supabase when `save=True` and the
     # SUPABASE_* env vars are set. Fails silently on the write side so a
     # Supabase outage never prevents the user from seeing their simulation.
     if req.save and persistence.configured:
@@ -186,7 +186,7 @@ async def get_venue(venue_id: str):
 @app.get("/specs", response_model=SpecsResponse)
 @app.get("/api/specs", response_model=SpecsResponse)
 async def get_specs():
-    """Get the technical specification of the Metis simulation engine."""
+    """Get the technical specification of the Vane simulation engine."""
     return bridge.get_specs()
 
 
@@ -202,7 +202,7 @@ async def health():
 
     return {
         "status": "operational",
-        "engine": "metis_network_v1",
+        "engine": "vane_network_v1",
         "venues_loaded": len(bridge.venues),
         "intelligence": {
             "available": bool(os.environ.get("ANTHROPIC_API_KEY")),
@@ -219,11 +219,28 @@ async def health():
     }
 
 
+@app.get("/ready")
+@app.get("/api/ready")
+async def ready():
+    """
+    Lightweight readiness probe for load balancers and Railway healthchecks.
+
+    Keep this path dependency-free: it should not call external services or
+    optional integrations during boot.
+    """
+    return {
+        "status": "ready",
+        "engine": "vane_network_v1",
+        "venues_loaded": len(bridge.venues),
+        "persistence_configured": persistence.configured,
+    }
+
+
 @app.get("/data/sources")
 @app.get("/api/data/sources")
 async def data_sources():
     """
-    Return the full data-source registry: every source Metis uses, its kind
+    Return the full data-source registry: every source Vane uses, its kind
     (live / cached / dataset / literature), its URL, license, availability,
     and freshness. Judges and auditors can inspect this to verify that the
     numbers shown in the UI come from real, citable data.
@@ -232,9 +249,9 @@ async def data_sources():
     return get_data_sources()
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-#  Persisted runs — shareable URLs
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+#  Persisted runs â€” shareable URLs
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 
 @app.get("/runs/{run_id}")
@@ -261,9 +278,9 @@ async def get_run(run_id: str):
     }
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-#  Scenario library — canonical seeded scenarios
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+#  Scenario library â€” canonical seeded scenarios
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 
 @app.get("/scenarios")
@@ -288,9 +305,9 @@ async def get_scenario(slug: str):
     return row
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-#  Intelligence Layer — Natural Language Interface
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+#  Intelligence Layer â€” Natural Language Interface
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 class ChatRequest(BaseModel):
     message: str
@@ -308,10 +325,10 @@ class ChatResponse(BaseModel):
 
 # In-memory write-through cache for conversations. Supabase is the source of
 # truth; the cache saves ~1 round-trip per chat turn on warm instances.
-_conversations: dict[str, MetisIntelligence] = {}
+_conversations: dict[str, VaneIntelligence] = {}
 
 
-def _hydrate_conversation(conv_id: str) -> MetisIntelligence:
+def _hydrate_conversation(conv_id: str) -> VaneIntelligence:
     """
     Look up `conv_id` in the write-through cache; on miss, try to rehydrate
     from Supabase; on full miss, start a fresh conversation.
@@ -319,7 +336,7 @@ def _hydrate_conversation(conv_id: str) -> MetisIntelligence:
     if conv_id in _conversations:
         return _conversations[conv_id]
 
-    mi = MetisIntelligence()
+    mi = VaneIntelligence()
     if persistence.configured:
         row = persistence.load_conversation(conv_id)
         if row and isinstance(row.get("messages"), list):
@@ -332,7 +349,7 @@ def _hydrate_conversation(conv_id: str) -> MetisIntelligence:
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(req: ChatRequest):
     """
-    Natural language interface to the Metis simulation engine.
+    Natural language interface to the Vane simulation engine.
     Send a message in plain English, get simulation-backed operational intelligence.
     """
     conv_id = req.conversation_id or str(uuid.uuid4())
@@ -341,7 +358,7 @@ async def chat(req: ChatRequest):
     try:
         result = await mi.chat(req.message, scenario=req.scenario)
     except ValueError as e:
-        # Missing API key or bad input — 503 so the UI can render a setup hint.
+        # Missing API key or bad input â€” 503 so the UI can render a setup hint.
         raise HTTPException(status_code=503, detail=str(e))
     except httpx.HTTPError as e:
         raise HTTPException(
@@ -382,9 +399,9 @@ async def end_conversation(conversation_id: str):
     return {"status": "cleared"}
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 #  Optional static hosting (single-origin deployment)
-# ═══════════════════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 #
 # If you deploy FastAPI as the primary service, you can also serve the built Vite
 # app from this same origin. Set SERVE_WEB_DIST=1 and ensure `web/dist` exists.

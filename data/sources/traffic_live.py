@@ -29,7 +29,7 @@ Auth:
 
 Cache:
   In-memory + on-disk (10 min TTL), keyed by (venue_id, 10-min time bucket).
-  Routes are expensive (~$5/1k @ preferred routing); the cache keeps demo
+  Routes are expensive (~$5/1k @ preferred routing); the cache keeps staging
   + production costs trivial without hiding short-horizon variation.
 """
 
@@ -110,7 +110,7 @@ def _cache_get(key: str) -> Optional[dict]:
     if hit and time.time() - hit[0] < _CACHE_TTL_S:
         return hit[1]
 
-    # Disk cache (survives process restarts; handy for demos).
+    # Disk cache (survives process restarts; useful for staging).
     disk = _CACHE_DIR / f"{key}.json"
     if disk.exists():
         try:

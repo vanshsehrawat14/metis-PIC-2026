@@ -1,8 +1,8 @@
 # Data Sources
 
-Master list of all external data sources used in the METIS simulation platform.
+Master list of all external data sources used in the Vane simulation platform.
 
-Last updated: 2026-04-22
+Last updated: 2026-04-23
 
 ---
 
@@ -14,7 +14,7 @@ Last updated: 2026-04-22
 | **Coverage** | Temporal and/or spatial scope |
 | **Update Frequency** | How often the source is refreshed |
 | **License / Access** | Terms of use |
-| **Used In** | Which METIS module consumes this source |
+| **Used In** | Which Vane module consumes this source |
 
 ---
 
@@ -35,7 +35,7 @@ Last updated: 2026-04-22
 | Fruin, J.J. — Pedestrian Planning and Design (1987) + Crowd Safety (1993) | service_rate | J.J. Fruin / Metropolitan Association of Urban Designers | https://www.crowddynamics.com/Main/Frain%20article.pdf | Foundational crowd management benchmarks | Static (foundational literature) | Academic publication | Restroom: ~2.5 min/stall/patron. Arrival patterns: 40–60% in peak hour. Throughput degradation with density. | `data/sources/service_rates.py`, `data/calibration/calibration_pipeline.py` |
 | IAAM Venue Operations Manual (2007) | service_rate | International Association of Assembly Managers (now IAVM) | https://www.iavm.org/ | U.S. arena and stadium operations benchmarks | Static (industry manual) | Industry publication (IAVM membership) | Ticketing: 15–20 persons/min/turnstile (barcode). Concession: 0.8–1.2 transactions/min/register (full menu). | `data/sources/service_rates.py` |
 | Whitt, W. (1993) — Approximations for the GI/G/m Queue | service_rate | Operations Research journal | DOI: 10.1287/opre.41.3.442 | Queueing theory | Static (peer-reviewed literature) | Academic journal (INFORMS) | c_a² ≈ 1.2–1.5 for event ingress (hyper-Poisson). Used for arrival process characterization. | `data/calibration/calibration_pipeline.py` |
-| Metis human-adjustment heuristic | service_rate | Internal calibration note | `data/calibration/calibration_pipeline.py` | Human behavior adjustment | Static | Internal heuristic | Low-confidence planning scalar applied to raw Kingman waits to reflect adaptive staffing and patron self-sorting. Explicitly not derived from Las Vegas venue logs or a verified crowd meta-analysis. | `data/calibration/calibration_pipeline.py` |
+| Vane human-adjustment heuristic | service_rate | Internal calibration note | `data/calibration/calibration_pipeline.py` | Human behavior adjustment | Static | Internal heuristic | Low-confidence planning scalar applied to raw Kingman waits to reflect adaptive staffing and patron self-sorting. Explicitly not derived from Las Vegas venue logs or a verified crowd meta-analysis. | `data/calibration/calibration_pipeline.py` |
 | Venue Operator Official Specifications | venue | Various (MGM Resorts, AEG, Caesars, UNLV, Boyd Gaming, Genting, Wynn, Sphere Entertainment, LVCVA, Virgin Hotels, Las Vegas Stadium Authority, Speedway Motorsports Inc) | See individual entries in data/venues/vegas_venues.json | 17 Las Vegas venue profiles | Static (per-venue; updated when venues publish new specs) | Public records / press releases | Capacities marked `high` or `medium` confidence sourced from official documentation, venue operator materials, or well-reported public figures. Infrastructure (gates, security lanes) is often `medium` or `low` confidence because building plans are not public for most venues. | `data/venues/vegas_venues.json`, `data/calibration/calibration_pipeline.py` |
 
 ---
@@ -63,4 +63,4 @@ Last updated: 2026-04-22
 - Ticketing scan throughput data from venue operators
 - Post-event crowd dispersal time measurements
 
-These gaps set the boundary on model confidence. See `data/calibration/audit_report.json` for full assessment.
+These gaps set the boundary on model confidence. See `docs/BENCHMARKS_AND_VALIDATION.md` and `docs/TECHNICAL_CHEAT_SHEET.md` for the current validation readout and pitch-safe language.

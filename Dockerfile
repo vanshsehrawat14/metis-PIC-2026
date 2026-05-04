@@ -1,9 +1,9 @@
-# ─── Metis API (FastAPI) ──────────────────────────────────────────────────
+# â”€â”€â”€ Vane API (FastAPI) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Thin image suitable for Railway / Fly.io. The Vite SPA is deployed
 # separately on Cloudflare Pages and talks to this image over HTTPS.
 #
-# Build:   docker build -t metis-api .
-# Run:     docker run -p 8000:8000 --env-file .env metis-api
+# Build:   docker build -t vane-api .
+# Run:     docker run -p 8000:8000 --env-file .env vane-api
 
 FROM python:3.11-slim AS runtime
 

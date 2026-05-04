@@ -6,10 +6,10 @@ export default defineConfig(({ mode }) => {
   const target = env.VITE_API_URL || 'http://127.0.0.1:8000';
 
   return {
-    // Relative asset URLs so index.html + JS load even when the host serves the
-    // app from a non-root path (some Cloudflare / Worker setups). Fixes blank
-    // white page when /assets/* 404s.
-    base: './',
+    // This SPA is deployed at the site root, so assets must resolve from `/`.
+    // Relative asset URLs break deep-link refreshes like `/runs/:id` because
+    // nested `/runs/assets/*` requests can be rewritten back to index.html.
+    base: '/',
     plugins: [react()],
     server: {
       port: Number(env.VITE_PORT) || 5173,

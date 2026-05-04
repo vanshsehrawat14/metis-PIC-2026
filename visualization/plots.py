@@ -1,5 +1,5 @@
 """
-Visualization layer — charts styled for the METIS clean academic aesthetic.
+Visualization layer — charts styled for the Vane professional operations SaaS aesthetic.
 """
 import numpy as np
 import plotly.graph_objects as go

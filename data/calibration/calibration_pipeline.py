@@ -500,7 +500,7 @@ def _build_audit_report(
         "pedestrian_los_e"              : {"value": "0.5 m/s at 2.17 p/m²", "source": "HCM6 Chapter 24", "confidence": "high"},
         "heat_advisory_threshold"       : {"value": "HI ≥ 105°F", "source": "NWS Heat Index Chart", "confidence": "high"},
         "c_a_squared_arrivals"          : {"value": C_A_SQUARED, "source": "Whitt (1993), Operations Research", "confidence": "medium"},
-        "human_adjustment_factor"       : {"value": 0.70, "source": "Metis planning heuristic anchored to a conservative 0.55-0.85 adjustment range", "confidence": "low",
+        "human_adjustment_factor"       : {"value": 0.70, "source": "Vane planning heuristic anchored to a conservative 0.55-0.85 adjustment range", "confidence": "low",
                                            "notes": "Not Las Vegas-specific. Not fit to venue logs or scanner data."},
     }
 
@@ -533,7 +533,7 @@ def _build_audit_report(
         "report_generated"   : datetime.now(timezone.utc).isoformat(),
         "report_version"     : "2.0",
         "calibration_purpose": (
-            "Establish adjustment weights for the METIS Kingman G/G/1 queueing engine. "
+            "Establish adjustment weights for the Vane Kingman G/G/1 queueing engine. "
             "These weights account for factors the pure Kingman model cannot capture: "
             "adaptive staffing, crowd self-regulation, venue layout effects, and "
             "operational experience. This report documents what a domain expert or "

@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { useMetisAPI } from './useMetisAPI';
+import { useVaneAPI } from './useVaneAPI';
 
-const CHAT_ID_KEY = 'metis.conversation_id';
+const CHAT_ID_KEY = 'vane.conversation_id';
 
 function readStoredConversationId() {
   try {
@@ -16,7 +16,7 @@ function writeStoredConversationId(id) {
     if (id) window.localStorage.setItem(CHAT_ID_KEY, id);
     else window.localStorage.removeItem(CHAT_ID_KEY);
   } catch {
-    // swallow — private-mode browsers block localStorage; chat still works in-memory.
+    // swallow â€” private-mode browsers block localStorage; chat still works in-memory.
   }
 }
 
@@ -28,7 +28,7 @@ export function useChat() {
   const [temporalData, setTemporalData] = useState(null);
   const [stressTestData, setStressTestData] = useState(null);
   const [activeTools, setActiveTools] = useState([]);
-  const api = useMetisAPI();
+  const api = useVaneAPI();
   const abortRef = useRef(false);
 
   // Persist the conversation id so chat survives page refresh / device-switch
@@ -92,18 +92,18 @@ export function useChat() {
         }
       }
 
-      // Web searches done by Metis
+      // Web searches done by Vane
       const searchLabels = (response.web_searches || []).map(q =>
         `Searched: ${typeof q === 'string' ? q : q?.query || 'web'}`
       );
 
-      const metisMsg = {
+      const vaneMsg = {
         role: 'assistant',
         content: response.response,
         tools: [...toolLabels, ...searchLabels],
         timestamp: Date.now(),
       };
-      setMessages(prev => [...prev, metisMsg]);
+      setMessages(prev => [...prev, vaneMsg]);
     } catch (err) {
       const raw = String(err?.message || err || '');
       const isNoKey = /Anthropic API key/i.test(raw);

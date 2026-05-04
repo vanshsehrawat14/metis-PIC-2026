@@ -1,13 +1,13 @@
-# Trust, provenance, and valuation — the core of Metis
+# Trust, provenance, and valuation — the core of Vane
 
 This document is not marketing copy. It is the **contract** between the
 engineering team, the product, and anyone judging whether to rely on
-Metis: investors, venue operators, safety officers, and technical
+Vane: investors, venue operators, safety officers, and technical
 competition panels.
 
-**Thesis:** People use Metis because of **thoroughness, precision, and
+**Thesis:** People use Vane because of **thoroughness, precision, and
 honesty about limits**—not because we hide uncertainty behind a chat
-interface. An LLM can speculate about “if I price tickets at X…”. Metis
+interface. An LLM can speculate about “if I price tickets at X…”. Vane
 must show **where every number comes from**, **which equations bind
 it**, and **how much weight we place on each input**. If we cannot
 defend a line of math or a data point, it does not ship as fact.
@@ -47,7 +47,7 @@ dataset.”
 
 ### 2.1 Context layers — venue, event type, and time
 
-Metis is **not** one static spreadsheet. The same attendance number means
+Vane is **not** one static spreadsheet. The same attendance number means
 different things at different places, for different programs, on
 different days. Three layers bound every run:
 
@@ -75,7 +75,7 @@ unstable %, solve time):
   reviewer can check (derivation panels).
 - **Inputs** — which come from the network engine, which from weather,
   which from benchmarks.
-- **Substitution** — numbers plugged in, in one place, so a judge can
+- **Substitution** — numbers plugged in, in one place, so an operator can
   follow the chain.
 - **Limitations** — e.g. no POS data for revenue, no measured waits at
   venues (per `data_sources.md` “What We Do Not Have”).
@@ -125,6 +125,6 @@ is **opinion** and must be labeled as such.
   anonymized event cohorts—only when the statistics are defensible and
   the method is published in-code.
 
-Metis wins when **every** layer—from byte to boardroom—answers: *why
+Vane wins when **every** layer—from byte to boardroom—answers: *why
 should I believe this number?* with something better than “the model
 said so.”
