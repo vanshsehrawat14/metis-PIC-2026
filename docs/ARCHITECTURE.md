@@ -13,16 +13,17 @@ that contract, not bypass it.
 
 ```
 ┌─────────────────────────┐     ┌────────────────────────────┐
-│  Cloudflare Pages       │     │  Railway (Docker)          │
-│  React 18 + Vite SPA    │ ──▶ │  FastAPI (uvicorn)         │
-│  MONOLITH design system │ /api│  ├─ api/main.py            │
-└───────────┬─────────────┘     │  ├─ api/intelligence.py    │
-            │                   │  ├─ api/engine_bridge.py   │
-            │ localStorage      │  ├─ api/persistence.py     │
-            │ (conversation_id) │  └─ simulation/*           │
-            ▼                   └─────────┬──────────────────┘
-      Share URL /runs/:id                 │
-                                          ├──▶ Supabase Postgres
+│  Vercel (primary SPA)   │     │  Railway (Docker)          │
+│  React 18 + Vite        │ ──▶ │  FastAPI (uvicorn)         │
+│  MONOLITH design        │ /api│  ├─ api/main.py            │
+│  Optional: Cloudflare   │     │  ├─ api/intelligence.py    │
+│  Pages (see DEPLOY.md)  │     │  ├─ api/engine_bridge.py   │
+└───────────┬─────────────┘     │  ├─ api/persistence.py     │
+            │                   │  └─ simulation/*           │
+            │ localStorage      └─────────┬──────────────────┘
+            │ (conversation_id)           │
+            ▼                             │
+      Share URL /runs/:id                 ├──▶ Supabase Postgres
                                           │     (runs, conversations,
                                           │      scenario_library, exports)
                                           ├──▶ Anthropic Claude Sonnet
@@ -33,6 +34,13 @@ that contract, not bypass it.
                                           │     (live event calendar)
                                           └──▶ Sentry (optional)
 ```
+
+**Process boot (Railway):** `api.main` uses a FastAPI **lifespan** context that
+schedules `EngineBridge()` on a **thread-pool executor** so uvicorn can bind and
+serve **`GET /ready`** immediately (Railway `healthcheckPath` in `railway.toml`).
+Routes that need the engine call **`_ensure_bridge()`** and return **503** until
+construction finishes. `VaneIntelligence` receives the shared `EngineBridge`
+from `main` for `/chat` so the LLM tool loop does not load venues twice.
 
 Single-process FastAPI. No message queue, no Redis, no worker pool. Every
 request is CPU-bound Monte Carlo that finishes inside the HTTP timeout. On
@@ -63,20 +71,23 @@ Client → FastAPI router → api.models.SimulationRequest
 ### 2b. `POST /chat`
 
 ```
-Client → FastAPI → api.intelligence.VaneIntelligence.chat()
+Client → FastAPI → _ensure_bridge() (503 if engine still booting)
+  → api.intelligence.VaneIntelligence.chat()
   → Anthropic messages.create(tools=[
         run_simulation, run_temporal_simulation, run_what_if,
         run_stress_tests, get_venue_info, get_engine_specs,
         web_search
      ])
   → tool_use loop — Claude chooses tools, FastAPI executes them against
-    engine_bridge, results trimmed to top-5 bottleneck nodes, sent back
+    the shared EngineBridge, results trimmed to top-5 bottleneck nodes, sent back
   → final assistant text
   → persist conversation via api.persistence.save_conversation(id, msgs)
 ```
 
 An in-memory `VaneIntelligence` instance acts as a write-through cache so
-latency doesn't pay for Supabase on every turn.
+latency doesn't pay for Supabase on every turn. New sessions use the same
+`EngineBridge` instance as the REST API (`VaneIntelligence(bridge=...)` from
+`api.main`).
 
 ### 2c. `GET /runs/:id`
 

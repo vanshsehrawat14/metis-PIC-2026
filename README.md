@@ -118,7 +118,8 @@ Every number should be treated as decision support. Venue infrastructure values 
 | `GET` | `/venues/{venue_id}` | Venue detail and graph topology |
 | `GET` | `/specs` | Engine specification |
 | `GET` | `/data/sources` | Data-source registry |
-| `GET` | `/health` | Health, persistence, and intelligence status |
+| `GET` | `/health` | Health, persistence, intelligence, `venues_loaded` (0 until engine ready) |
+| `GET` | `/ready` | Lightweight probe for Railway — no `EngineBridge`; returns 200 immediately |
 
 ## Deployment
 
@@ -129,7 +130,11 @@ Vane is configured for:
 - Supabase for persisted runs, conversations, and scenario presets.
 - Sentry for optional backend/frontend error tracking.
 
-Primary deploy names now use `vane-industries` and `vaneindustries` placeholders. On Vercel, keep `VITE_API_URL=/api` and let `web/vercel.json` proxy `/api/*` to Railway; the frontend forces `/api` on `*.vercel.app` hosts as a guard against stale dashboard env vars. Configure `ANTHROPIC_API_KEY` and `SUPABASE_*` in Railway. Add `CORS_ALLOWED_ORIGINS=https://vane-industries.vercel.app` only if the browser calls Railway directly.
+Primary deploy names use `vane-industries` and `vaneindustries` placeholders. On Vercel, keep `VITE_API_URL=/api` and let `web/vercel.json` proxy `/api/*` to Railway; the frontend forces `/api` on `*.vercel.app` hosts as a guard against stale dashboard env vars. Configure `ANTHROPIC_API_KEY` and `SUPABASE_*` in Railway. Add `CORS_ALLOWED_ORIGINS=https://vane-industries.vercel.app` only if the browser calls Railway directly.
+
+**Backend boot:** `EngineBridge` initializes in the background after the process binds so Railway’s **`/ready`** probe can succeed quickly; simulation and venue routes return **503** until the engine is ready. Deploy logs: `EngineBridge initialization starting...` → `EngineBridge ready with N venues`.
+
+**Railway 502 / “Application failed to respond”:** almost always **target port ≠ `PORT`** (uvicorn listens on `$PORT`). Align the public domain target port with the **`PORT`** variable, or remove the manual target port. Details in `docs/DEPLOY.md`.
 
 See `docs/DEPLOY.md` for the full deployment checklist.
 

@@ -58,9 +58,39 @@ All components have free tiers sufficient for the pitch window.
      Use your exact frontend origin, e.g. `https://vane-industries.vercel.app`.
    - `SENTRY_DSN` (optional)
    - `TICKETMASTER_API_KEY` (optional)
-4. Deploy. The healthcheck should go green within ~60s.
+   - **`PORT`** — Railway usually injects this automatically. Only set it manually
+     if you intentionally pin the process to a fixed port (see **PORT / target
+     port** below); it must match whatever the **public domain target port** is.
+4. Deploy. The deploy healthcheck uses **`GET /ready`** (see `railway.toml`); it
+   should go green quickly because `/ready` does not wait on `EngineBridge`.
+   Full engine load is logged: `EngineBridge initialization starting...` then
+   `EngineBridge ready with N venues`.
 5. Note the generated URL (looks like `vane-api-production.up.railway.app`).
    This is the Railway API URL used by the Vercel `/api` rewrite.
+
+### Railway: `PORT`, target port, and “Application failed to respond”
+
+The Docker image runs uvicorn with **`--host 0.0.0.0 --port ${PORT}`** (see root
+[`Dockerfile`](../Dockerfile)). Railway’s edge must reach **the same TCP port**
+the process listens on.
+
+If you see Railway’s HTML error **“Application failed to respond”** or **502**
+from `https://<service>.up.railway.app/health`, common causes are:
+
+1. **Target port mismatch** — In service **Networking**, if the public domain
+   uses a **custom target port** (e.g. 8080), set Railway **Variables** so
+   **`PORT`** equals that value, then **redeploy**. If the app logs
+   `Uvicorn running on http://0.0.0.0:8000` but the domain targets 8080, fix the
+   mismatch (either change `PORT` / target port so they agree, or remove the
+   manual target port and let Railway align automatically). Official reference:
+   [Application failed to respond](https://docs.railway.app/networking/troubleshooting/application-failed-to-respond).
+2. **Crash before bind** — Check **Deploy logs** for a Python traceback (missing
+   env, import error, etc.). Fix and redeploy.
+
+**Probes:** `GET /ready` is intentionally cheap (no engine). `GET /health`
+includes `venues_loaded` (0 while the background `EngineBridge` task is still
+running). Simulation and venue routes return **503** with a short message until
+the engine is ready.
 
 > Local docker test:
 > ```bash
@@ -181,16 +211,20 @@ build if you want to see it catch).
 
 ## Verification checklist
 
-After all four steps:
+After Supabase, Railway, Vercel, and optional Sentry are configured:
 
-1. `GET https://vane-api.../health` returns `persistence.configured: true`,
-   `persistence.reachable: true`, and `intelligence.available: true`.
-2. From the SPA, running a simulation produces a `/runs/<uuid>` URL.
-3. Opening that URL in an incognito window renders the same scenario.
-4. Chat survives a full page refresh (localStorage carries the
+1. `GET https://<railway-host>/ready` returns **200** JSON with `"status":"ready"`
+   (confirms edge → container port wiring before the engine finishes loading).
+2. `GET https://<railway-host>/health` returns `venues_loaded` ≥ 1,
+   `persistence.configured: true` when Supabase is set,
+   `persistence.reachable: true`, and `intelligence.available: true` when the
+   Anthropic key is set.
+3. From the SPA, running a simulation produces a `/runs/<uuid>` URL.
+4. Opening that URL in an incognito window renders the same scenario.
+5. Chat survives a full page refresh (localStorage carries the
    `conversation_id`; backend rehydrates from Supabase).
-5. Sentry receives a forced error (if configured).
-6. The landing page shows all five canonical scenarios from the seed.
-7. On a phone-sized viewport, the landing page lets you reach venue selection,
+6. Sentry receives a forced error (if configured).
+7. The landing page shows all five canonical scenarios from the seed.
+8. On a phone-sized viewport, the landing page lets you reach venue selection,
    event type, and `Run simulation` without getting trapped in an inner scroll
    pane. This is the pre-launch check for QR-based access.

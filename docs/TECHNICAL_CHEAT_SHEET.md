@@ -48,15 +48,15 @@ It is theory-grounded, not ground truth.
 
 ## 1.1 Tech Stack And Why
 
-- Frontend: React 18 + Vite SPA on Cloudflare Pages for fast operator UX and simple static hosting
-- Backend: FastAPI on Railway for one-process deployment and explicit typed API contracts
+- Frontend: React 18 + Vite SPA on **Vercel** (primary; `web/vercel.json` proxies `/api` to Railway); optional Cloudflare Pages per `docs/DEPLOY.md`
+- Backend: FastAPI on Railway for one-process deployment and explicit typed API contracts (`EngineBridge` loads in the background after bind; `/ready` is the cheap probe)
 - Simulation engine: Python queueing network + Monte Carlo + temporal lifecycle model because the math is the core product
 - LLM layer: Claude as a tool-calling narrator only; it does not invent the math or overwrite engine outputs
 - Persistence: Supabase for saved runs, conversations, and scenario library
 
 If an operator or technical reviewer asks "why this stack?":
 
-- React/Vite gives a fast browser application with low deployment friction
+- React/Vite on Vercel with an `/api` rewrite keeps the browser same-origin to the API and avoids CORS for the default setup
 - FastAPI keeps the backend explicit and auditable
 - Python is the right place for queueing, Monte Carlo, and scientific logic
 - Supabase is enough persistence for share links and chat memory without building auth infrastructure first

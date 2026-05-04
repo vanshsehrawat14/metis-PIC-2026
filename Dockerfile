@@ -26,7 +26,9 @@ RUN pip install --no-cache-dir --upgrade pip \
 # that data/sources/*.json and data/venues/*.json stay bundled with the image.
 COPY . .
 
-# Railway / Fly inject PORT; default to 8000 for local docker runs.
+# Railway / Fly inject PORT at runtime; default 8000 for local docker runs.
+# If Railway public networking uses a custom target port, set service variable
+# PORT to the same value so uvicorn binds where the edge proxies.
 ENV PORT=8000
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8000

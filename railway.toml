@@ -11,7 +11,8 @@
   # Do NOT set startCommand to `uvicorn ... --port $PORT` — Railway invokes it
   # without a shell, so `$PORT` is passed literally and uvicorn crashes.
   # Use the Dockerfile CMD instead: sh -c "uvicorn ... --port ${PORT}".
-  # Keep Railway's probe lightweight and independent of live third-party checks.
+  # /ready is intentionally cheap (no EngineBridge); public domain target port
+  # must match the container PORT — see docs/DEPLOY.md if you see 502 / "failed to respond".
   healthcheckPath = "/ready"
   # Free-tier cold starts can exceed 30s (scientific stack imports + app init).
   # Give the service time to boot before Railway declares it unhealthy.
