@@ -112,12 +112,15 @@ Current production frontend hosting uses Vercel. Use:
 - **Root directory**: `web`
 - **Build command**: `npm run build`
 - **Output directory**: `dist`
-- **Frontend API base**: keep `VITE_API_URL=/api`
+- **Frontend API base**: keep `VITE_API_URL=/api` (or leave unset in the dashboard
+  so committed `web/.env.production` wins).
 
 `web/vercel.json` rewrites `/api/*` to the public Railway service before the
 SPA fallback, so browser traffic stays same-origin and avoids CORS in the
-normal Vercel deployment. The frontend also forces `/api` on `*.vercel.app`
-hosts so an old Vercel `VITE_API_URL` dashboard value cannot bypass the proxy.
+normal Vercel deployment. **All Vercel builds** set `import.meta.env.VITE_BUILD_ON_VERCEL`
+(via `process.env.VERCEL` in `web/vite.config.js`) so the SPA **always** uses `/api`
+—including **custom domains**—even if someone set a full Railway URL in the
+Vercel env UI (which would otherwise bypass the proxy and hit 502/CORS).
 If the Railway public URL changes, update `web/vercel.json` and redeploy
 Vercel. Do not use a `*.railway.internal` hostname in Vercel or in
 `VITE_API_URL`; browsers cannot reach private Railway networking.

@@ -1,10 +1,11 @@
 /**
  * API origin for fetches.
  * - Local dev: VITE_API_URL unset -> `/api` (Vite proxy in vite.config.js -> FastAPI)
- * - Vercel production: VITE_API_URL = `/api` (vercel.json proxies to Railway)
- * - Direct production: VITE_API_URL = https://...up.railway.app
+ * - Vercel production: always `/api` so `vercel.json` rewrites hit Railway
+ *   (baked via VITE_BUILD_ON_VERCEL for custom domains + dashboard env overrides)
+ * - Direct production (e.g. Cloudflare Pages): VITE_API_URL = https://...up.railway.app
  */
-function isVercelHosted() {
+function isVercelPreviewHostname() {
   if (typeof window === "undefined") {
     return false;
   }
@@ -12,7 +13,12 @@ function isVercelHosted() {
 }
 
 export function getApiBaseUrl() {
-  if (isVercelHosted()) {
+  // All builds produced on Vercel (incl. custom domains): ignore dashboard
+  // VITE_API_URL overrides and stay same-origin — avoids 502/CORS to Railway.
+  if (import.meta.env.VITE_BUILD_ON_VERCEL) {
+    return "/api";
+  }
+  if (isVercelPreviewHostname()) {
     return "/api";
   }
 
