@@ -15,10 +15,9 @@ export function userFacingMessage(maybe) {
   if (/Failed to fetch|Load failed|NetworkError|Network request failed/i.test(msg)) {
     return (
       "Browser could not reach the API (network or CORS). " +
-      "First open the Railway /health endpoint directly; if it returns 502, fix the Railway service. " +
-      "For Vercel, keep VITE_API_URL=/api so Vercel proxies API requests. " +
-      "If calling Railway directly, set CORS_ALLOWED_ORIGINS to your exact Vercel origin, then redeploy the API. " +
-      "Test the API directly by opening the Railway /health endpoint from this machine."
+      "If you recreated Vercel or Railway, set Vercel RAILWAY_API_ORIGIN to the **current** Railway public https host and redeploy (npm run build). " +
+      "Open that Railway /ready URL in a browser; if it 502s, fix Railway PORT/target port first. " +
+      "If calling Railway directly from the browser, set CORS_ALLOWED_ORIGINS to your exact Vercel origin."
     );
   }
   if (/HTML instead of JSON|unexpected content type|Unexpected token </i.test(msg)) {

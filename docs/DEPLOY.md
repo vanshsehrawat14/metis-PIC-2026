@@ -130,6 +130,24 @@ If you choose to call Railway directly from the browser instead of using the
 Vercel `/api` proxy, set Railway `CORS_ALLOWED_ORIGINS` to the exact Vercel
 origin, for example `https://vane-industries.vercel.app`, then redeploy Railway.
 
+### New Vercel project or rename (e.g. Metis → Vane)
+
+Renaming or recreating the **Vercel** project does **not** change your **Railway**
+public URL — but creating a **new** Railway service usually gives a **new**
+`*.up.railway.app` hostname. The repo’s default `web/vercel.json` may still point at
+an old host, which yields **502** / “Application failed to respond” in the UI.
+
+1. **Railway** → API service → **Settings → Networking** → copy the **public**
+   HTTPS origin (no path, no trailing `/`).
+2. **Vercel** → Project → **Settings → Environment Variables** → set
+   **`RAILWAY_API_ORIGIN`** to that exact value (Production + Preview if you use both).
+3. Confirm **Root Directory** = `web` and **Build Command** = **`npm run build`** (not
+   bare `vite build`).
+4. **Redeploy** the Vercel project. The build logs should show
+   `[sync-vercel-rewrite] /api/* -> https://…`.
+5. Open the Railway URL in a browser: `https://<that-host>/ready` should return **200**
+   JSON before you trust the SPA.
+
 ### Legacy Cloudflare Pages Notes
 
 1. Create a Pages project at [dash.cloudflare.com](https://dash.cloudflare.com) →

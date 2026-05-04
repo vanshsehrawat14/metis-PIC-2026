@@ -13,7 +13,12 @@ import { fileURLToPath } from "url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const vercelPath = path.join(__dirname, "..", "web", "vercel.json");
 
-if (process.env.VERCEL !== "1" && !process.env.RAILWAY_API_ORIGIN) {
+// Vercel sets VERCEL=1 and VERCEL_ENV during builds; accept either so prebuild
+// never silently skips when env names differ by CLI version.
+const onVercel =
+  process.env.VERCEL === "1" || Boolean(process.env.VERCEL_ENV?.length);
+
+if (!onVercel && !process.env.RAILWAY_API_ORIGIN) {
   process.exit(0);
 }
 

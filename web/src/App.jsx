@@ -1218,8 +1218,13 @@ function SetupScreen({
           <div className="venue-select">
             {venues.length === 0 ? (
               <div className="venue-empty">
-                No venues loaded from the API. Confirm Railway is healthy, then redeploy Vercel with
-                <code className="inline-code">VITE_API_URL=/api</code> so /api routes proxy to Railway.
+                No venues loaded from the API. In Railway → your API service → Networking, copy the
+                public <code className="inline-code">https://…up.railway.app</code> URL and set it as{" "}
+                <code className="inline-code">RAILWAY_API_ORIGIN</code> on Vercel (no trailing slash), then
+                redeploy with <code className="inline-code">npm run build</code> so{" "}
+                <code className="inline-code">web/vercel.json</code> rewrites{" "}
+                <code className="inline-code">/api</code> to that host. A new Vercel or Railway project often
+                changes that hostname from what is committed in git.
               </div>
             ) : null}
             {venues.map((venue) => {
