@@ -136,7 +136,7 @@ Primary deploy names use `vane-industries` and `vaneindustries` placeholders. On
 
 **Railway 502 / “Application failed to respond”:** almost always **target port ≠ `PORT`** (uvicorn listens on `$PORT`). Align the public domain target port with the **`PORT`** variable, or remove the manual target port. Details in `docs/DEPLOY.md`.
 
-**Vercel → Railway:** set **`RAILWAY_API_ORIGIN`** on the Vercel project to the same public API origin Railway shows (no trailing slash). The Edge function `web/api/[...slug].js` proxies `/api/*` there; avoids stale hardcoded rewrites.
+**Vercel → Railway:** set **`RAILWAY_API_ORIGIN`** on the Vercel project (no trailing slash). **`npm run build`** runs `prebuild`, which writes **`web/vercel.json`** `/api` rewrite to that origin. Use `npm run build`, not bare `vite build`, on Vercel.
 
 See `docs/DEPLOY.md` for the full deployment checklist.
 

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node ../scripts/sync-vercel-rewrite.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "deploy:pages": "npx wrangler pages deploy dist --project-name=vane-industries"
