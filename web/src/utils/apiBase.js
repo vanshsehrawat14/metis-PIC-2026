@@ -1,7 +1,8 @@
 /**
  * API origin for fetches.
- * - Local dev: VITE_API_URL unset → `/api` (Vite proxy in vite.config.js → FastAPI)
- * - Production: VITE_API_URL = https://…up.railway.app → same-origin paths hit Railway
+ * - Local dev: VITE_API_URL unset -> `/api` (Vite proxy in vite.config.js -> FastAPI)
+ * - Vercel production: VITE_API_URL = `/api` (vercel.json proxies to Railway)
+ * - Direct production: VITE_API_URL = https://...up.railway.app
  */
 export function getApiBaseUrl() {
   const u = import.meta.env.VITE_API_URL;

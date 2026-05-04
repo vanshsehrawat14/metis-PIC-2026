@@ -124,12 +124,12 @@ Every number should be treated as decision support. Venue infrastructure values 
 
 Vane is configured for:
 
-- Cloudflare Pages for the React app.
+- Vercel for the React app.
 - Railway for the FastAPI service.
 - Supabase for persisted runs, conversations, and scenario presets.
 - Sentry for optional backend/frontend error tracking.
 
-Primary deploy names now use `vane-industries` and `vaneindustries` placeholders. Configure `VITE_API_URL`, `CORS_ALLOWED_ORIGINS`, `ANTHROPIC_API_KEY`, and `SUPABASE_*` in the hosting dashboards.
+Primary deploy names now use `vane-industries` and `vaneindustries` placeholders. On Vercel, keep `VITE_API_URL=/api` and let `web/vercel.json` proxy `/api/*` to Railway. Configure `ANTHROPIC_API_KEY` and `SUPABASE_*` in Railway. Add `CORS_ALLOWED_ORIGINS=https://vane-industries.vercel.app` only if the browser calls Railway directly.
 
 See `docs/DEPLOY.md` for the full deployment checklist.
 

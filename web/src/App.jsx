@@ -249,7 +249,7 @@ export default function App() {
         setVenues(venueList);
         if (venueList.length === 0) {
           setErrorMessage(
-            "The API returned no venues. Confirm the Railway backend is deployed and /venues returns JSON.",
+            "The API returned no venues. Confirm Railway is healthy and /venues returns JSON.",
           );
           return;
         }
@@ -1218,9 +1218,8 @@ function SetupScreen({
           <div className="venue-select">
             {venues.length === 0 ? (
               <div className="venue-empty">
-                No venues loaded from the API. Confirm the Railway service is deployed, then set
-                <code className="inline-code">VITE_API_URL</code> to that public backend URL and
-                hard-refresh.
+                No venues loaded from the API. Confirm Railway is healthy, then redeploy Vercel with
+                <code className="inline-code">VITE_API_URL=/api</code> so /api routes proxy to Railway.
               </div>
             ) : null}
             {venues.map((venue) => {

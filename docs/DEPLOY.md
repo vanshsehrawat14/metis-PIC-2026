@@ -6,7 +6,7 @@ persistence, shareable run URLs, and error tracking.
 Stack:
 
 ```
-  Cloudflare Pages (React SPA)
+  Vercel (React SPA)
           │
           ▼  /api/*
   Railway (FastAPI)
@@ -54,13 +54,13 @@ All components have free tiers sufficient for the pitch window.
 3. In the Railway service settings, add environment variables:
    - `ANTHROPIC_API_KEY` (required for `/chat`)
    - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (required for persistence)
-   - `CORS_ALLOWED_ORIGINS` — pin this to your Cloudflare Pages URL once you
-     have it, e.g. `https://vane-industries.pages.dev`
+   - `CORS_ALLOWED_ORIGINS` — only needed for direct browser-to-Railway calls.
+     Use your exact frontend origin, e.g. `https://vane-industries.vercel.app`.
    - `SENTRY_DSN` (optional)
    - `TICKETMASTER_API_KEY` (optional)
 4. Deploy. The healthcheck should go green within ~60s.
 5. Note the generated URL (looks like `vane-api-production.up.railway.app`).
-   This is your `VITE_API_URL`.
+   This is the Railway API URL used by the Vercel `/api` rewrite.
 
 > Local docker test:
 > ```bash
@@ -71,7 +71,28 @@ All components have free tiers sufficient for the pitch window.
 
 ---
 
-## 3. Cloudflare Pages — React SPA
+## 3. Vercel — React SPA
+
+Current production frontend hosting uses Vercel. Use:
+
+- **Framework preset**: Vite
+- **Root directory**: `web`
+- **Build command**: `npm run build`
+- **Output directory**: `dist`
+- **Frontend API base**: keep `VITE_API_URL=/api`
+
+`web/vercel.json` rewrites `/api/*` to the public Railway service before the
+SPA fallback, so browser traffic stays same-origin and avoids CORS in the
+normal Vercel deployment. If the Railway public URL changes, update
+`web/vercel.json` and redeploy Vercel. Do not use a `*.railway.internal`
+hostname in Vercel or in `VITE_API_URL`; browsers cannot reach private Railway
+networking.
+
+If you choose to call Railway directly from the browser instead of using the
+Vercel `/api` proxy, set Railway `CORS_ALLOWED_ORIGINS` to the exact Vercel
+origin, for example `https://vane-industries.vercel.app`, then redeploy Railway.
+
+### Legacy Cloudflare Pages Notes
 
 1. Create a Pages project at [dash.cloudflare.com](https://dash.cloudflare.com) →
    Workers & Pages → Create → Pages.
@@ -139,7 +160,7 @@ Pages URL.
    for the backend project and "React" for the frontend project.
 2. Copy each project's DSN.
 3. In Railway, set `SENTRY_DSN` to the backend DSN.
-4. In Cloudflare Pages, set `VITE_SENTRY_DSN` to the frontend DSN.
+4. In Vercel, set `VITE_SENTRY_DSN` to the frontend DSN.
 5. Redeploy both.
 
 To force a test error and confirm both sides are wired, visit
@@ -150,10 +171,10 @@ build if you want to see it catch).
 
 ## 5. Custom domain (optional)
 
-- Cloudflare Pages: Project → Custom domains → add `vane.yourdomain.com`.
-  DNS is automatic if your domain is already on Cloudflare.
+- Vercel: Project → Settings → Domains → add `vane.yourdomain.com`.
 - Railway: Service → Settings → Custom domain → add
-  `api.vane.yourdomain.com`. Update `VITE_API_URL` on Cloudflare to match.
+  `api.vane.yourdomain.com`. Update `web/vercel.json` if the public API
+  hostname changes.
 
 ---
 
