@@ -140,6 +140,8 @@ Primary deploy names use `vane-industries` and `vaneindustries` placeholders. On
 
 See `docs/DEPLOY.md` for the full deployment checklist.
 
+**Quick triage:** (1) Railway public URL `/ready` = 200? If not, align **Networking target port** with **`PORT`** and deploy logs’ uvicorn port (e.g. don’t leave target **3000** when the app listens on **8080**). (2) Vercel **`RAILWAY_API_ORIGIN`** + **`npm run build`**. (3) Then Supabase keys if persistence is wrong.
+
 ## Verification
 
 ```bash

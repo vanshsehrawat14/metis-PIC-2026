@@ -20,6 +20,17 @@ Stack:
 
 All components have free tiers sufficient for the pitch window.
 
+### Operator quick triage (when the SPA says “API offline”)
+
+1. Open **`https://<Railway-public-host>/ready`** in a browser (copy host from
+   Railway → service → **Networking**). Must be **200** JSON. If you get Railway’s
+   HTML error page, fix **target port vs `PORT`** and/or deploy health **before**
+   touching Vercel or Supabase.
+2. Set **Vercel** `RAILWAY_API_ORIGIN` to that same host; **Build command** =
+   **`npm run build`** (runs `prebuild` → syncs `web/vercel.json`).
+3. **Supabase** keys only affect persistence and `/health` reachability — they do
+   not fix Railway edge **502** / “failed to respond” from a wrong port.
+
 ---
 
 ## 1. Supabase — persistence
@@ -77,12 +88,17 @@ port** the process listens on.
 If you see Railway’s HTML error **“Application failed to respond”** or **502**
 from `https://<service>.up.railway.app/health`, common causes are:
 
-1. **Target port mismatch** — In service **Networking**, if the public domain
-   uses a **custom target port** (e.g. 8080), set Railway **Variables** so
-   **`PORT`** equals that value, then **redeploy**. If the app logs
-   `Uvicorn running on http://0.0.0.0:8000` but the domain targets 8080, fix the
-   mismatch (either change `PORT` / target port so they agree, or remove the
-   manual target port and let Railway align automatically). Official reference:
+1. **Target port mismatch** — The public domain’s **target port** in **Networking**
+   must equal the port **uvicorn actually binds** (see deploy logs:
+   `Uvicorn running on http://0.0.0.0:XXXX`). It must also match **`PORT`** in
+   Railway Variables if you set `PORT` explicitly.
+   - **Real incident:** domain target was **3000** while `PORT=8080` and logs showed
+     uvicorn on **8080**. The browser and `curl` to `https://…up.railway.app/ready`
+     showed Railway’s HTML **“Application failed to respond”** even though the
+     container was healthy — the edge was routing to the wrong TCP port.
+   - **Fix:** set Networking **target port** to that same `XXXX` (e.g. **8080**),
+     or change `PORT` and target together, then redeploy.
+   - Official reference:
    [Application failed to respond](https://docs.railway.app/networking/troubleshooting/application-failed-to-respond).
 2. **Crash before bind** — Check **Deploy logs** for a Python traceback (missing
    env, import error, etc.). Fix and redeploy.
