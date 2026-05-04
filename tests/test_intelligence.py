@@ -15,7 +15,7 @@ from api.intelligence import VaneIntelligence, TOOLS, SYSTEM_PROMPT
 
 
 @pytest.fixture
-def mi():
+def intel():
     """VaneIntelligence instance with dummy API key."""
     return VaneIntelligence(api_key="test-key-not-real")
 
@@ -32,9 +32,9 @@ def run_async(coro):
 class TestToolExecution:
     """Test that tools route correctly to EngineBridge methods."""
 
-    def test_run_simulation_tool(self, mi):
+    def test_run_simulation_tool(self, intel):
         """run_simulation tool should call bridge.run_simulation."""
-        result = mi._execute_tool("run_simulation", {
+        result = intel._execute_tool("run_simulation", {
             "venue_id": "allegiant_stadium",
             "attendance": 45000,
             "event_type": "nfl",
@@ -47,9 +47,9 @@ class TestToolExecution:
         assert parsed["venue_id"] == "allegiant_stadium"
         assert "metrics" in parsed
 
-    def test_run_temporal_tool(self, mi):
+    def test_run_temporal_tool(self, intel):
         """run_temporal_simulation tool should call bridge.run_temporal."""
-        result = mi._execute_tool("run_temporal_simulation", {
+        result = intel._execute_tool("run_temporal_simulation", {
             "venue_id": "t_mobile_arena",
             "attendance": 18000,
             "event_type": "boxing_mma",
@@ -61,29 +61,29 @@ class TestToolExecution:
         parsed = json.loads(result)
         assert parsed["success"] is True
 
-    def test_get_venue_info_list(self, mi):
+    def test_get_venue_info_list(self, intel):
         """get_venue_info with 'list' should return all venues."""
-        result = mi._execute_tool("get_venue_info", {"venue_id": "list"})
+        result = intel._execute_tool("get_venue_info", {"venue_id": "list"})
         parsed = json.loads(result)
         assert parsed["success"] is True
         assert len(parsed["venues"]) >= 15
 
-    def test_get_venue_info_specific(self, mi):
+    def test_get_venue_info_specific(self, intel):
         """get_venue_info with a venue_id should return that venue's details."""
-        result = mi._execute_tool("get_venue_info", {"venue_id": "sphere_las_vegas"})
+        result = intel._execute_tool("get_venue_info", {"venue_id": "sphere_las_vegas"})
         parsed = json.loads(result)
         assert parsed["success"] is True
 
-    def test_get_engine_specs(self, mi):
+    def test_get_engine_specs(self, intel):
         """get_engine_specs should return technical specifications."""
-        result = mi._execute_tool("get_engine_specs", {})
+        result = intel._execute_tool("get_engine_specs", {})
         parsed = json.loads(result)
         assert parsed["success"] is True
         assert "limitations" in parsed["engine"]
 
-    def test_unknown_venue_returns_error(self, mi):
+    def test_unknown_venue_returns_error(self, intel):
         """Unknown venue should return helpful error, not crash."""
-        result = mi._execute_tool("run_simulation", {
+        result = intel._execute_tool("run_simulation", {
             "venue_id": "madison_square_garden",
             "attendance": 20000,
             "event_type": "concert",
@@ -93,9 +93,9 @@ class TestToolExecution:
         assert "error" in parsed
         assert "madison_square_garden" in parsed["error"]
 
-    def test_stress_test_tool(self, mi):
+    def test_stress_test_tool(self, intel):
         """run_stress_tests should execute and return resilience score."""
-        result = mi._execute_tool("run_stress_tests", {
+        result = intel._execute_tool("run_stress_tests", {
             "venue_id": "allegiant_stadium",
             "attendance": 50000,
             "event_type": "nfl",
@@ -107,9 +107,9 @@ class TestToolExecution:
         assert parsed["success"] is True
         assert "resilience_score" in parsed
 
-    def test_what_if_tool(self, mi):
+    def test_what_if_tool(self, intel):
         """run_what_if should execute and return comparison."""
-        result = mi._execute_tool("run_what_if", {
+        result = intel._execute_tool("run_what_if", {
             "venue_id": "allegiant_stadium",
             "attendance": 45000,
             "event_type": "nfl",
@@ -118,16 +118,16 @@ class TestToolExecution:
         parsed = json.loads(result)
         assert parsed["success"] is True
 
-    def test_unknown_tool_returns_error(self, mi):
+    def test_unknown_tool_returns_error(self, intel):
         """Unknown tool name should return error, not crash."""
-        result = mi._execute_tool("nonexistent_tool", {})
+        result = intel._execute_tool("nonexistent_tool", {})
         parsed = json.loads(result)
         assert parsed["success"] is False
         assert "Unknown tool" in parsed["error"]
 
-    def test_simulation_with_minimal_params(self, mi):
+    def test_simulation_with_minimal_params(self, intel):
         """Tool should work with only required parameters."""
-        result = mi._execute_tool("run_simulation", {
+        result = intel._execute_tool("run_simulation", {
             "venue_id": "sphere_las_vegas",
             "attendance": 15000,
             "event_type": "concert",
@@ -136,9 +136,9 @@ class TestToolExecution:
         assert parsed["success"] is True
         assert parsed["venue_id"] == "sphere_las_vegas"
 
-    def test_tool_falls_back_to_authoritative_scenario_context(self, mi):
+    def test_tool_falls_back_to_authoritative_scenario_context(self, intel):
         """Tool execution should use scenario context when Claude omits repeated fields."""
-        mi._scenario = {
+        intel._scenario = {
             "venue_id": "t_mobile_arena",
             "attendance": 18000,
             "event_type": "boxing_mma",
@@ -147,7 +147,7 @@ class TestToolExecution:
             "weather_factor": 0.2,
             "transit_factor": 0.6,
         }
-        result = mi._execute_tool("run_simulation", {"n_simulations": 200})
+        result = intel._execute_tool("run_simulation", {"n_simulations": 200})
         parsed = json.loads(result)
         assert parsed["success"] is True
         assert parsed["venue_id"] == "t_mobile_arena"
@@ -162,10 +162,10 @@ class TestToolExecution:
 class TestResultTrimming:
     """Test that simulation results are trimmed for LLM context."""
 
-    def test_trim_keeps_aggregate_metrics(self, mi):
+    def test_trim_keeps_aggregate_metrics(self, intel):
         """Trimmed result should retain all top-level metrics."""
         from api.models import SimulationRequest
-        raw = mi.bridge.run_simulation(SimulationRequest(
+        raw = intel.bridge.run_simulation(SimulationRequest(
             venue_id="allegiant_stadium",
             attendance=45000,
             event_type="nfl",
@@ -173,14 +173,14 @@ class TestResultTrimming:
             transit_factor=0.5,
             n_simulations=200,
         ))
-        trimmed = mi._trim_simulation_result(raw)
+        trimmed = intel._trim_simulation_result(raw)
         assert "metrics" in trimmed
         assert trimmed["metrics"]["operational"]["wait_time"]["mean"] > 0
 
-    def test_trim_limits_node_count(self, mi):
+    def test_trim_limits_node_count(self, intel):
         """Trimmed result should have at most 5 node details."""
         from api.models import SimulationRequest
-        raw = mi.bridge.run_simulation(SimulationRequest(
+        raw = intel.bridge.run_simulation(SimulationRequest(
             venue_id="allegiant_stadium",
             attendance=45000,
             event_type="nfl",
@@ -188,14 +188,14 @@ class TestResultTrimming:
             transit_factor=0.5,
             n_simulations=200,
         ))
-        trimmed = mi._trim_simulation_result(raw)
+        trimmed = intel._trim_simulation_result(raw)
         if "node_metrics" in trimmed.get("simulation", {}):
             assert len(trimmed["simulation"]["node_metrics"]) <= 5
 
-    def test_trim_preserves_success_flag(self, mi):
+    def test_trim_preserves_success_flag(self, intel):
         """Trimming should not remove top-level result keys."""
         from api.models import SimulationRequest
-        raw = mi.bridge.run_simulation(SimulationRequest(
+        raw = intel.bridge.run_simulation(SimulationRequest(
             venue_id="t_mobile_arena",
             attendance=18000,
             event_type="concert",
@@ -203,15 +203,15 @@ class TestResultTrimming:
             transit_factor=0.6,
             n_simulations=200,
         ))
-        trimmed = mi._trim_simulation_result(raw)
+        trimmed = intel._trim_simulation_result(raw)
         assert trimmed["success"] is True
         assert trimmed["venue_id"] == "t_mobile_arena"
         assert "computation_time_ms" in trimmed
 
-    def test_trim_marks_trimmed_flag(self, mi):
+    def test_trim_marks_trimmed_flag(self, intel):
         """Trimmed results should indicate they were trimmed."""
         from api.models import SimulationRequest
-        raw = mi.bridge.run_simulation(SimulationRequest(
+        raw = intel.bridge.run_simulation(SimulationRequest(
             venue_id="allegiant_stadium",
             attendance=45000,
             event_type="nfl",
@@ -219,7 +219,7 @@ class TestResultTrimming:
             transit_factor=0.5,
             n_simulations=200,
         ))
-        trimmed = mi._trim_simulation_result(raw)
+        trimmed = intel._trim_simulation_result(raw)
         sim = trimmed.get("simulation", {})
         # Allegiant has 39 nodes — should be trimmed
         if sim.get("_node_metrics_trimmed"):
@@ -233,10 +233,10 @@ class TestResultTrimming:
 class TestConversationHistory:
     """Test conversation state management."""
 
-    def test_reset_clears_history(self, mi):
-        mi.conversation_history = [{"role": "user", "content": "test"}]
-        mi.reset_conversation()
-        assert len(mi.conversation_history) == 0
+    def test_reset_clears_history(self, intel):
+        intel.conversation_history = [{"role": "user", "content": "test"}]
+        intel.reset_conversation()
+        assert len(intel.conversation_history) == 0
 
     def test_system_prompt_exists(self):
         """System prompt should be non-empty and contain key directives."""
@@ -258,29 +258,29 @@ class TestConversationHistory:
         """Should have exactly 6 simulation tools."""
         assert len(TOOLS) == 6
 
-    def test_conversation_summary_empty(self, mi):
+    def test_conversation_summary_empty(self, intel):
         """Empty conversation should report zero messages."""
-        summary = mi.get_conversation_summary()
+        summary = intel.get_conversation_summary()
         assert summary["message_count"] == 0
         assert summary["tools_used"] == []
 
-    def test_conversation_summary_tracks_history(self, mi):
+    def test_conversation_summary_tracks_history(self, intel):
         """Summary should reflect conversation state."""
-        mi.conversation_history = [
+        intel.conversation_history = [
             {"role": "user", "content": "hello"},
             {"role": "assistant", "content": [
                 {"type": "tool_use", "name": "run_simulation", "id": "t1", "input": {}},
             ]},
         ]
-        summary = mi.get_conversation_summary()
+        summary = intel.get_conversation_summary()
         assert summary["message_count"] == 2
         assert "run_simulation" in summary["tools_used"]
 
-    def test_no_api_key_raises(self, mi):
+    def test_no_api_key_raises(self, intel):
         """chat() should raise ValueError when no API key is set."""
-        mi.api_key = ""
+        intel.api_key = ""
         with pytest.raises(ValueError, match="API key"):
-            run_async(mi.chat("test"))
+            run_async(intel.chat("test"))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -290,7 +290,7 @@ class TestConversationHistory:
 class TestChatLoop:
     """Test the chat loop with mocked API responses."""
 
-    def test_simple_text_response(self, mi):
+    def test_simple_text_response(self, intel):
         """Chat should return text when API responds with text only."""
         from unittest.mock import patch
 
@@ -301,14 +301,14 @@ class TestChatLoop:
             ],
         }
 
-        with patch.object(mi, "_call_anthropic", return_value=mock_response):
-            result = run_async(mi.chat("Tell me about Allegiant Stadium"))
+        with patch.object(intel, "_call_anthropic", return_value=mock_response):
+            result = run_async(intel.chat("Tell me about Allegiant Stadium"))
 
         assert "Allegiant" in result["response"]
         assert result["tool_calls_made"] == []
         assert result["simulation_results"] is None
 
-    def test_tool_use_then_text(self, mi):
+    def test_tool_use_then_text(self, intel):
         """Chat should execute tools and return final text."""
         from unittest.mock import patch
 
@@ -333,13 +333,13 @@ class TestChatLoop:
             ],
         }
 
-        with patch.object(mi, "_call_anthropic", side_effect=[tool_response, final_response]):
-            result = run_async(mi.chat("What venues do you have?"))
+        with patch.object(intel, "_call_anthropic", side_effect=[tool_response, final_response]):
+            result = run_async(intel.chat("What venues do you have?"))
 
         assert "17 venues" in result["response"]
         assert "get_venue_info" in result["tool_calls_made"]
 
-    def test_max_iterations_cap(self, mi):
+    def test_max_iterations_cap(self, intel):
         """Chat should stop after max iterations even if tools keep being called."""
         from unittest.mock import patch
 
@@ -363,8 +363,8 @@ class TestChatLoop:
             call_count += 1
             return looping_response
 
-        with patch.object(mi, "_call_anthropic", side_effect=counting_call):
-            result = run_async(mi.chat("infinite loop test"))
+        with patch.object(intel, "_call_anthropic", side_effect=counting_call):
+            result = run_async(intel.chat("infinite loop test"))
 
         assert call_count <= 5
 

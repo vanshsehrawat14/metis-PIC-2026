@@ -816,6 +816,6 @@ async def ask_vane(question: str, api_key: str = None) -> str:
     One-shot question to Vane. No conversation history.
     Returns just the text response.
     """
-    mi = VaneIntelligence(api_key=api_key)
-    result = await mi.chat(question)
+    intel = VaneIntelligence(api_key=api_key)
+    result = await intel.chat(question)
     return result["response"]

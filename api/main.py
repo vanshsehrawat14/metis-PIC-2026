@@ -392,13 +392,13 @@ def _hydrate_conversation(conv_id: str) -> VaneIntelligence:
     if conv_id in _conversations:
         return _conversations[conv_id]
 
-    mi = VaneIntelligence(bridge=_ensure_bridge())
+    intel = VaneIntelligence(bridge=_ensure_bridge())
     if persistence.configured:
         row = persistence.load_conversation(conv_id)
         if row and isinstance(row.get("messages"), list):
-            mi.conversation_history = row["messages"]
-    _conversations[conv_id] = mi
-    return mi
+            intel.conversation_history = row["messages"]
+    _conversations[conv_id] = intel
+    return intel
 
 
 @app.post("/chat", response_model=ChatResponse)
@@ -410,10 +410,10 @@ async def chat(req: ChatRequest):
     """
     _ensure_bridge()
     conv_id = req.conversation_id or str(uuid.uuid4())
-    mi = _hydrate_conversation(conv_id)
+    intel = _hydrate_conversation(conv_id)
 
     try:
-        result = await mi.chat(req.message, scenario=req.scenario)
+        result = await intel.chat(req.message, scenario=req.scenario)
     except ValueError as e:
         # Missing API key or bad input — 503 so the UI can render a setup hint.
         raise HTTPException(status_code=503, detail=str(e))
@@ -433,7 +433,7 @@ async def chat(req: ChatRequest):
     if persistence.configured:
         persistence.save_conversation(
             conv_id,
-            mi.conversation_history,
+            intel.conversation_history,
             scenario=req.scenario,
         )
 

@@ -146,7 +146,7 @@ If you choose to call Railway directly from the browser instead of using the
 Vercel `/api` proxy, set Railway `CORS_ALLOWED_ORIGINS` to the exact Vercel
 origin, for example `https://vane-industries.vercel.app`, then redeploy Railway.
 
-### New Vercel project or rename (e.g. Metis → Vane)
+### New Vercel project or rename
 
 Renaming or recreating the **Vercel** project does **not** change your **Railway**
 public URL — but creating a **new** Railway service usually gives a **new**
