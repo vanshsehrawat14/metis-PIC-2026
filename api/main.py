@@ -7,8 +7,11 @@ Build 6: persistence (Supabase), shareable run URLs, scenario library,
 Sentry, env-driven CORS for public deploy.
 """
 
+import asyncio
+import logging
 import os
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
@@ -58,10 +61,52 @@ from api.engine_bridge import EngineBridge
 from api.intelligence import VaneIntelligence
 from api.persistence import get_persistence
 
+logger = logging.getLogger(__name__)
+
+# Filled asynchronously after bind so Railway /ready can go green immediately.
+bridge: EngineBridge | None = None
+
+
+def _ensure_bridge() -> EngineBridge:
+    if bridge is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Engine still initializing. Try again in a few seconds.",
+        )
+    return bridge
+
+
+async def _init_bridge_worker() -> None:
+    global bridge
+    try:
+        logger.info("EngineBridge initialization starting...")
+        loop = asyncio.get_running_loop()
+        b = await loop.run_in_executor(None, EngineBridge)
+        bridge = b
+        logger.info("EngineBridge ready with %d venues", len(bridge.venues))
+    except Exception:
+        logger.exception("EngineBridge initialization failed")
+        raise
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(_init_bridge_worker())
+    try:
+        yield
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+
 app = FastAPI(
     title="Vane Industries API",
     description="Predictive intelligence for venue operations",
     version="1.1.0",
+    lifespan=lifespan,
 )
 
 
@@ -85,7 +130,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-bridge = EngineBridge()
 persistence = get_persistence()
 
 _DIST_DIR = Path(__file__).resolve().parents[1] / "web" / "dist"
@@ -100,8 +144,9 @@ _DIST_DIR = Path(__file__).resolve().parents[1] / "web" / "dist"
 @app.post("/api/simulate", response_model=SimulationResponse)
 async def simulate(req: SimulationRequest):
     """Run a full Monte Carlo simulation on the venue queueing network."""
+    b = _ensure_bridge()
     try:
-        result = bridge.run_simulation(req)
+        result = b.run_simulation(req)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -122,8 +167,9 @@ async def simulate(req: SimulationRequest):
 @app.post("/api/simulate/temporal", response_model=TemporalResponse)
 async def simulate_temporal(req: TemporalRequest):
     """Run a time-resolved simulation across the full event lifecycle."""
+    b = _ensure_bridge()
     try:
-        return bridge.run_temporal(req)
+        return b.run_temporal(req)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -134,8 +180,9 @@ async def simulate_temporal(req: TemporalRequest):
 @app.post("/api/scenario/compare", response_model=CompareResponse)
 async def compare_scenarios(req: ScenarioCompareRequest):
     """Compare two scenarios and show the operational delta."""
+    b = _ensure_bridge()
     try:
-        return bridge.compare_scenarios(req)
+        return b.compare_scenarios(req)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -146,8 +193,9 @@ async def compare_scenarios(req: ScenarioCompareRequest):
 @app.post("/api/scenario/what-if", response_model=CompareResponse)
 async def what_if(req: WhatIfRequest):
     """Apply a perturbation to a base scenario and show the impact."""
+    b = _ensure_bridge()
     try:
-        return bridge.run_what_if(req)
+        return b.run_what_if(req)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -158,8 +206,9 @@ async def what_if(req: WhatIfRequest):
 @app.post("/api/stress-test", response_model=StressTestResponse)
 async def stress_test(req: StressTestRequest):
     """Run predefined stress scenarios against a baseline."""
+    b = _ensure_bridge()
     try:
-        return bridge.run_stress_tests(req)
+        return b.run_stress_tests(req)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -170,15 +219,16 @@ async def stress_test(req: StressTestRequest):
 @app.get("/api/venues", response_model=VenueListResponse)
 async def list_venues():
     """List all available venue profiles."""
-    return bridge.get_venue_list()
+    return _ensure_bridge().get_venue_list()
 
 
 @app.get("/venues/{venue_id}", response_model=VenueDetailResponse)
 @app.get("/api/venues/{venue_id}", response_model=VenueDetailResponse)
 async def get_venue(venue_id: str):
     """Get detailed profile and graph topology for a specific venue."""
+    b = _ensure_bridge()
     try:
-        return bridge.get_venue_detail(venue_id)
+        return b.get_venue_detail(venue_id)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
@@ -187,7 +237,7 @@ async def get_venue(venue_id: str):
 @app.get("/api/specs", response_model=SpecsResponse)
 async def get_specs():
     """Get the technical specification of the Vane simulation engine."""
-    return bridge.get_specs()
+    return _ensure_bridge().get_specs()
 
 
 @app.get("/health")
@@ -203,7 +253,7 @@ async def health():
     return {
         "status": "operational",
         "engine": "vane_network_v1",
-        "venues_loaded": len(bridge.venues),
+        "venues_loaded": len(bridge.venues) if bridge is not None else 0,
         "intelligence": {
             "available": bool(os.environ.get("ANTHROPIC_API_KEY")),
             "model": os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-6"),
@@ -231,7 +281,6 @@ async def ready():
     return {
         "status": "ready",
         "engine": "vane_network_v1",
-        "venues_loaded": len(bridge.venues),
         "persistence_configured": persistence.configured,
     }
 
@@ -336,7 +385,7 @@ def _hydrate_conversation(conv_id: str) -> VaneIntelligence:
     if conv_id in _conversations:
         return _conversations[conv_id]
 
-    mi = VaneIntelligence()
+    mi = VaneIntelligence(bridge=_ensure_bridge())
     if persistence.configured:
         row = persistence.load_conversation(conv_id)
         if row and isinstance(row.get("messages"), list):
@@ -352,6 +401,7 @@ async def chat(req: ChatRequest):
     Natural language interface to the Vane simulation engine.
     Send a message in plain English, get simulation-backed operational intelligence.
     """
+    _ensure_bridge()
     conv_id = req.conversation_id or str(uuid.uuid4())
     mi = _hydrate_conversation(conv_id)
 

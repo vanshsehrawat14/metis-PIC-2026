@@ -372,9 +372,11 @@ class VaneIntelligence:
     4. Repeat until Claude returns a final text response
     """
 
-    def __init__(self, api_key: str = None):
+    def __init__(self, api_key: str = None, bridge: EngineBridge | None = None):
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
-        self.bridge = EngineBridge()
+        # Share the process-wide bridge from FastAPI when provided (one venue load);
+        # otherwise construct (CLI / tests / ask_vane convenience).
+        self.bridge = bridge if bridge is not None else EngineBridge()
         self.conversation_history: list[dict] = []
         self._scenario: dict = {}
 
