@@ -412,9 +412,13 @@ class TestChatEndpoint:
         from fastapi.testclient import TestClient
         from api.main import app
         client = TestClient(app)
-        r = client.delete("/chat/nonexistent-id")
+        # DELETE is idempotent: a well-formed (but unknown) UUID succeeds.
+        # Malformed IDs are rejected with 400 by the path-param guard.
+        r = client.delete("/chat/00000000-0000-4000-8000-000000000000")
         assert r.status_code == 200
         assert r.json()["status"] == "cleared"
+        r2 = client.delete("/chat/nonexistent-id")
+        assert r2.status_code == 400
 
     def test_chat_request_validation(self):
         from fastapi.testclient import TestClient
