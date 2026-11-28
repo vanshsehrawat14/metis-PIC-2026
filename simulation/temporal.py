@@ -1,7 +1,7 @@
 """
 simulation/temporal.py — Time-varying queueing network simulation.
 
-Build 2: Adds temporal dimension to the Build 1 queueing network engine.
+Adds a temporal dimension to the queueing-network engine (simulation/network.py).
 Instead of a single steady-state solve, this module steps through the full
 event lifecycle — arrival, steady-state event, egress — running the network
 solver at each time step with time-varying external arrival rates.

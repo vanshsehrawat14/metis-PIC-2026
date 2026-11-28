@@ -1,5 +1,5 @@
 -- ============================================================================
---  Vane — initial persistence schema
+--  Metis — initial persistence schema
 -- ============================================================================
 --  Three tables:
 --    runs              — persisted simulation runs (share-by-URL mechanism)
@@ -8,10 +8,9 @@
 --  One storage bucket:
 --    exports           — PDF/CSV report downloads (wired later; bucket ready)
 --
---  RLS is intentionally disabled for the pitch-window deploy: share-by-URL is
---  the only interaction model and the URL itself is the capability. The
---  follow-up auth pass will enable the commented-out RLS policies at the
---  bottom of this file.
+--  RLS is disabled here: share-by-URL is the only interaction model and the
+--  URL itself is the capability. Migration 0002 enables RLS as defense in
+--  depth (the backend uses the service_role key, which bypasses it).
 -- ============================================================================
 
 create extension if not exists "uuid-ossp";

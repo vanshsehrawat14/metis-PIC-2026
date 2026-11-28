@@ -1,7 +1,7 @@
 """
 api/engine_bridge.py — Wires API requests to simulation engines.
 
-Build 5: Glue layer between Pydantic models and the actual engine classes.
+Glue layer between Pydantic models and the simulation engine classes.
 Handles venue loading, parameter resolution, graph construction, and execution.
 """
 
@@ -206,7 +206,7 @@ class EngineBridge:
              excessive-heat criteria switch to temp-based at low RH anyway).
           3. Only if neither is available (default-default fallback), use the
              severity-derived proxy (`75 + severity·50`).  Marked explicitly
-             in the provenance so UI/pitch can show the caveat.
+             in the provenance so the UI can show the caveat.
         """
         if isinstance(prov, dict):
             real_hi = prov.get("heat_index_f")
@@ -359,7 +359,7 @@ class EngineBridge:
                 traffic_live      = bool(live_traffic_prov.get("live"))
                 any_live_overlay  = events_live or holidays_live or traffic_live
                 return ctx.get("transit_accessibility", 0.5), {
-                    "source": "Vane traffic model (NDOT AADT + RTC transit ± live events/holidays/routes overlays)",
+                    "source": "Metis traffic model (NDOT AADT + RTC transit ± live events/holidays/routes overlays)",
                     "kind": "composite_dataset_plus_overlay",
                     # True iff at least one overlay (events, holidays, or
                     # Google Routes) fetched live data for this date.
@@ -1054,11 +1054,11 @@ class EngineBridge:
         }
 
     def get_specs(self) -> dict:
-        """Return the technical specification of the Vane simulation engine."""
+        """Return the technical specification of the Metis simulation engine."""
         return {
             "success": True,
             "engine": {
-                "name": "Vane Queueing Network Simulator",
+                "name": "Metis Queueing Network Simulator",
                 "version": "1.0",
                 "methodology": {
                     "core": "Jackson queueing network with Erlang-C service model",

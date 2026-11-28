@@ -1,5 +1,5 @@
 """
-tests/test_metrics.py — Tests for the Build 3 metrics computation layer.
+tests/test_metrics.py — Tests for the metrics computation layer.
 
 Tests FruinLOS, RevenueImpact, SafetyRiskScore, EnhancedHES, and
 compute_full_metrics.

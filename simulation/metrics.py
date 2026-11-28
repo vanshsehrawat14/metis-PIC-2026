@@ -1,9 +1,9 @@
 """
 simulation/metrics.py — Standalone metrics computation layer.
 
-Build 3: Takes raw simulation output from the network engine (Build 1) and
-temporal engine (Build 2) and produces operationally meaningful scores for
-safety, experience, revenue, and Fruin LOS.
+Takes raw simulation output from the network engine (simulation/network.py) and
+temporal engine (simulation/temporal.py) and produces operationally meaningful
+scores for safety, experience, revenue, and Fruin LOS.
 
 Classes:
   FruinLOS         — Fruin Level of Service (HCM6 / Fruin 1971)
@@ -622,7 +622,7 @@ class SafetyRiskScore:
     NFPA_EVAC_TARGET_MINUTES = 8.0
     # NFPA 101's 8-min is for egress system sizing, not actual evacuation time.
     # Real stadium evacuations take 20-60 min. 30-min threshold for risk scoring
-    # matches the temporal engine design decision (Build 2).
+    # matches the temporal engine design decision.
     PLANNING_EVAC_TARGET_MINUTES = 30.0
     EVAC_RISK_SPAN_MINUTES = 60.0
 

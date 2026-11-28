@@ -1,17 +1,14 @@
 {
-  "name": "vane-industries",
+  "name": "metis",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node ../scripts/sync-vercel-rewrite.mjs",
     "build": "vite build",
-    "preview": "vite preview",
-    "deploy:pages": "npx wrangler pages deploy dist --project-name=vane-industries"
+    "preview": "vite preview"
   },
   "dependencies": {
-    "@sentry/react": "^7.120.4",
     "framer-motion": "^11.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

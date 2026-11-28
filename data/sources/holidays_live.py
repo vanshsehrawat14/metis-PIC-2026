@@ -185,7 +185,7 @@ def is_holiday(date_str: str) -> tuple[bool, Optional[dict]]:
         # `kind: "dataset"` so the fallback is never misrepresented as live.
         static_dates = _static_us_holidays(year)
         return date_str in static_dates, {
-            "source": "static US federal holiday table (Vane built-in)",
+            "source": "static US federal holiday table (Metis built-in)",
             "kind": "dataset",
             "url": None,
             "live": False,

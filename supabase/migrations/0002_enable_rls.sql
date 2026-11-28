@@ -1,5 +1,5 @@
 -- ============================================================================
---  Vane — enable Row-Level Security on all public tables
+--  Metis — enable Row-Level Security on all public tables
 -- ============================================================================
 --  Defense in depth. The backend uses the *service_role* key, which bypasses
 --  RLS by design, so existing app behavior is unchanged. RLS only matters if

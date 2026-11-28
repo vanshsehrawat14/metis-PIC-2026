@@ -98,7 +98,7 @@ const INITIAL_FORM = {
   avgTicketPrice: "",
 };
 
-const CHAT_ID_KEY = "vane.conversation_id";
+const CHAT_ID_KEY = "metis.conversation_id";
 
 function readStoredConversationId() {
   try {
@@ -249,7 +249,7 @@ export default function App() {
         setVenues(venueList);
         if (venueList.length === 0) {
           setErrorMessage(
-            "The API returned no venues. Confirm Railway is healthy and /venues returns JSON.",
+            "The API returned no venues. Confirm the backend is running and /venues returns JSON.",
           );
           return;
         }
@@ -1030,7 +1030,7 @@ export default function App() {
 
             <footer className="footer">
               <div>
-                <div className="footer-wordmark">Vane</div>
+                <div className="footer-wordmark">Metis</div>
                 <div className="footer-copy">
                   Decision intelligence for high-density venue operations in Las Vegas.
                 </div>
@@ -1089,7 +1089,7 @@ function Header({ onNav, health, bootComplete, showNav = false }) {
   return (
     <header className="header">
       <div className="wordmark">
-        <span className="wordmark-main">Vane</span>
+        <span className="wordmark-main">Metis</span>
         <span className="wordmark-sub">Decision Intelligence · v2.4</span>
       </div>
 
@@ -1218,13 +1218,10 @@ function SetupScreen({
           <div className="venue-select">
             {venues.length === 0 ? (
               <div className="venue-empty">
-                No venues loaded from the API. In Railway → your API service → Networking, copy the
-                public <code className="inline-code">https://…up.railway.app</code> URL and set it as{" "}
-                <code className="inline-code">RAILWAY_API_ORIGIN</code> on Vercel (no trailing slash), then
-                redeploy with <code className="inline-code">npm run build</code> so{" "}
-                <code className="inline-code">web/vercel.json</code> rewrites{" "}
-                <code className="inline-code">/api</code> to that host. A new Vercel or Railway project often
-                changes that hostname from what is committed in git.
+                No venues loaded from the API. Start the backend with{" "}
+                <code className="inline-code">uvicorn api.main:app --port 8000</code> and confirm{" "}
+                <code className="inline-code">/venues</code> returns JSON. The engine initializes
+                asynchronously after boot, so venues may be empty for a few seconds.
               </div>
             ) : null}
             {venues.map((venue) => {
@@ -1485,7 +1482,7 @@ function SetupScreen({
             <span className="numeric-input-suffix">per ticket</span>
           </label>
           <div className="setup-field-hint">
-            When supplied, Vane checks whether this price can realistically support
+            When supplied, Metis checks whether this price can realistically support
             the requested turnout, then simulates on the feasible attendance. It also
             scales secondary-spend benchmarks and future-ticket value.
           </div>
@@ -2604,21 +2601,21 @@ function ChatConsole({ messages, thinking, input, onInputChange, onSubmit, promp
 
             {message.role === "user" ? (
               <div className="chat-user">
-                <span className="term-prompt">vane@ops~$</span>
+                <span className="term-prompt">metis@ops~$</span>
                 <span>{message.text}</span>
               </div>
             ) : null}
 
             {message.role === "assistant" ? (
               <div className={`chat-assistant ${message.error ? "error" : ""}`}>
-                <div className="t-label-sm accent">Vane</div>
+                <div className="t-label-sm accent">Metis</div>
                 <div>{message.text}</div>
               </div>
             ) : null}
           </div>
         ))}
 
-        {thinking ? <div className="chat-thinking">vane thinking<span className="blink">●●●</span></div> : null}
+        {thinking ? <div className="chat-thinking">metis thinking<span className="blink">●●●</span></div> : null}
       </div>
 
       <div className="chat-footer">
@@ -2641,7 +2638,7 @@ function ChatConsole({ messages, thinking, input, onInputChange, onSubmit, promp
             onSubmit(input);
           }}
         >
-          <span className="term-prompt">vane@ops~$</span>
+          <span className="term-prompt">metis@ops~$</span>
           <input
             className="input chat-input"
             value={input}
@@ -2772,7 +2769,7 @@ function EngineSpecCard({ specs }) {
       <div className="engine-spec-head">
         <div className="engine-spec-title">
           <span className="t-label accent">Engine specification</span>
-          <span className="engine-spec-version">Vane Decision Intelligence · v{specs?.version || "—"}</span>
+          <span className="engine-spec-version">Metis Decision Intelligence · v{specs?.version || "—"}</span>
         </div>
         <div className="engine-spec-meta">
           <span className="engine-spec-chip">
@@ -4413,7 +4410,7 @@ function initialChatMessages(venueName) {
   return [
     {
       role: "sys",
-      text: "vane · live intelligence · claude via backend tools",
+      text: "metis · live intelligence · claude via backend tools",
     },
     {
       role: "assistant",
@@ -4490,7 +4487,7 @@ function buildTickerItems(runConfig, simulationResult, stressResult, health) {
     tone: "acc",
   });
 
-  const out = items.length ? items : [{ label: "Vane command center ready", tone: "acc" }];
+  const out = items.length ? items : [{ label: "Metis ready", tone: "acc" }];
   return out.map((item) => ({
     ...item,
     label: sanitizeForTicker(item.label),

@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
-import { useVaneAPI } from './useVaneAPI';
+import { useMetisAPI } from './useMetisAPI';
 
 function nowStr() {
   const d = new Date();
@@ -28,7 +28,7 @@ export function useSimulation() {
   const [viewMode, setViewMode] = useState('results'); // 'results' | 'stress'
   const [conversationId, setConversationId] = useState(null);
   const [lastRunId, setLastRunId] = useState(null);
-  const api = useVaneAPI();
+  const api = useMetisAPI();
   const abortRef = useRef(false);
 
   const addLog = useCallback((icon, content, type = 'detail') => {
@@ -37,7 +37,7 @@ export function useSimulation() {
       time: nowStr(),
       icon,
       content,
-      type, // 'success' | 'running' | 'detail' | 'user' | 'error' | 'vane'
+      type, // 'success' | 'running' | 'detail' | 'user' | 'error' | 'metis'
     }, ...prev]);
   }, []);
 
@@ -110,7 +110,7 @@ export function useSimulation() {
     } else if (lower.includes('what if') || (lower.includes('add') && lower.includes('lane'))) {
       addLog('◉', 'Running what-if analysis', 'running');
     } else {
-      addLog('◉', 'Processing with Vane intelligence', 'running');
+      addLog('◉', 'Analyzing the scenario', 'running');
     }
 
     try {
@@ -161,7 +161,7 @@ export function useSimulation() {
       }
 
       if (response.response) {
-        addLog('◇', `Vane: ${response.response}`, 'vane');
+        addLog('◇', `Metis: ${response.response}`, 'metis');
       }
     } catch (err) {
       addLog('✗', `${err.message}. Ensure the backend is running on :8000 and ANTHROPIC_API_KEY is set.`, 'error');

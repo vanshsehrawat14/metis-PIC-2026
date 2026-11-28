@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# start.sh — Launch Vane backend + frontend
+# start.sh — Launch Metis backend + frontend
 #
 # Usage:
 #   ANTHROPIC_API_KEY=sk-ant-... ./start.sh
@@ -12,12 +12,12 @@ set -e
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# ── Validate key ─────────────────────────────────────────────────────────────
-if [ -z "$ANTHROPIC_API_KEY" ]; then
-  echo "ERROR: ANTHROPIC_API_KEY is not set."
-  echo "  Export it first:  export ANTHROPIC_API_KEY=sk-ant-..."
-  echo "  Or prefix:        ANTHROPIC_API_KEY=sk-ant-... ./start.sh"
-  exit 1
+# ── Key (optional) ───────────────────────────────────────────────────────────
+# Only the chat endpoint needs a key. Simulation, temporal, stress tests, and
+# the whole web UI run without one. The backend also reads ANTHROPIC_API_KEY
+# from a .env file, so this is just a heads-up.
+if [ -z "$ANTHROPIC_API_KEY" ] && ! grep -qs '^ANTHROPIC_API_KEY=.' .env; then
+  echo "Note: ANTHROPIC_API_KEY not set — chat will be disabled; everything else works."
 fi
 
 # ── Trap to kill both processes on exit ──────────────────────────────────────
@@ -63,7 +63,7 @@ FRONTEND_PID=$!
 
 # ── Ready ─────────────────────────────────────────────────────────────────────
 echo ""
-echo "Vane Industries"
+echo "Metis"
 echo "  Backend:   http://localhost:8000"
 echo "  Frontend:  http://localhost:5173"
 echo "  API docs:  http://localhost:8000/docs"

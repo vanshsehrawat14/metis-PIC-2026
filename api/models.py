@@ -1,7 +1,7 @@
 """
-api/models.py — Pydantic request/response models for the Vane API.
+api/models.py — Pydantic request/response models for the Metis API.
 
-Build 5: All data contracts between API consumers and the simulation engines.
+All data contracts between API consumers and the simulation engines.
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ class SimulationRequest(BaseModel):
         ge=5,
         le=10000,
         description=(
-            "Average single-ticket face value in USD. When supplied, Vane uses "
+            "Average single-ticket face value in USD. When supplied, Metis uses "
             "it both for revenue-layer ticket economics and for the ticket-price "
             "turnout-feasibility check that can reduce effective attendance. "
             "When omitted, turnout is left unchanged and the revenue module "

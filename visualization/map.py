@@ -1,5 +1,5 @@
 """
-map.py — PyDeck 3D column maps for Vane.
+map.py — PyDeck 3D column maps for Metis.
   build_vegas_map()   — All major Las Vegas venues (city-wide view)
   build_f1_map()      — Las Vegas F1 Strip circuit (12 key locations)
   build_city_map()    — Generic city crown for non-Vegas locations

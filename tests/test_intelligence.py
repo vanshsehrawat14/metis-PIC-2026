@@ -1,7 +1,7 @@
 """
-tests/test_intelligence.py — Tests for the Vane Intelligence Interface.
+tests/test_intelligence.py — Tests for the Metis Intelligence Interface.
 
-Build 6: Tests the LLM orchestration layer without requiring an API key.
+Tests the LLM orchestration layer without requiring an API key.
 Tool routing tests call _execute_tool directly (hits real EngineBridge).
 Chat loop tests mock _call_anthropic to simulate the Anthropic API.
 """
@@ -11,13 +11,13 @@ import json
 
 import pytest
 
-from api.intelligence import VaneIntelligence, TOOLS, SYSTEM_PROMPT
+from api.intelligence import MetisIntelligence, TOOLS, SYSTEM_PROMPT
 
 
 @pytest.fixture
 def intel():
-    """VaneIntelligence instance with dummy API key."""
-    return VaneIntelligence(api_key="test-key-not-real")
+    """MetisIntelligence instance with dummy API key."""
+    return MetisIntelligence(api_key="test-key-not-real")
 
 
 def run_async(coro):

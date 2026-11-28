@@ -1,5 +1,5 @@
 """
-Visualization layer — charts styled for the Vane professional operations SaaS aesthetic.
+Charts for the Streamlit simulator.
 """
 import numpy as np
 import plotly.graph_objects as go

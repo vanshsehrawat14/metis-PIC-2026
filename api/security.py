@@ -7,9 +7,9 @@ Centralizes:
   - security headers (HSTS, X-Content-Type-Options, X-Frame-Options, ...)
   - bounded LRU conversation cache (prevents memory growth from /chat abuse)
 
-Designed for a single-process FastAPI on Railway. If we scale to >1 replica
-or want limits that survive deploys, swap slowapi's in-memory storage for
-Redis via `Limiter(storage_uri="redis://...")` — no other code changes.
+Designed for a single-process FastAPI server. To run more than one replica,
+or to keep limits across restarts, swap slowapi's in-memory storage for Redis
+via `Limiter(storage_uri="redis://...")`; no other code changes.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 # ── Rate limiter ────────────────────────────────────────────────────────────
 #
-# Limits chosen for "1000s of users" on a small Railway box:
+# Limits chosen for "1000s of users" on a small single-process box:
 #   - costly endpoints (chat, simulate, temporal) get tight per-minute caps
 #     so a single attacker can't burst-spend the Anthropic budget or peg CPU
 #   - cheap read endpoints get a loose hourly cap (mostly there to catch
@@ -48,13 +48,13 @@ READ_LIMIT = "60/minute;600/hour"
 
 def _client_ip(request: Request) -> str:
     """
-    Resolve the real client IP behind Railway/Vercel/Cloudflare proxies.
+    Resolve the real client IP behind a reverse proxy / load balancer.
 
-    Railway terminates TLS at its edge and forwards via X-Forwarded-For. The
-    leftmost entry is the original client (subsequent entries are proxy hops).
-    If the header is missing/empty we fall back to the direct peer — which on
-    Railway would be the proxy, so all unproxied requests share one bucket
-    (acceptable: only happens if the platform stops setting XFF).
+    A proxy that terminates TLS forwards the client via X-Forwarded-For; the
+    leftmost entry is the original client (later entries are proxy hops). If
+    the header is missing we fall back to the direct peer, which behind a proxy
+    is the proxy itself, so all such requests share one bucket (acceptable: it
+    only happens when no XFF is set).
     """
     xff = request.headers.get("x-forwarded-for", "")
     if xff:
@@ -88,7 +88,7 @@ def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse
 #
 # FastAPI/Starlette have no built-in max body size. Without this, a single
 # POST with a 100 MB body would be fully buffered into memory before our
-# route ever runs. 256 KB is generous for any legitimate Vane request:
+# route ever runs. 256 KB is generous for any legitimate Metis request:
 # the largest payload (`/scenario/compare` with two full SimulationRequests
 # plus graph_changes) is well under 10 KB.
 
@@ -170,7 +170,7 @@ async def _send_413(send: Send) -> None:
 #   - X-Content-Type-Options=nosniff
 #   - Permissions-Policy disables sensors/camera/mic (we never use them)
 #
-# No CSP — the SPA is served from Vercel, not from this origin, and the
+# No CSP: the SPA is normally served separately, not from this origin, and the
 # rare HTML responses here (/docs, /redoc) need Swagger's inline scripts.
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):

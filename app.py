@@ -16,7 +16,7 @@ from visualization.map      import build_vegas_map, build_f1_map, build_city_map
 # PAGE CONFIG
 # ══════════════════════════════════════════════════════════════════════════════
 st.set_page_config(
-    page_title="Vane | Decision Intelligence",
+    page_title="Metis | Decision Intelligence",
     page_icon="◼",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -231,7 +231,7 @@ div[data-testid="stSlider"] > div > div { color: #4a90d9 !important; }
 .stSelectbox > div   { background: #0e0f24 !important; border: 1px solid #1c1d3a !important; }
 div[data-testid="stMetricValue"] { color: #4a90d9; font-weight: 600; }
 
-/* ── Vane Button — clean blue ──────────────────────────────────────────── */
+/* ── Metis Button — clean blue ──────────────────────────────────────────── */
 .stButton>button {
     font-family: 'Inter', sans-serif !important;
     background: #1a3a6a !important;
@@ -550,7 +550,7 @@ def _recommend_venues(attendance: int, event_type: str, weather_risk: float) -> 
 with st.sidebar:
     st.markdown("""
     <div style="padding:0 0 16px;border-bottom:1px solid #1c1d3a;margin-bottom:4px">
-      <div style="font-family:'Computer Modern Serif',Georgia,serif;font-size:1.5rem;font-weight:700;letter-spacing:0.06em;color:#e0e0f0">Vane</div>
+      <div style="font-family:'Computer Modern Serif',Georgia,serif;font-size:1.5rem;font-weight:700;letter-spacing:0.06em;color:#e0e0f0">Metis</div>
       <div style="font-family:'Inter',sans-serif;font-size:.55rem;color:#4a90d9;letter-spacing:.18em;text-transform:uppercase;margin-top:2px">
         Decision Intelligence
       </div>
@@ -732,7 +732,7 @@ _sim_pill  = ('<span class="pill pill-teal">Analysis Ready</span>' if _has_resul
 st.markdown(f"""
 <div class="nx-header">
   <div style="display:flex;align-items:baseline;gap:0">
-    <div class="nx-wordmark">Vane</div>
+    <div class="nx-wordmark">Metis</div>
     <div class="nx-sub">Decision Intelligence</div>
   </div>
   <div class="nx-pills">{_live_pill}{_cal_pill}{_sim_pill}</div>
@@ -807,11 +807,10 @@ if not _has_results:
     <div style="border-top:1px solid #1c1d3a;margin-top:40px;padding-top:14px;
                 display:flex;justify-content:space-between;align-items:center">
       <div style="font-size:.62rem;color:#505068">
-        <b style="color:#4a90d9">Vane</b> · Decision Intelligence ·
-        Vane Industries
+        <b style="color:#4a90d9">Metis</b> · Decision Intelligence
       </div>
       <div style="font-size:.62rem;color:#505068;font-style:italic">
-        Built for venues. Designed to scale to cities.
+        Queueing-network simulation for venue operations.
       </div>
     </div>""", unsafe_allow_html=True)
     st.stop()
@@ -1094,8 +1093,7 @@ with tab3:
     <div style="font-size:.65rem;font-weight:700;color:#6a6a88;margin:20px 0 4px;
     text-transform:uppercase;letter-spacing:.12em">System Transparency — Formulas &amp; Algorithms</div>
     <div style="font-size:.78rem;color:#6a6a88;margin-bottom:20px;line-height:1.7">
-      Vane does not rely on black-box AI. All operational projections are grounded in
-      queueing theory, probabilistic distributions, and event-type behavioral science.
+      The simulator estimates wait times using queueing models, arrival patterns and service rates.
     </div>""", unsafe_allow_html=True)
 
     me_l, me_r = st.columns([3, 2])
@@ -1213,10 +1211,9 @@ st.markdown("""
 <div style="border-top:1px solid #1c1d3a;margin-top:48px;padding-top:14px;
             display:flex;justify-content:space-between;align-items:center">
   <div style="font-size:.62rem;color:#505068">
-    <b style="color:#4a90d9">Vane</b> · Decision Intelligence ·
-    Vane Industries
+    <b style="color:#4a90d9">Metis</b> · Decision Intelligence
   </div>
   <div style="font-size:.62rem;color:#505068;font-style:italic">
-    Built for venues. Designed to scale to cities.
+    Queueing-network simulation for venue operations.
   </div>
 </div>""", unsafe_allow_html=True)

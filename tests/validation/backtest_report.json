@@ -1,7 +1,7 @@
 {
   "meta": {
-    "description": "Vane queueing network back-test against documented LV events",
-    "model_version": "network_v1 (Build 1\u20133)",
+    "description": "Metis queueing network back-test against documented LV events",
+    "model_version": "network_v1",
     "model_confidence": "LOW-MEDIUM",
     "run_note": "Predicted values from theory-grounded queueing network. Documented values from public sources (after-action reports, media, CTA). No instrument-measured queue data from any LV venue."
   },

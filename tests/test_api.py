@@ -1,7 +1,7 @@
 """
 tests/test_api.py — API tests using FastAPI TestClient.
 
-Build 5: Tests the full stack: API -> EngineBridge -> Engine -> Metrics.
+Tests the full stack: API -> EngineBridge -> Engine -> Metrics.
 """
 
 import time

@@ -1,5 +1,5 @@
 """
-api/persistence.py — Supabase-backed persistence for Vane.
+api/persistence.py — Supabase-backed persistence for Metis.
 
 Thin wrapper around the Supabase REST API. Lazy-initialized from the
 SUPABASE_URL + SUPABASE_SERVICE_KEY environment variables.
@@ -12,7 +12,7 @@ We call Supabase via plain httpx requests against its PostgREST interface
 rather than pulling in the official `supabase-py` SDK. Motivations:
   - Zero extra dependency beyond httpx (already in requirements.txt).
   - supabase-py has historically had sync/async model churn; PostgREST is stable.
-  - Direct REST calls are trivially inspectable in Sentry / logs.
+  - Direct REST calls are trivially inspectable in logs.
 
 Tables (see supabase/migrations/0001_init.sql):
   - runs             (id, venue_id, event_type, attendance, event_date,

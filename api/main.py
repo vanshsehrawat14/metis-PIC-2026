@@ -1,10 +1,8 @@
 """
-api/main.py — FastAPI application for the Vane simulation engine.
+api/main.py — FastAPI application for the Metis simulation engine.
 
-Build 5: REST API endpoints wrapping the queueing network, temporal,
-and metrics engines.
-Build 6: persistence (Supabase), shareable run URLs, scenario library,
-Sentry, env-driven CORS for public deploy.
+REST endpoints wrapping the queueing-network, temporal, and metrics engines,
+plus optional Supabase persistence and the Anthropic-backed chat layer.
 """
 
 from __future__ import annotations
@@ -31,22 +29,6 @@ try:
 except ImportError:
     pass
 
-# Sentry is optional — initialize only if SENTRY_DSN is set. Must happen
-# before FastAPI() is constructed so the integration wires in correctly.
-_SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
-if _SENTRY_DSN:
-    try:
-        import sentry_sdk
-        from sentry_sdk.integrations.fastapi import FastApiIntegration
-        sentry_sdk.init(
-            dsn=_SENTRY_DSN,
-            environment=os.environ.get("SENTRY_ENVIRONMENT", "production"),
-            traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0.1")),
-            integrations=[FastApiIntegration()],
-        )
-    except ImportError:
-        pass
-
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -64,7 +46,7 @@ from api.models import (
     VenueListResponse, VenueDetailResponse,
     SpecsResponse,
 )
-from api.intelligence import VaneIntelligence
+from api.intelligence import MetisIntelligence
 from api.persistence import get_persistence
 from api.security import (
     BodySizeLimitMiddleware,
@@ -81,7 +63,8 @@ from api.security import (
 
 logger = logging.getLogger(__name__)
 
-# Filled asynchronously after bind so Railway /ready can go green immediately.
+# Filled asynchronously after bind so /ready responds immediately while the
+# engine loads (see _init_bridge_worker).
 bridge: EngineBridge | None = None
 
 
@@ -97,7 +80,7 @@ def _ensure_bridge() -> EngineBridge:
 async def _init_bridge_worker() -> None:
     global bridge
     try:
-        # Import here so uvicorn can bind before scipy/simulation load (Railway 502).
+        # Import here so uvicorn can bind before scipy/simulation load.
         from api.engine_bridge import EngineBridge as _EngineBridge
 
         logger.info("EngineBridge initialization starting...")
@@ -123,26 +106,19 @@ async def lifespan(app: FastAPI):
             pass
 
 
-# True when the process appears to be running in a production environment.
-# Used to (a) hide Swagger/ReDoc and (b) refuse wildcard CORS at boot.
-# RAILWAY_ENVIRONMENT and RAILWAY_ENVIRONMENT_NAME are both checked because
-# Railway's variable naming has shifted across CLI versions; matching either
-# avoids silently failing the prod-detection.
-_IS_PROD = (
-    os.environ.get("SENTRY_ENVIRONMENT", "").strip().lower() in {"production", "prod"}
-    or os.environ.get("RAILWAY_ENVIRONMENT", "").strip().lower() in {"production", "prod"}
-    or os.environ.get("RAILWAY_ENVIRONMENT_NAME", "").strip().lower() in {"production", "prod"}
-)
+# True when self-hosting publicly. Set APP_ENV=production to (a) hide
+# Swagger/ReDoc and (b) refuse a wildcard CORS origin at boot.
+_IS_PROD = os.environ.get("APP_ENV", "").strip().lower() in {"production", "prod"}
 
 # Hide Swagger/ReDoc in prod so the full API surface (request schemas with
 # cap/min/max, every endpoint) isn't trivially indexable. Set
-# VANE_ENABLE_DOCS=1 to override in prod (e.g., for a brief audit).
+# METIS_ENABLE_DOCS=1 to override in prod (e.g., for a brief audit).
 _DOCS_ENABLED = (
-    os.environ.get("VANE_ENABLE_DOCS", "").strip() == "1" or not _IS_PROD
+    os.environ.get("METIS_ENABLE_DOCS", "").strip() == "1" or not _IS_PROD
 )
 
 app = FastAPI(
-    title="Vane Industries API",
+    title="Metis API",
     description="Predictive intelligence for venue operations",
     version="1.1.0",
     lifespan=lifespan,
@@ -163,21 +139,19 @@ app.add_middleware(BodySizeLimitMiddleware)
 
 
 # ── CORS ────────────────────────────────────────────────────────────────────
-# CORS_ALLOWED_ORIGINS is comma-separated: "https://vane-industries.pages.dev,https://vane.industries"
-# Defaults to "*" for dev convenience. Treat a blank env var the same way so a
-# dashboard entry left empty does not silently block every browser origin.
+# CORS_ALLOWED_ORIGINS is a comma-separated list of allowed origins. Defaults
+# to "*" for dev convenience; a blank value is treated the same way.
 #
-# In production we **refuse to start** with a wildcard — that would let any
-# third-party site script the API from the user's browser. The fail-loud
-# behavior here is intentional: a misconfigured deploy should crash, not
-# silently expose the API.
+# In production (APP_ENV=production) we refuse to start with a wildcard: that
+# would let any third-party site script the API from the user's browser. A
+# misconfigured public deploy should crash, not silently expose the API.
 _cors_raw = (os.environ.get("CORS_ALLOWED_ORIGINS") or "*").strip()
 if _cors_raw == "*":
     if _IS_PROD:
         raise RuntimeError(
-            "Refusing to start with CORS_ALLOWED_ORIGINS='*' in production. "
-            "Set CORS_ALLOWED_ORIGINS to a comma-separated list of your real "
-            "domains (e.g. 'https://vane-industries.vercel.app,https://vane.industries')."
+            "Refusing to start with CORS_ALLOWED_ORIGINS='*' when APP_ENV=production. "
+            "Set CORS_ALLOWED_ORIGINS to a comma-separated list of your frontend "
+            "origin(s), e.g. 'https://your-frontend.example.com'."
         )
     _cors_origins: list[str] = ["*"]
     _cors_credentials = False  # wildcard + credentials is forbidden by the spec
@@ -194,19 +168,16 @@ app.add_middleware(
 )
 
 # ── Trusted Host (defense against Host header injection / cache poisoning) ─
-# TRUSTED_HOSTS is comma-separated. In dev (unset) we allow any host. In prod
-# you should pin to your Railway hostname and any custom domain that fronts
-# the API directly. Note: Vercel's `/api/*` proxy hits Railway with the
-# Railway hostname, not the Vercel one, so the Railway *.up.railway.app
-# domain is what needs to be allowed.
+# TRUSTED_HOSTS is comma-separated. Unset (dev) allows any host. When
+# self-hosting publicly, pin it to the hostname(s) that serve the API.
 _trusted_raw = (os.environ.get("TRUSTED_HOSTS") or "").strip()
 if _trusted_raw:
     _trusted_hosts = [h.strip() for h in _trusted_raw.split(",") if h.strip()]
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_trusted_hosts)
 elif _IS_PROD:
     logger.warning(
-        "TRUSTED_HOSTS not set in production. Consider pinning it to your "
-        "Railway hostname (e.g. 'vaneindustries-production.up.railway.app')."
+        "TRUSTED_HOSTS not set with APP_ENV=production. Consider pinning it to "
+        "the hostname(s) that serve this API."
     )
 
 persistence = get_persistence()
@@ -328,7 +299,7 @@ async def get_venue(request: Request, venue_id: str):
 @app.get("/api/specs", response_model=SpecsResponse)
 @limiter.limit(READ_LIMIT)
 async def get_specs(request: Request):
-    """Get the technical specification of the Vane simulation engine."""
+    """Get the technical specification of the Metis simulation engine."""
     return _ensure_bridge().get_specs()
 
 
@@ -344,18 +315,15 @@ async def health():
 
     return {
         "status": "operational",
-        "engine": "vane_network_v1",
+        "engine": "metis_network_v1",
         "venues_loaded": len(bridge.venues) if bridge is not None else 0,
         "intelligence": {
             "available": bool(os.environ.get("ANTHROPIC_API_KEY")),
-            "model": os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-6"),
+            "model": os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5"),
         },
         "persistence": {
             "configured": persistence.configured,
             "reachable": persistence.reachable() if persistence.configured else False,
-        },
-        "observability": {
-            "sentry": bool(_SENTRY_DSN),
         },
         "data_sources": data_summary,
     }
@@ -365,14 +333,14 @@ async def health():
 @app.get("/api/ready")
 async def ready():
     """
-    Lightweight readiness probe for load balancers and Railway healthchecks.
+    Lightweight readiness probe for load balancers and container healthchecks.
 
     Keep this path dependency-free: it should not call external services or
     optional integrations during boot.
     """
     return {
         "status": "ready",
-        "engine": "vane_network_v1",
+        "engine": "metis_network_v1",
         "persistence_configured": persistence.configured,
     }
 
@@ -382,10 +350,10 @@ async def ready():
 @limiter.limit(READ_LIMIT)
 async def data_sources(request: Request):
     """
-    Return the full data-source registry: every source Vane uses, its kind
+    Return the full data-source registry: every source Metis uses, its kind
     (live / cached / dataset / literature), its URL, license, availability,
-    and freshness. Judges and auditors can inspect this to verify that the
-    numbers shown in the UI come from real, citable data.
+    and freshness, so the numbers shown in the UI can be traced to real,
+    citable data.
     """
     from data.sources.registry import get_data_sources
     return get_data_sources()
@@ -497,7 +465,7 @@ class ChatResponse(BaseModel):
 _conversations: BoundedLRU = BoundedLRU(maxsize=1000)
 
 
-def _hydrate_conversation(conv_id: str) -> VaneIntelligence:
+def _hydrate_conversation(conv_id: str) -> MetisIntelligence:
     """
     Look up `conv_id` in the write-through cache; on miss, try to rehydrate
     from Supabase; on full miss, start a fresh conversation.
@@ -505,7 +473,7 @@ def _hydrate_conversation(conv_id: str) -> VaneIntelligence:
     if conv_id in _conversations:
         return _conversations[conv_id]
 
-    intel = VaneIntelligence(bridge=_ensure_bridge())
+    intel = MetisIntelligence(bridge=_ensure_bridge())
     if persistence.configured:
         row = persistence.load_conversation(conv_id)
         if row and isinstance(row.get("messages"), list):
@@ -519,7 +487,7 @@ def _hydrate_conversation(conv_id: str) -> VaneIntelligence:
 @limiter.limit(CHAT_LIMIT)
 async def chat(request: Request, req: ChatRequest):
     """
-    Natural language interface to the Vane simulation engine.
+    Natural language interface to the Metis simulation engine.
     Send a message in plain English, get simulation-backed operational intelligence.
     """
     _ensure_bridge()

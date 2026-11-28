@@ -1,5 +1,5 @@
 """
-data/sources/registry.py — Central registry of all data sources used by Vane.
+data/sources/registry.py — Central registry of all data sources used by Metis.
 
 Every data source declares:
   - kind: "live"       → fetched from an external API at request time

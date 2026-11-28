@@ -40,7 +40,13 @@ _audit_deep.py
 _audit_final.py
 _erlang_verify.py
 
-# Docker / deploy local scratch
+# Local env overrides
 .env.local
-# Root-level only; committed `web/.env.production` holds public VITE_API_URL for CI
-/.env.production
+.env.production
+
+# Local instructions and workspace files
+/AGENTS.md
+/CLAUDE.md
+/.agents/
+/.codex/
+/.local/

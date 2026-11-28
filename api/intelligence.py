@@ -1,5 +1,5 @@
 """
-Vane Intelligence Interface — LLM orchestration layer.
+Metis Intelligence Interface — LLM orchestration layer.
 
 Connects natural language to the simulation engine via Anthropic Claude API
 with tool use and web search. The LLM doesn't simulate — it decides what
@@ -38,9 +38,9 @@ if TYPE_CHECKING:
 ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
 # Override with env var if you want to experiment with models locally.
 # Default to the current generally-available Sonnet model alias.
-MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-6")
+MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5")
 
-SYSTEM_PROMPT = """You are the Vane Intelligence Interface — an operational decision intelligence system for venue events built on queueing network theory and Monte Carlo simulation.
+SYSTEM_PROMPT = """You are the Metis Intelligence Interface — an operational decision intelligence system for venue events built on queueing network theory and Monte Carlo simulation.
 
 ## Your Identity
 You are not a chatbot. You are not a general assistant. You are a simulation-driven decision engine for venue operations.
@@ -356,7 +356,7 @@ TOOLS = [
     },
     {
         "name": "get_engine_specs",
-        "description": "Get the technical specification of the Vane simulation engine — methodology, capabilities, limitations, and data sources. Use when the user asks what Vane can do, how it works, or about its technical details.",
+        "description": "Get the technical specification of the Metis simulation engine — methodology, capabilities, limitations, and data sources. Use when the user asks what Metis can do, how it works, or about its technical details.",
         "input_schema": {
             "type": "object",
             "properties": {},
@@ -366,7 +366,7 @@ TOOLS = [
 ]
 
 
-class VaneIntelligence:
+class MetisIntelligence:
     """
     Orchestrates the conversation between user, LLM, and simulation engine.
 
@@ -380,8 +380,8 @@ class VaneIntelligence:
     def __init__(self, api_key: str = None, bridge: EngineBridge | None = None):
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
         # Share the process-wide bridge from FastAPI when provided (one venue load).
-        # Lazy-import EngineBridge when absent so importing VaneIntelligence does not
-        # pull scipy/simulation at FastAPI module load (Railway bind latency).
+        # Lazy-import EngineBridge when absent so importing MetisIntelligence does not
+        # pull scipy/simulation at FastAPI module load (keeps startup bind latency low).
         if bridge is not None:
             self.bridge = bridge
         else:
@@ -460,6 +460,10 @@ class VaneIntelligence:
         payload = {
             "model": MODEL,
             "max_tokens": 4096,
+            # Sonnet 5 enables adaptive thinking by default. This layer is a
+            # tool-use narrator, so keep thinking off: it preserves the response
+            # shape and leaves the full max_tokens for the reply.
+            "thinking": {"type": "disabled"},
             "system": SYSTEM_PROMPT + self._scenario_context_block(),
             "tools": tools,
             "messages": messages,
@@ -681,7 +685,7 @@ class VaneIntelligence:
 
     async def chat(self, user_message: str, scenario: dict | None = None) -> dict:
         """
-        Process a user message and return the Vane response.
+        Process a user message and return the Metis response.
 
         Handles the full tool-use loop: send to Claude, execute tool calls,
         feed results back, repeat until final text response.
@@ -689,7 +693,7 @@ class VaneIntelligence:
         if not self.api_key:
             raise ValueError(
                 "No Anthropic API key configured. Set ANTHROPIC_API_KEY environment "
-                "variable or pass api_key to VaneIntelligence()."
+                "variable or pass api_key to MetisIntelligence()."
             )
 
         if scenario:
@@ -811,11 +815,11 @@ class VaneIntelligence:
 
 
 # Convenience function for single-turn usage
-async def ask_vane(question: str, api_key: str = None) -> str:
+async def ask_metis(question: str, api_key: str = None) -> str:
     """
-    One-shot question to Vane. No conversation history.
+    One-shot question to Metis. No conversation history.
     Returns just the text response.
     """
-    intel = VaneIntelligence(api_key=api_key)
+    intel = MetisIntelligence(api_key=api_key)
     result = await intel.chat(question)
     return result["response"]

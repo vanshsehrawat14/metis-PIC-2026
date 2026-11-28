@@ -1,8 +1,8 @@
 """
 simulation/network.py — Queueing network engine for venue crowd simulation.
 
-Build 1: Replaces the single-node Kingman G/G/1 with a directed graph of
-queueing nodes, each parameterised from ServiceRateDatabase and venue profiles.
+A directed graph of queueing nodes, each parameterised from ServiceRateDatabase
+and venue profiles (replacing a single-node Kingman G/G/1 approximation).
 
 Mathematical foundations:
   - Open Jackson-style traffic equations: λ = (I - R^T)^{-1} γ
