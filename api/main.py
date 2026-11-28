@@ -46,7 +46,7 @@ from api.models import (
     VenueListResponse, VenueDetailResponse,
     SpecsResponse,
 )
-from api.intelligence import VaneIntelligence
+from api.intelligence import MetisIntelligence
 from api.persistence import get_persistence
 from api.security import (
     BodySizeLimitMiddleware,
@@ -112,9 +112,9 @@ _IS_PROD = os.environ.get("APP_ENV", "").strip().lower() in {"production", "prod
 
 # Hide Swagger/ReDoc in prod so the full API surface (request schemas with
 # cap/min/max, every endpoint) isn't trivially indexable. Set
-# VANE_ENABLE_DOCS=1 to override in prod (e.g., for a brief audit).
+# METIS_ENABLE_DOCS=1 to override in prod (e.g., for a brief audit).
 _DOCS_ENABLED = (
-    os.environ.get("VANE_ENABLE_DOCS", "").strip() == "1" or not _IS_PROD
+    os.environ.get("METIS_ENABLE_DOCS", "").strip() == "1" or not _IS_PROD
 )
 
 app = FastAPI(
@@ -315,7 +315,7 @@ async def health():
 
     return {
         "status": "operational",
-        "engine": "vane_network_v1",
+        "engine": "metis_network_v1",
         "venues_loaded": len(bridge.venues) if bridge is not None else 0,
         "intelligence": {
             "available": bool(os.environ.get("ANTHROPIC_API_KEY")),
@@ -340,7 +340,7 @@ async def ready():
     """
     return {
         "status": "ready",
-        "engine": "vane_network_v1",
+        "engine": "metis_network_v1",
         "persistence_configured": persistence.configured,
     }
 
@@ -465,7 +465,7 @@ class ChatResponse(BaseModel):
 _conversations: BoundedLRU = BoundedLRU(maxsize=1000)
 
 
-def _hydrate_conversation(conv_id: str) -> VaneIntelligence:
+def _hydrate_conversation(conv_id: str) -> MetisIntelligence:
     """
     Look up `conv_id` in the write-through cache; on miss, try to rehydrate
     from Supabase; on full miss, start a fresh conversation.
@@ -473,7 +473,7 @@ def _hydrate_conversation(conv_id: str) -> VaneIntelligence:
     if conv_id in _conversations:
         return _conversations[conv_id]
 
-    intel = VaneIntelligence(bridge=_ensure_bridge())
+    intel = MetisIntelligence(bridge=_ensure_bridge())
     if persistence.configured:
         row = persistence.load_conversation(conv_id)
         if row and isinstance(row.get("messages"), list):

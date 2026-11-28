@@ -366,7 +366,7 @@ TOOLS = [
 ]
 
 
-class VaneIntelligence:
+class MetisIntelligence:
     """
     Orchestrates the conversation between user, LLM, and simulation engine.
 
@@ -380,7 +380,7 @@ class VaneIntelligence:
     def __init__(self, api_key: str = None, bridge: EngineBridge | None = None):
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
         # Share the process-wide bridge from FastAPI when provided (one venue load).
-        # Lazy-import EngineBridge when absent so importing VaneIntelligence does not
+        # Lazy-import EngineBridge when absent so importing MetisIntelligence does not
         # pull scipy/simulation at FastAPI module load (keeps startup bind latency low).
         if bridge is not None:
             self.bridge = bridge
@@ -693,7 +693,7 @@ class VaneIntelligence:
         if not self.api_key:
             raise ValueError(
                 "No Anthropic API key configured. Set ANTHROPIC_API_KEY environment "
-                "variable or pass api_key to VaneIntelligence()."
+                "variable or pass api_key to MetisIntelligence()."
             )
 
         if scenario:
@@ -815,11 +815,11 @@ class VaneIntelligence:
 
 
 # Convenience function for single-turn usage
-async def ask_vane(question: str, api_key: str = None) -> str:
+async def ask_metis(question: str, api_key: str = None) -> str:
     """
     One-shot question to Metis. No conversation history.
     Returns just the text response.
     """
-    intel = VaneIntelligence(api_key=api_key)
+    intel = MetisIntelligence(api_key=api_key)
     result = await intel.chat(question)
     return result["response"]

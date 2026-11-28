@@ -7,7 +7,7 @@ const TYPE_COLOR = {
   detail: 'var(--text-tertiary)',
   user: 'var(--text-primary)',
   error: 'var(--status-danger)',
-  vane: 'var(--accent)',
+  metis: 'var(--accent)',
 };
 
 const COLLAPSED_COUNT = 5;
@@ -65,7 +65,7 @@ export default function LogPanel({ entries }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {displayEntries.map(entry => {
           const color = TYPE_COLOR[entry.type] || 'var(--text-tertiary)';
-          const isVane = entry.type === 'vane';
+          const isMetis = entry.type === 'metis';
 
           return (
             <div
@@ -104,7 +104,7 @@ export default function LogPanel({ entries }) {
 
               {/* Content */}
               <span style={{
-                color: isVane ? 'var(--text-secondary)' : color === 'var(--text-primary)' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                color: isMetis ? 'var(--text-secondary)' : color === 'var(--text-primary)' ? 'var(--text-primary)' : 'var(--text-secondary)',
                 flex: 1,
                 fontSize: 12,
                 fontFamily: "'JetBrains Mono', monospace",

@@ -62,7 +62,7 @@ Client -> FastAPI router -> api.models.SimulationRequest
 
 ```
 Client -> FastAPI -> _ensure_bridge() (503 if engine still booting)
-  -> api.intelligence.VaneIntelligence.chat()
+  -> api.intelligence.MetisIntelligence.chat()
   -> Anthropic messages.create(tools=[run_simulation, run_temporal_simulation,
        run_what_if, run_stress_tests, get_venue_info, get_engine_specs])
   -> tool-use loop: Claude selects tools, FastAPI executes them against the shared
@@ -71,7 +71,7 @@ Client -> FastAPI -> _ensure_bridge() (503 if engine still booting)
   -> if Supabase configured: persistence.save_conversation(id, msgs)
 ```
 
-A bounded-LRU cache of `VaneIntelligence` instances acts as a write-through cache so
+A bounded-LRU cache of `MetisIntelligence` instances acts as a write-through cache so
 chat latency does not pay for Supabase every turn; evicted conversations rehydrate from
 Supabase on the next hit.
 
@@ -143,7 +143,7 @@ mode: it reports unavailable rather than fabricating data.
 Design system (MONOLITH): near-black canvas, 1px borders, no radii, JetBrains Mono for
 data, Instrument Serif for the wordmark, colored status dots. Key hooks: `useSimulation`
 (form state, live data, `POST /simulate`, `loadRun`), `useChat` (`POST /chat`,
-`conversation_id` in `localStorage`), `useVaneAPI` (thin endpoint wrappers).
+`conversation_id` in `localStorage`), `useMetisAPI` (thin endpoint wrappers).
 
 **Streamlit demo** (`app.py`). A single-command view over the single-node model
 (`simulation/engine.py`) with its own environment, optimization, and visualization

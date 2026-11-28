@@ -1,6 +1,6 @@
 import { requestJson } from '../utils/requestJson.js';
 
-export function useVaneAPI() {
+export function useMetisAPI() {
   async function chat(message, conversationId = null, scenario = null) {
     return requestJson('POST', '/chat', {
       message,

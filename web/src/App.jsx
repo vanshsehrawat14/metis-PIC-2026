@@ -98,7 +98,7 @@ const INITIAL_FORM = {
   avgTicketPrice: "",
 };
 
-const CHAT_ID_KEY = "vane.conversation_id";
+const CHAT_ID_KEY = "metis.conversation_id";
 
 function readStoredConversationId() {
   try {
@@ -2601,7 +2601,7 @@ function ChatConsole({ messages, thinking, input, onInputChange, onSubmit, promp
 
             {message.role === "user" ? (
               <div className="chat-user">
-                <span className="term-prompt">vane@ops~$</span>
+                <span className="term-prompt">metis@ops~$</span>
                 <span>{message.text}</span>
               </div>
             ) : null}
@@ -2615,7 +2615,7 @@ function ChatConsole({ messages, thinking, input, onInputChange, onSubmit, promp
           </div>
         ))}
 
-        {thinking ? <div className="chat-thinking">vane thinking<span className="blink">●●●</span></div> : null}
+        {thinking ? <div className="chat-thinking">metis thinking<span className="blink">●●●</span></div> : null}
       </div>
 
       <div className="chat-footer">
@@ -2638,7 +2638,7 @@ function ChatConsole({ messages, thinking, input, onInputChange, onSubmit, promp
             onSubmit(input);
           }}
         >
-          <span className="term-prompt">vane@ops~$</span>
+          <span className="term-prompt">metis@ops~$</span>
           <input
             className="input chat-input"
             value={input}
@@ -4410,7 +4410,7 @@ function initialChatMessages(venueName) {
   return [
     {
       role: "sys",
-      text: "vane · live intelligence · claude via backend tools",
+      text: "metis · live intelligence · claude via backend tools",
     },
     {
       role: "assistant",

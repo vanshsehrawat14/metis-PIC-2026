@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useVaneAPI } from '../hooks/useVaneAPI';
+import { useMetisAPI } from '../hooks/useMetisAPI';
 
 function LiveClock() {
   const [now, setNow] = useState(new Date());
@@ -37,7 +37,7 @@ function LiveClock() {
 
 export default function Header() {
   const [health, setHealth] = useState(null);
-  const api = useVaneAPI();
+  const api = useMetisAPI();
 
   useEffect(() => {
     api.getHealth()

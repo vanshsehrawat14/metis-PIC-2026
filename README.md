@@ -1,7 +1,7 @@
 # Metis
 
 Metis is a venue simulator built for the 2026 UNLV President's Innovation
-Challenge, where it was a finalist. The codebase previously used the name Vane.
+Challenge, where it was a finalist.
 
 Metis models crowd flow through gates, security, concessions and exits. It
 estimates wait times, queue lengths, congestion and evacuation times. The web app

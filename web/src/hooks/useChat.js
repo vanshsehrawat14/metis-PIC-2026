@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { useVaneAPI } from './useVaneAPI';
+import { useMetisAPI } from './useMetisAPI';
 
-const CHAT_ID_KEY = 'vane.conversation_id';
+const CHAT_ID_KEY = 'metis.conversation_id';
 
 function readStoredConversationId() {
   try {
@@ -28,7 +28,7 @@ export function useChat() {
   const [temporalData, setTemporalData] = useState(null);
   const [stressTestData, setStressTestData] = useState(null);
   const [activeTools, setActiveTools] = useState([]);
-  const api = useVaneAPI();
+  const api = useMetisAPI();
   const abortRef = useRef(false);
 
   // Persist the conversation id so chat survives page refresh / device-switch
@@ -97,13 +97,13 @@ export function useChat() {
         `Searched: ${typeof q === 'string' ? q : q?.query || 'web'}`
       );
 
-      const vaneMsg = {
+      const metisMsg = {
         role: 'assistant',
         content: response.response,
         tools: [...toolLabels, ...searchLabels],
         timestamp: Date.now(),
       };
-      setMessages(prev => [...prev, vaneMsg]);
+      setMessages(prev => [...prev, metisMsg]);
     } catch (err) {
       const raw = String(err?.message || err || '');
       const isNoKey = /Anthropic API key/i.test(raw);
